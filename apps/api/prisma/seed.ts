@@ -160,6 +160,7 @@ async function main() {
     { key: 'anita.desai', name: 'Anita Desai', designation: 'Finance Officer', department: 'Finance', roles: ['FINANCE_OFFICER'], employeeId: 'TRG-4001' },
     { key: 'lakshmi.n', name: 'Lakshmi Narayanan', designation: 'QA/QC & Safety Engineer', department: 'Quality', roles: ['QUALITY_ENGINEER', 'SAFETY_OFFICER'], employeeId: 'TRG-5001' },
     { key: 'ravi.kumar', name: 'Ravi Kumar', designation: 'Document Controller', department: 'Projects', roles: ['DOCUMENT_CONTROLLER'], employeeId: 'TRG-5002' },
+    { key: 'kavya.raman', name: 'Kavya Raman', designation: 'Estimation Engineer', department: 'Estimation', roles: ['ESTIMATOR'], employeeId: 'TRG-1006', skills: ['Tendering', 'Rate analysis', 'BOQ pricing'], responsibilities: 'Tender BOQ, rate analysis, estimate and tender submission' },
     { key: 'auditor', name: 'Internal Auditor', designation: 'Auditor', department: 'Audit', roles: ['AUDITOR'], employeeId: 'TRG-9001' },
   ];
   const users: Record<string, any> = {};
@@ -169,6 +170,7 @@ async function main() {
   await prisma.user.update({ where: { id: users['suresh.babu'].id }, data: { reportingManagerId: users['dinesh.kumar'].id, backupUserId: users['priya.natarajan'].id } });
   await prisma.user.update({ where: { id: users['meena.ramesh'].id }, data: { reportingManagerId: users['dinesh.kumar'].id, backupUserId: users['arun.prakash'].id } });
   await prisma.user.update({ where: { id: users['dinesh.kumar'].id }, data: { reportingManagerId: users['vikram.shah'].id, backupUserId: users['meena.ramesh'].id } });
+  await prisma.user.update({ where: { id: users['kavya.raman'].id }, data: { reportingManagerId: users['dinesh.kumar'].id, backupUserId: users['arun.prakash'].id } });
   console.log(`✔ ${people.length} demo users`);
 
   const A = await as('admin');
@@ -864,6 +866,28 @@ async function main() {
     ],
   });
   console.log('✔ Daily work reports');
+
+  // ───────── Tender register (enquiries with estimate workspaces) ─────────
+  const KV = await as('kavya.raman');
+  const tnd1 = await DK.post('/tenders', { name: 'Sri Balaji Residency (G+4), Block A', clientId: parties['CL-GD'].id, location: 'Vadapalani, Chennai', projectType: 'RESIDENTIAL', builtUpArea: '42000', receivedDate: d(-12), dueDate: d(2), dueTime: '15:00', estimatorId: users['kavya.raman'].id, remarks: 'EMD ₹2,00,000 by DD. Pre-bid meeting held.' });
+  for (const [code, desc, unit, qty, rate, cc] of [
+    ['1.01', 'Earthwork excavation in all soils up to 3 m depth', 'Cum', '1850', '320', '02-100'],
+    ['1.02', 'PCC 1:4:8 below footings', 'Cum', '96', '5350', '02-100'],
+    ['2.01', 'RCC M25 for footings, columns, beams and slabs', 'Cum', '1420', '7850', '03-100'],
+    ['2.02', 'Reinforcement steel Fe500D, cut, bent and placed', 'MT', '182', '78500', '03-100'],
+    ['3.01', 'AAC block masonry 200 mm in CM 1:6', 'Cum', '640', '6150', '03-100'],
+    ['4.01', 'Vitrified tile flooring 600×600 on CM bed', 'Sqm', '3650', '1280', '05-100'],
+  ] as const) {
+    const code2 = (await KV.get(`/projects/${tnd1.workspaceId}/lookups/costCodes?q=${cc}`))[0];
+    await KV.post(`/projects/${tnd1.workspaceId}/r/boqItems`, { itemCode: code, description: desc, unit, contractQty: qty, estimatedQty: qty, unitRate: rate, costCodeId: code2?.value ?? null, section: code.startsWith('1') ? 'Substructure' : code.startsWith('4') ? 'Finishes' : 'Superstructure' });
+  }
+  await DK.post('/tenders', { name: 'Logistics warehouse, Oragadam', clientName: 'Orbit Logistics Pvt Ltd', location: 'Oragadam', projectType: 'INDUSTRIAL', builtUpArea: '85000', receivedDate: d(-5), dueDate: d(12), estimatorId: users['kavya.raman'].id });
+  const tnd3 = await DK.post('/tenders', { name: 'Office interior fit-out, OMR (Level 6–7)', clientName: 'Nexa IT Parks', location: 'OMR, Chennai', projectType: 'INTERIOR', builtUpArea: '36000', receivedDate: d(-40), dueDate: d(-18), estimatorId: users['kavya.raman'].id });
+  await DK.post(`/tenders/${tnd3.id}/status`, { status: 'SUBMITTED', submittedValue: '68400000', submittedAt: d(-18) });
+  const tnd4 = await DK.post('/tenders', { name: 'School classroom block, Tambaram', clientName: 'St. Mary’s Educational Trust', location: 'Tambaram', projectType: 'INSTITUTIONAL', builtUpArea: '28000', receivedDate: d(-75), dueDate: d(-50), estimatorId: users['kavya.raman'].id });
+  await DK.post(`/tenders/${tnd4.id}/status`, { status: 'SUBMITTED', submittedValue: '61600000', submittedAt: d(-50) });
+  await DK.post(`/tenders/${tnd4.id}/status`, { status: 'LOST', decidedAt: d(-30), outcomeNote: 'L2 — 3.8 % above L1 (local contractor)' });
+  console.log('✔ Tender register');
 
   // ───────── Physical stock count & oldest period close ─────────
   const cnt = await PR.post(`${P}/r/stockCounts`, { storeId: stores.main.id, countDate: d(-1), remarks: 'Monthly physical verification', lines: [{ materialId: mats['CEM-OPC53'].id, countedQty: '1350' }, { materialId: mats['STL-FE500'].id, countedQty: '318.5' }] });

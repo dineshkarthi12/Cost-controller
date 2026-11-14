@@ -21,6 +21,7 @@ import { AttendancePage, EquipmentUtilisation, ProgressPage, SchedulePage, Verif
 import { DailyLabourPage, LabourSummaryPage } from './features/site/LabourReportPages';
 import { ImportButton } from './features/admin/ImportDialog';
 import { BomPage } from './features/commercial/BomPage';
+import { TenderDetailPage, TenderRegisterPage } from './features/tenders/TenderPages';
 import { MyWorkReportPage, TeamWorkReportsPage, WorkReportSummaryPage } from './features/tasks/WorkReportPages';
 import { AuditPage, IntegrationsPage, SettingsPage, UsersPage } from './features/admin/AdminPages';
 import { ReportsPage } from './features/reports/ReportsPage';
@@ -116,6 +117,8 @@ const router = createBrowserRouter([
           { path: '/projects', element: <ProjectsPage /> },
           { path: '/projects/:id', element: <ProjectDetailPage /> },
           { path: '/approvals', element: <ApprovalsPage /> },
+          { path: '/tenders', element: <TenderRegisterPage /> },
+          { path: '/tenders/:id', element: <TenderDetailPage /> },
           { path: '/team', element: <TeamPage /> },
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/evidence', element: <EvidencePage /> },

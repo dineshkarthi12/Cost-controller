@@ -4,6 +4,7 @@
  */
 export const PERMISSION_AREAS = {
   project: 'Projects',
+  tender: 'Tenders & Estimation',
   team: 'Team & Work Allocation',
   task: 'Tasks & Issues',
   manpower: 'Manpower',
@@ -112,7 +113,7 @@ export const DEFAULT_ROLES: RoleTemplate[] = [
     description: 'Budget, forecast, cost reporting and final cost review',
     permissions: [
       ...allView(),
-      ...manage('budget', 'forecast', 'costcode', 'boq', 'expense', 'cashflow', 'period', 'closeout', 'task', 'team', 'risk', 'variation', 'report'),
+      ...manage('budget', 'forecast', 'costcode', 'boq', 'tender', 'expense', 'cashflow', 'period', 'closeout', 'task', 'team', 'risk', 'variation', 'report'),
       ...approve('budget', 'forecast', 'expense', 'measurement', 'subbill', 'clientbill', 'period', 'procurement', 'payable', 'subcontract', 'variation'),
       'report.export',
       'import.manage',
@@ -137,7 +138,7 @@ export const DEFAULT_ROLES: RoleTemplate[] = [
     code: 'ESTIMATOR',
     name: 'Estimator',
     description: 'Estimation, BOQ, BOM, rate analysis and quotation comparison',
-    permissions: [...allView(), ...manage('boq', 'task'), 'report.export', 'import.manage', 'workreport.submit'],
+    permissions: [...allView(), ...manage('boq', 'tender', 'task'), 'report.export', 'import.manage', 'workreport.submit'],
   },
   {
     code: 'SITE_ENGINEER',

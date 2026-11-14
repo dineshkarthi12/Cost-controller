@@ -1,6 +1,6 @@
 # TOPROCK GLOBAL — Construction Cost Control Management System
 
-A web application for controlling construction project cost: budgets, commitments, accruals and actuals in one cost ledger, from site measurement to procurement, subcontract and client billing, month-end close and project closeout. It covers 48 modules and runs on desktop, tablet and mobile.
+A web application for controlling construction project cost: budgets, commitments, accruals and actuals in one cost ledger, from site measurement to procurement, subcontract and client billing, month-end close and project closeout. It covers 50 modules and runs on desktop, tablet and mobile.
 
 > **Status:** see [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md) for what is working, partial or interface-only, and [`TEST_PLAN.md`](TEST_PLAN.md) for test results and known gaps. No external integration is active, and no security or compliance certification is claimed.
 
@@ -49,7 +49,7 @@ Open http://localhost:5173 and sign in as `admin@toprock.example`.
 
 ### Demo data
 
-With `SEED_DEMO` left at its default, the seed creates a **clearly flagged demo organisation**: two projects (Riverside Heights, Lakeview Apartments), 13 demo users and a year of activity. It produces this data by calling the real API as each demo user, so every figure follows the same business rules as live use. Every page of a demo project shows a **DEMO DATA** banner, and exported reports are marked the same way.
+With `SEED_DEMO` left at its default, the seed creates a **clearly flagged demo organisation**: two projects (Riverside Heights, Lakeview Apartments), 14 demo users and a year of activity. It produces this data by calling the real API as each demo user, so every figure follows the same business rules as live use. Every page of a demo project shows a **DEMO DATA** banner, and exported reports are marked the same way.
 
 Demo sign-ins use `<user>@toprock.example` with the password from `SEED_PASSWORD`. The development default is only for local use, and seeding refuses to run in production without an explicit `SEED_PASSWORD`. Useful demo users:
 
@@ -63,6 +63,7 @@ Demo sign-ins use `<user>@toprock.example` with the password from `SEED_PASSWORD
 | `karthik.s` | Site Engineer |
 | `meena.ramesh` | Billing & Commercial |
 | `anita.desai` | Finance Officer |
+| `kavya.raman` | Estimator (tender register) |
 | `auditor` | Read-only auditor |
 
 ## Scripts
