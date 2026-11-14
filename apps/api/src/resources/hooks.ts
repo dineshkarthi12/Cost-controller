@@ -7,6 +7,7 @@ import {
   priceLine,
   labourLineCost,
   calculateMeasurementQty,
+  takeoffLineQty,
   validateGrnLine,
   allowedInspectionResults,
   checklistSummary,
@@ -19,6 +20,7 @@ import { getOrgSettings } from '../services/settings.js';
 import { projectStock, stockBalance } from '../services/stock.js';
 import { notify } from '../services/notifications.js';
 import { addDays, toDateOnly } from '../lib/dates.js';
+import { syncBoqFromTakeoff, takeoffLinkAllowed } from '../services/takeoff.js';
 
 export interface Scope {
   orgId: string;
@@ -29,6 +31,8 @@ export interface ResourceHooks {
   /** Mutates `data` (already converted to Prisma-ready values) — compute derived fields here. */
   prepare?: (tx: Tx, ctx: AccessContext, scope: Scope, data: Record<string, any>, existing: Record<string, any> | null) => Promise<void>;
   afterSave?: (tx: Tx, ctx: AccessContext, scope: Scope, record: Record<string, any>, existing: Record<string, any> | null) => Promise<void>;
+  /** Runs in the same transaction after a hard delete. */
+  afterDelete?: (tx: Tx, ctx: AccessContext, scope: Scope, existing: Record<string, any>) => Promise<void>;
   /** Prisma include used for GET :id */
   include?: Record<string, unknown>;
 }
@@ -64,15 +68,27 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   takeoffs: {
-    async prepare(_tx, _ctx, _scope, data, existing) {
-      const dims = { nos: data.nos ?? existing?.nos, length: data.length ?? existing?.length, width: data.width ?? existing?.width, depth: data.depth ?? existing?.depth };
+    async prepare(tx, _ctx, _scope, data, existing) {
+      const dims = { nos: data.nos ?? existing?.nos, length: data.length ?? existing?.length, width: data.width ?? existing?.width, depth: data.depth ?? existing?.depth, isDeduction: data.isDeduction ?? existing?.isDeduction };
       try {
-        const r = calculateMeasurementQty(dims);
+        const r = takeoffLineQty(dims);
         data.quantity = r.quantity;
         data.formula = r.formula;
       } catch (e) {
         throw validationError((e as Error).message);
       }
+      const boqItemId = data.boqItemId ?? existing?.boqItemId;
+      if (!existing || (data.boqItemId && data.boqItemId !== existing.boqItemId)) {
+        const last = await tx.quantityTakeoff.aggregate({ where: { boqItemId }, _max: { lineNo: true } });
+        data.lineNo = (last._max.lineNo ?? 0) + 1;
+      }
+    },
+    async afterSave(tx, _ctx, _scope, record, existing) {
+      await syncBoqFromTakeoff(tx, record.boqItemId);
+      if (existing && existing.boqItemId !== record.boqItemId) await syncBoqFromTakeoff(tx, existing.boqItemId);
+    },
+    async afterDelete(tx, _ctx, _scope, existing) {
+      await syncBoqFromTakeoff(tx, existing.boqItemId);
     },
   },
 
@@ -470,7 +486,14 @@ export const HOOKS: Record<string, ResourceHooks> = {
     },
   },
   stores: {},
-  boqItems: { include: { rateAnalysis: true } },
+  boqItems: {
+    include: { rateAnalysis: true },
+    async prepare(tx, _ctx, scope, data, existing) {
+      if (!existing?.qtyFromTakeoff || data.contractQty === undefined || D(data.contractQty).eq(D(existing.contractQty))) return;
+      const project = await tx.project.findUnique({ where: { id: scope.projectId! }, select: { status: true } });
+      if (project && takeoffLinkAllowed(project.status)) throw businessRule(`The contract quantity of ${existing.itemCode} follows its quantity take-off. Change the measurement sheet, or unlink the item there first.`);
+    },
+  },
 };
 
 export function hooksFor(key: string): ResourceHooks {

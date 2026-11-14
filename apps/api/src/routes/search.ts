@@ -36,7 +36,7 @@ const PATHS: Record<string, string> = {
   stockCount: '/stock/counts',
   equipmentLog: '/equipment/logs',
   contract: '/contracts',
-  quantityTakeoff: '/takeoff',
+  quantityTakeoff: '/takeoff/lines',
   evidence: '/evidence',
   poRevision: '/procurement/po',
   creditNote: '/client-billing/notes',
