@@ -700,6 +700,10 @@ model BoqItem {
   specification String?
   remarks       String?
   version       Int      @default(1)
+  /// Net total of the quantity take-off (measurement sheet); null when the item has no take-off lines.
+  takeoffQty     Decimal? @db.Decimal(18, 4)
+  /// The contract (priced) quantity follows the take-off total (tender / planning stage only).
+  qtyFromTakeoff Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -756,12 +760,16 @@ model QuantityTakeoff {
   depth       Decimal? @db.Decimal(18, 4)
   quantity    Decimal  @db.Decimal(18, 4)
   formula     String?
+  /// Deduction line (openings etc.): subtracted from the BOQ item's take-off total.
+  isDeduction Boolean  @default(false)
+  lineNo      Int      @default(0)
   remarks     String?
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@unique([projectId, number])
+  @@index([boqItemId, lineNo])
 
   // generated foreign keys (scripts/add-relations.py)
   project Project @relation("QuantityTakeoff_projectId", fields: [projectId], references: [id], onDelete: Restrict)

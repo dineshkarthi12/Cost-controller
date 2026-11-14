@@ -869,6 +869,7 @@ async function main() {
 
   // ───────── Tender register (enquiries with estimate workspaces) ─────────
   const KV = await as('kavya.raman');
+  const tndBoq: Record<string, any> = {};
   const tnd1 = await DK.post('/tenders', { name: 'Sri Balaji Residency (G+4), Block A', clientId: parties['CL-GD'].id, location: 'Vadapalani, Chennai', projectType: 'RESIDENTIAL', builtUpArea: '42000', receivedDate: d(-12), dueDate: d(2), dueTime: '15:00', estimatorId: users['kavya.raman'].id, remarks: 'EMD ₹2,00,000 by DD. Pre-bid meeting held.' });
   for (const [code, desc, unit, qty, rate, cc] of [
     ['1.01', 'Earthwork excavation in all soils up to 3 m depth', 'Cum', '1850', '320', '02-100'],
@@ -879,8 +880,26 @@ async function main() {
     ['4.01', 'Vitrified tile flooring 600×600 on CM bed', 'Sqm', '3650', '1280', '05-100'],
   ] as const) {
     const code2 = (await KV.get(`/projects/${tnd1.workspaceId}/lookups/costCodes?q=${cc}`))[0];
-    await KV.post(`/projects/${tnd1.workspaceId}/r/boqItems`, { itemCode: code, description: desc, unit, contractQty: qty, estimatedQty: qty, unitRate: rate, costCodeId: code2?.value ?? null, section: code.startsWith('1') ? 'Substructure' : code.startsWith('4') ? 'Finishes' : 'Superstructure' });
+    tndBoq[code] = await KV.post(`/projects/${tnd1.workspaceId}/r/boqItems`, { itemCode: code, description: desc, unit, contractQty: qty, estimatedQty: qty, unitRate: rate, costCodeId: code2?.value ?? null, section: code.startsWith('1') ? 'Substructure' : code.startsWith('4') ? 'Finishes' : 'Superstructure' });
   }
+  // Measurement sheets: masonry and flooring measured from drawings; the tiles follow the take-off.
+  await KV.put(`/projects/${tnd1.workspaceId}/takeoff/${tndBoq['3.01'].id}`, {
+    lines: [
+      { location: 'Typical floor (×5)', description: 'External walls', drawingRef: 'A-101', nos: '5', length: '142.6', width: '0.2', depth: '3.0', isDeduction: false },
+      { location: 'Typical floor (×5)', description: 'Internal walls', drawingRef: 'A-101', nos: '5', length: '238.4', width: '0.2', depth: '3.0', isDeduction: false },
+      { location: 'Typical floor (×5)', description: 'Windows W1 1.5×1.2', nos: '120', length: '1.5', width: '0.2', depth: '1.2', isDeduction: true },
+      { location: 'Typical floor (×5)', description: 'Doors D1 1.0×2.1', nos: '80', length: '1.0', width: '0.2', depth: '2.1', isDeduction: true },
+    ],
+  });
+  await KV.put(`/projects/${tnd1.workspaceId}/takeoff/${tndBoq['4.01'].id}`, {
+    qtyFromTakeoff: true,
+    lines: [
+      { location: 'Typical flat (×40)', description: 'Living / dining', nos: '40', length: '6.2', width: '4.1', isDeduction: false },
+      { location: 'Typical flat (×40)', description: 'Bedrooms (2 nos)', nos: '80', length: '3.6', width: '3.3', isDeduction: false },
+      { location: 'Typical flat (×40)', description: 'Kitchen', nos: '40', length: '3.0', width: '2.7', isDeduction: false },
+      { location: 'Common areas', description: 'Lobbies and corridors', nos: '5', length: '42.0', width: '2.4', isDeduction: false },
+    ],
+  });
   await DK.post('/tenders', { name: 'Logistics warehouse, Oragadam', clientName: 'Orbit Logistics Pvt Ltd', location: 'Oragadam', projectType: 'INDUSTRIAL', builtUpArea: '85000', receivedDate: d(-5), dueDate: d(12), estimatorId: users['kavya.raman'].id });
   const tnd3 = await DK.post('/tenders', { name: 'Office interior fit-out, OMR (Level 6–7)', clientName: 'Nexa IT Parks', location: 'OMR, Chennai', projectType: 'INTERIOR', builtUpArea: '36000', receivedDate: d(-40), dueDate: d(-18), estimatorId: users['kavya.raman'].id });
   await DK.post(`/tenders/${tnd3.id}/status`, { status: 'SUBMITTED', submittedValue: '68400000', submittedAt: d(-18) });
