@@ -18,6 +18,7 @@ export interface ModuleDef {
 export const MODULE_GROUPS = [
   'Overview',
   'Site Operations',
+  'Estimation & Tenders',
   'Quantities & BOQ',
   'Materials & Procurement',
   'Cost & Finance',
@@ -53,6 +54,8 @@ export const MODULES: ModuleDef[] = [
   m('Site Operations', 'schedule', 'Planning & Schedule', '/schedule', 'CalendarRange', 'progress.view', 'WBS activities, Gantt and look-ahead'),
   m('Site Operations', 'evidence', 'Site Evidence & Photos', '/evidence', 'Camera', 'evidence.view', 'Photo evidence capture and verification'),
   m('Site Operations', 'equipment', 'Equipment & Machinery', '/equipment', 'Truck', 'equipment.view', 'Equipment register, logs, utilisation'),
+
+  m('Estimation & Tenders', 'tenders', 'Tender Register', '/tenders', 'Gavel', 'tender.view', 'Enquiries and tenders: client, due date, status, estimator and tender documents', false),
 
   m('Quantities & BOQ', 'costcodes', 'WBS & Cost Codes', '/cost-codes', 'Network', 'costcode.view', 'Work breakdown structure and cost codes'),
   m('Quantities & BOQ', 'boq', 'BOQ & Estimation', '/boq', 'Calculator', 'boq.view', 'Bill of quantities and rate analysis'),
@@ -100,11 +103,12 @@ export const MODULES: ModuleDef[] = [
 
 /** Compact names keep the navigation narrow; pages still show the full `label`. */
 /** Modules added after organisations were created: shown unless an administrator has hidden them. */
-export const MODULES_ADDED_LATER = ['workreports'];
+export const MODULES_ADDED_LATER = ['workreports', 'tenders'];
 
 const NAV_LABELS: Record<string, string> = {
   approvals: 'Approvals',
   workreports: 'Work Report',
+  tenders: 'Tenders',
   tasks: 'Tasks',
   team: 'Team',
   manpower: 'Manpower',

@@ -23,7 +23,7 @@ export const TASK_STATUS_LABEL: Record<(typeof TASK_STATUS)[number], string> = {
 export const PRIORITY = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 export const VARIATION_STATUS = ['DRAFT', 'SUBMITTED', 'PENDING_CLIENT', 'APPROVED', 'REJECTED', 'DISPUTED', 'CANCELLED', 'RETURNED'] as const;
 export const PERIOD_STATUS = ['OPEN', 'CLOSING', 'CLOSED'] as const;
-export const PROJECT_STATUS = ['PLANNING', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CLOSED', 'CANCELLED'] as const;
+export const PROJECT_STATUS = ['TENDER', 'PLANNING', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CLOSED', 'CANCELLED'] as const;
 
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'primary';
 
@@ -31,6 +31,10 @@ const TONES: Record<string, Tone> = {
   DRAFT: 'neutral',
   BACKLOG: 'neutral',
   PLANNING: 'neutral',
+  TENDER: 'info',
+  PREPARING: 'primary',
+  WON: 'success',
+  LOST: 'danger',
   SUBMITTED: 'info',
   PENDING: 'warning',
   PENDING_CERTIFICATION: 'info',

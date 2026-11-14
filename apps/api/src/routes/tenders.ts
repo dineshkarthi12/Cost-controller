@@ -1,0 +1,394 @@
+import { Router } from 'express';
+import multer from 'multer';
+import { z } from 'zod';
+import { D, TENDER_DOC_CATEGORIES, TENDER_PROJECT_TYPES, TENDER_REMINDER_DAYS, TENDER_STATUS, TENDER_STATUS_LABEL, TENDER_TRANSITIONS, daysBetween, money, nextRevision, zDecimal, type TenderDocCategory, type TenderProjectType, type TenderStatus } from '@toprock/shared';
+import { prisma, transaction, type Tx } from '../lib/prisma.js';
+import { config } from '../config.js';
+import { param, parseBody, qstr } from '../lib/http.js';
+import { businessRule, conflict, forbidden, notFound, validationError } from '../lib/errors.js';
+import { addDays, isoDate, toDateOnly, today } from '../lib/dates.js';
+import { ctxOf } from '../middleware/auth.js';
+import { can, type AccessContext } from '../services/access.js';
+import { audit, diff } from '../services/audit.js';
+import { assertRefsInScope } from '../services/lookups.js';
+import { nextNumber } from '../services/numbering.js';
+import { notify } from '../services/notifications.js';
+import { createProjectRecord } from '../services/projects.js';
+import { storage } from '../services/storage.js';
+import { storeFile } from './files.js';
+
+/** Tender / enquiry register: client, due date, status, estimator, tender documents with revisions. */
+export const tendersRouter = Router();
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.maxUploadBytes, files: 1 } });
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD');
+const TYPE_KEYS = Object.keys(TENDER_PROJECT_TYPES) as [TenderProjectType, ...TenderProjectType[]];
+const DOC_KEYS = Object.keys(TENDER_DOC_CATEGORIES) as [TenderDocCategory, ...TenderDocCategory[]];
+
+const fields = {
+  name: z.string().trim().min(2, 'Enter the project name').max(200),
+  clientId: z.string().nullish(),
+  clientName: z.string().trim().max(200).nullish(),
+  location: z.string().trim().max(300).nullish(),
+  projectType: z.enum(TYPE_KEYS).optional(),
+  builtUpArea: zDecimal(2).nullish(),
+  receivedDate: ymd.nullish(),
+  dueDate: ymd,
+  dueTime: z.string().regex(/^\d{2}:\d{2}$/, 'Time must be HH:MM').nullish(),
+  estimatorId: z.string().nullish(),
+  remarks: z.string().trim().max(2000).nullish(),
+};
+const createSchema = z.object(fields);
+const updateSchema = z.object(fields).partial().extend({ expectedUpdatedAt: z.string().optional() });
+const statusSchema = z.object({
+  status: z.enum(TENDER_STATUS),
+  submittedValue: zDecimal(2).nullish(),
+  submittedAt: ymd.nullish(),
+  decidedAt: ymd.nullish(),
+  outcomeNote: z.string().trim().max(2000).nullish(),
+});
+const docSchema = z.object({
+  category: z.enum(DOC_KEYS),
+  title: z.string().trim().min(1, 'Enter the document title').max(250),
+  docNo: z.string().trim().max(100).nullish(),
+  revision: z.string().trim().max(20).nullish(),
+  receivedDate: ymd.nullish(),
+  remarks: z.string().trim().max(1000).nullish(),
+});
+
+function assertView(ctx: AccessContext) {
+  if (!can(ctx, 'tender.view')) throw forbidden('Missing permission: tender.view');
+}
+function assertManage(ctx: AccessContext) {
+  if (!can(ctx, 'tender.manage')) throw forbidden('Missing permission: tender.manage');
+}
+
+const listInclude = {
+  client: { select: { id: true, name: true } },
+  estimator: { select: { id: true, name: true } },
+  workspace: { select: { id: true, code: true, name: true, status: true } },
+  _count: { select: { documents: { where: { isCurrent: true } } } },
+} as const;
+
+async function loadTender(db: Tx | typeof prisma, ctx: AccessContext, id: string) {
+  const t = await db.tender.findFirst({ where: { id, orgId: ctx.orgId }, include: listInclude });
+  if (!t) throw notFound('Tender');
+  return t;
+}
+type TenderRow = Awaited<ReturnType<typeof loadTender>>;
+
+/** What the list and detail pages show beside the stored fields. */
+function present(t: TenderRow, ctx: AccessContext, boqValue?: string | null) {
+  const daysLeft = daysBetween(today(), t.dueDate);
+  return {
+    ...t,
+    clientLabel: t.client?.name ?? t.clientName ?? null,
+    documentCount: t._count.documents,
+    daysLeft,
+    dueAlert: t.status === 'PREPARING' ? (daysLeft < 0 ? 'OVERDUE' : daysLeft <= TENDER_REMINDER_DAYS ? 'DUE_SOON' : null) : null,
+    canOpenWorkspace: !!t.workspaceId && (ctx.allProjects || ctx.memberProjectIds.has(t.workspaceId)),
+    boqValue: boqValue ?? null,
+  };
+}
+
+/** Total of the estimate workspace BOQ (contract qty × rate), per workspace. */
+async function boqTotals(workspaceIds: string[]) {
+  if (!workspaceIds.length) return new Map<string, string>();
+  const rows = await prisma.boqItem.findMany({ where: { projectId: { in: workspaceIds }, isActive: true }, select: { projectId: true, contractQty: true, unitRate: true } });
+  const out = new Map<string, ReturnType<typeof D>>();
+  for (const r of rows) out.set(r.projectId, (out.get(r.projectId) ?? D(0)).plus(D(r.contractQty.toString()).times(D(r.unitRate.toString()))));
+  return new Map([...out].map(([k, v]) => [k, money(v)]));
+}
+
+/** Gives the estimator access to the estimate workspace (project member with the Estimator project role). */
+async function addEstimatorToWorkspace(tx: Tx, workspaceId: string, estimatorId: string) {
+  await tx.projectMember.upsert({
+    where: { projectId_userId: { projectId: workspaceId, userId: estimatorId } },
+    create: { projectId: workspaceId, userId: estimatorId, projectRole: 'Estimator' },
+    update: { isActive: true },
+  });
+}
+
+async function workspaceCode(tx: Tx, orgId: string, number: string) {
+  const base = number.replace(/[^A-Z0-9-]/gi, '').toUpperCase().slice(0, 12) || 'TND';
+  for (let i = 0; i < 50; i++) {
+    const code = i === 0 ? base : `${base.slice(0, 12 - String(i).length - 1)}-${i}`;
+    if (!(await tx.project.findUnique({ where: { orgId_code: { orgId, code } } }))) return code;
+  }
+  throw conflict('Could not find a free project code for the estimate workspace');
+}
+
+const docKeyOf = (docNo: string | null | undefined, title: string) => (docNo?.trim() || title).toUpperCase().replace(/\s+/g, ' ').trim();
+
+// ───────── Register ─────────
+
+tendersRouter.get('/', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertView(ctx);
+  const status = qstr(req, 'status');
+  const q = qstr(req, 'q');
+  const estimatorId = qstr(req, 'estimatorId');
+  const due = qstr(req, 'due');
+  const d = today();
+  const tenders = await prisma.tender.findMany({
+    where: {
+      orgId: ctx.orgId,
+      ...(status ? { status } : {}),
+      ...(estimatorId ? { estimatorId: estimatorId === 'me' ? ctx.user.id : estimatorId } : {}),
+      ...(due === 'week' ? { status: 'PREPARING', dueDate: { gte: d, lte: addDays(d, 7) } } : due === 'overdue' ? { status: 'PREPARING', dueDate: { lt: d } } : {}),
+      ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { number: { contains: q, mode: 'insensitive' } }, { clientName: { contains: q, mode: 'insensitive' } }, { client: { name: { contains: q, mode: 'insensitive' } } }, { location: { contains: q, mode: 'insensitive' } }] } : {}),
+    },
+    include: listInclude,
+    orderBy: [{ dueDate: 'asc' }, { number: 'asc' }],
+    take: 500,
+  });
+  const totals = await boqTotals(tenders.map((t) => t.workspaceId).filter((x): x is string => !!x));
+  const items = tenders.map((t) => present(t, ctx, t.workspaceId ? totals.get(t.workspaceId) : null));
+
+  const all = await prisma.tender.findMany({ where: { orgId: ctx.orgId }, select: { status: true, dueDate: true, submittedValue: true } });
+  const count = (s: TenderStatus) => all.filter((t) => t.status === s).length;
+  const won = count('WON');
+  const lost = count('LOST');
+  const sum = (s: TenderStatus) => money(all.filter((t) => t.status === s).reduce((a, t) => a.plus(D(t.submittedValue?.toString() ?? 0)), D(0)));
+  res.json({
+    items,
+    summary: {
+      preparing: count('PREPARING'),
+      dueThisWeek: all.filter((t) => t.status === 'PREPARING' && daysBetween(d, t.dueDate) >= 0 && daysBetween(d, t.dueDate) <= 7).length,
+      overdue: all.filter((t) => t.status === 'PREPARING' && daysBetween(d, t.dueDate) < 0).length,
+      submitted: count('SUBMITTED'),
+      won,
+      lost,
+      winRate: won + lost ? Math.round((won / (won + lost)) * 1000) / 10 : null,
+      submittedValue: sum('SUBMITTED'),
+      wonValue: sum('WON'),
+    },
+    canManage: can(ctx, 'tender.manage'),
+  });
+});
+
+tendersRouter.post('/', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertManage(ctx);
+  const data = parseBody(createSchema, req.body);
+  if (!data.clientId && !data.clientName) throw validationError('Choose the client or type the client name', { fieldErrors: { clientId: ['Choose the client or type the client name'] } });
+  const tender = await transaction(async (tx) => {
+    if (data.clientId) await assertRefsInScope(tx, 'clients', ctx.orgId, null, [data.clientId], 'Client');
+    if (data.estimatorId) await assertRefsInScope(tx, 'users', ctx.orgId, null, [data.estimatorId], 'Estimator');
+    const number = await nextNumber(tx, { orgId: ctx.orgId, docType: 'TENDER' });
+    const workspace = await createProjectRecord(
+      tx,
+      ctx,
+      { code: await workspaceCode(tx, ctx.orgId, number), name: data.name, status: 'TENDER', clientId: data.clientId ?? null, location: data.location ?? null, description: `Estimate workspace of tender ${number}`, contractType: 'ITEM_RATE' },
+      'STANDARD',
+    );
+    if (data.estimatorId) await addEstimatorToWorkspace(tx, workspace.id, data.estimatorId);
+    const t = await tx.tender.create({
+      data: {
+        orgId: ctx.orgId,
+        number,
+        name: data.name,
+        clientId: data.clientId ?? null,
+        clientName: data.clientId ? null : (data.clientName ?? null),
+        location: data.location ?? null,
+        projectType: data.projectType ?? 'OTHER',
+        builtUpArea: data.builtUpArea ?? null,
+        receivedDate: toDateOnly(data.receivedDate ?? isoDate(today())),
+        dueDate: toDateOnly(data.dueDate) as Date,
+        dueTime: data.dueTime ?? null,
+        estimatorId: data.estimatorId ?? null,
+        workspaceId: workspace.id,
+        remarks: data.remarks ?? null,
+        createdById: ctx.user.id,
+      },
+    });
+    await audit(tx, ctx, { action: 'CREATE', entityType: 'tender', entityId: t.id, summary: `Tender ${t.number} ${t.name} registered (due ${data.dueDate})`, after: t });
+    if (data.estimatorId && data.estimatorId !== ctx.user.id) await notify(tx, { userIds: [data.estimatorId], type: 'TENDER_ASSIGNED', title: `Tender ${t.number} assigned to you: ${t.name}`, body: `Submission due ${data.dueDate}${data.dueTime ? ` ${data.dueTime}` : ''}`, link: `/tenders/${t.id}`, entityType: 'tender', entityId: t.id });
+    return loadTender(tx, ctx, t.id);
+  });
+  res.status(201).json(present(tender, ctx));
+});
+
+tendersRouter.get('/:id', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertView(ctx);
+  const t = await loadTender(prisma, ctx, param(req, 'id'));
+  const documents = await prisma.tenderDocument.findMany({
+    where: { tenderId: t.id },
+    include: { uploadedBy: { select: { id: true, name: true } }, file: { select: { id: true, originalName: true, mimeType: true, size: true } } },
+    orderBy: [{ category: 'asc' }, { docKey: 'asc' }, { createdAt: 'desc' }],
+  });
+  const totals = t.workspaceId ? await boqTotals([t.workspaceId]) : new Map<string, string>();
+  const boqItems = t.workspaceId ? await prisma.boqItem.count({ where: { projectId: t.workspaceId, isActive: true } }) : 0;
+  const bomItems = t.workspaceId ? await prisma.bomItem.count({ where: { projectId: t.workspaceId } }) : 0;
+  const events = await prisma.auditEvent.findMany({ where: { orgId: ctx.orgId, entityType: 'tender', entityId: t.id }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, action: true, summary: true, createdAt: true, actorId: true } });
+  const actors = new Map((await prisma.user.findMany({ where: { id: { in: events.map((e) => e.actorId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const history = events.map((e) => ({ id: e.id, action: e.action, summary: e.summary, createdAt: e.createdAt, actorName: e.actorId ? (actors.get(e.actorId) ?? null) : null }));
+  res.json({
+    ...present(t, ctx, t.workspaceId ? (totals.get(t.workspaceId) ?? '0.00') : null),
+    documents,
+    workspaceStats: { boqItems, bomItems },
+    nextStatuses: TENDER_TRANSITIONS[t.status as TenderStatus] ?? [],
+    history,
+    canManage: can(ctx, 'tender.manage'),
+  });
+});
+
+tendersRouter.patch('/:id', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertManage(ctx);
+  const data = parseBody(updateSchema, req.body);
+  const out = await transaction(async (tx) => {
+    const before = await loadTender(tx, ctx, param(req, 'id'));
+    if (data.expectedUpdatedAt && new Date(data.expectedUpdatedAt).getTime() !== before.updatedAt.getTime()) throw conflict('Someone else changed this tender. Reload and try again.');
+    if (['WON', 'LOST', 'CANCELLED'].includes(before.status)) throw businessRule(`A ${TENDER_STATUS_LABEL[before.status as TenderStatus].toLowerCase()} tender is read-only. Reopen it first.`);
+    if (data.clientId) await assertRefsInScope(tx, 'clients', ctx.orgId, null, [data.clientId], 'Client');
+    if (data.estimatorId) await assertRefsInScope(tx, 'users', ctx.orgId, null, [data.estimatorId], 'Estimator');
+    const { expectedUpdatedAt: _e, ...rest } = data;
+    const patch: Record<string, unknown> = { ...rest };
+    if ('dueDate' in rest) patch.dueDate = toDateOnly(rest.dueDate);
+    if ('receivedDate' in rest) patch.receivedDate = toDateOnly(rest.receivedDate ?? null);
+    if (rest.clientId) patch.clientName = null;
+    if ('clientId' in rest && !rest.clientId && !(rest.clientName ?? before.clientName)) throw validationError('Choose the client or type the client name');
+    const t = await tx.tender.update({ where: { id: before.id }, data: patch as never });
+    if (before.workspaceId) {
+      const ws: Record<string, unknown> = {};
+      if (rest.name) ws.name = rest.name;
+      if ('location' in rest) ws.location = rest.location ?? null;
+      if ('clientId' in rest) ws.clientId = rest.clientId ?? null;
+      if (Object.keys(ws).length) await tx.project.update({ where: { id: before.workspaceId }, data: ws });
+      if (rest.estimatorId && rest.estimatorId !== before.estimatorId) await addEstimatorToWorkspace(tx, before.workspaceId, rest.estimatorId);
+    }
+    const d = diff(JSON.parse(JSON.stringify(before)), JSON.parse(JSON.stringify(t)));
+    await audit(tx, ctx, { action: 'UPDATE', entityType: 'tender', entityId: t.id, summary: `Tender ${t.number} updated`, before: d.before, after: d.after });
+    if (rest.estimatorId && rest.estimatorId !== before.estimatorId && rest.estimatorId !== ctx.user.id) await notify(tx, { userIds: [rest.estimatorId], type: 'TENDER_ASSIGNED', title: `Tender ${t.number} assigned to you: ${t.name}`, body: `Submission due ${isoDate(t.dueDate)}`, link: `/tenders/${t.id}`, entityType: 'tender', entityId: t.id });
+    return loadTender(tx, ctx, t.id);
+  });
+  res.json(present(out, ctx));
+});
+
+/** Status change: Preparing → Submitted → Won / Lost, or Cancelled; decided tenders can be reopened. */
+tendersRouter.post('/:id/status', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertManage(ctx);
+  const data = parseBody(statusSchema, req.body);
+  const out = await transaction(async (tx) => {
+    const t = await loadTender(tx, ctx, param(req, 'id'));
+    const from = t.status as TenderStatus;
+    if (!TENDER_TRANSITIONS[from]?.includes(data.status)) throw businessRule(`A ${TENDER_STATUS_LABEL[from].toLowerCase()} tender cannot be marked ${TENDER_STATUS_LABEL[data.status].toLowerCase()}`);
+    const patch: Record<string, unknown> = { status: data.status };
+    if (data.status === 'SUBMITTED') {
+      let value = data.submittedValue ?? t.submittedValue?.toString() ?? null;
+      if (!value && t.workspaceId) value = (await boqTotals([t.workspaceId])).get(t.workspaceId) ?? null;
+      if (!value || D(value).lte(0)) throw validationError('Enter the quoted (submitted) value', { fieldErrors: { submittedValue: ['Enter the quoted value'] } });
+      patch.submittedValue = value;
+      if (from === 'PREPARING') patch.submittedAt = data.submittedAt ? new Date(`${data.submittedAt}T00:00:00Z`) : new Date();
+      patch.decidedAt = null;
+    }
+    if (data.status === 'WON' || data.status === 'LOST') {
+      if (data.status === 'LOST' && !data.outcomeNote) throw validationError('Note why the tender was lost (price, competitor, scope…)', { fieldErrors: { outcomeNote: ['Required for a lost tender'] } });
+      patch.decidedAt = toDateOnly(data.decidedAt ?? isoDate(today()));
+    }
+    if (data.status === 'CANCELLED' && !data.outcomeNote) throw validationError('Note why the tender was cancelled or not bid', { fieldErrors: { outcomeNote: ['Required'] } });
+    if ('outcomeNote' in data) patch.outcomeNote = data.outcomeNote ?? null;
+    if (data.status === 'PREPARING') patch.decidedAt = null;
+    const u = await tx.tender.update({ where: { id: t.id }, data: patch as never });
+    await audit(tx, ctx, { action: 'STATUS', entityType: 'tender', entityId: t.id, summary: `Tender ${t.number}: ${TENDER_STATUS_LABEL[from]} → ${TENDER_STATUS_LABEL[data.status]}${data.outcomeNote ? ` (${data.outcomeNote})` : ''}`, before: { status: from }, after: { status: data.status, submittedValue: u.submittedValue } });
+    const watchers = [t.estimatorId, t.createdById].filter((x): x is string => !!x && x !== ctx.user.id);
+    await notify(tx, { userIds: watchers, type: 'TENDER_STATUS', title: `Tender ${t.number} ${TENDER_STATUS_LABEL[data.status].toLowerCase()}: ${t.name}`, link: `/tenders/${t.id}`, entityType: 'tender', entityId: t.id });
+    return loadTender(tx, ctx, t.id);
+  });
+  res.json(present(out, ctx));
+});
+
+// ───────── Tender documents (drawings, specs, client BOQ) with revisions ─────────
+
+tendersRouter.post('/:id/documents', upload.single('file'), async (req, res) => {
+  const ctx = ctxOf(req);
+  assertManage(ctx);
+  const data = parseBody(docSchema, req.body);
+  if (!req.file) throw validationError('Choose the file to upload');
+  const out = await transaction(async (tx) => {
+    const t = await loadTender(tx, ctx, param(req, 'id'));
+    if (['WON', 'LOST', 'CANCELLED'].includes(t.status)) throw businessRule('Documents cannot be added to a decided tender');
+    const docKey = docKeyOf(data.docNo, data.title);
+    const previous = await tx.tenderDocument.findMany({ where: { tenderId: t.id, docKey }, orderBy: { createdAt: 'asc' }, select: { id: true, revision: true } });
+    const revision = data.revision?.trim() || nextRevision(previous.map((p) => p.revision));
+    if (previous.some((p) => p.revision.toUpperCase() === revision.toUpperCase())) throw conflict(`Revision ${revision} of this document is already uploaded. Upload it as a new revision.`);
+    const file = await storeFile(tx, ctx, t.workspaceId, req.file!);
+    await tx.tenderDocument.updateMany({ where: { tenderId: t.id, docKey }, data: { isCurrent: false } });
+    const doc = await tx.tenderDocument.create({
+      data: { tenderId: t.id, category: data.category, docKey, docNo: data.docNo || null, title: data.title, revision, isCurrent: true, receivedDate: toDateOnly(data.receivedDate ?? isoDate(today())), remarks: data.remarks ?? null, fileId: file.id, uploadedById: ctx.user.id },
+    });
+    await tx.tender.update({ where: { id: t.id }, data: { updatedAt: new Date() } });
+    await audit(tx, ctx, { action: 'DOCUMENT_ADDED', entityType: 'tender', entityId: t.id, summary: `${TENDER_DOC_CATEGORIES[data.category]} ${data.docNo ? `${data.docNo} ` : ''}${data.title} rev ${revision} uploaded${previous.length ? ` (supersedes ${previous[previous.length - 1].revision})` : ''}` });
+    if (previous.length && t.estimatorId && t.estimatorId !== ctx.user.id) await notify(tx, { userIds: [t.estimatorId], type: 'TENDER_DOCUMENT_REVISED', title: `${t.number}: ${data.title} revised to ${revision}`, body: 'Check the quantities against the new revision', link: `/tenders/${t.id}`, entityType: 'tender', entityId: t.id });
+    return doc;
+  });
+  res.status(201).json(out);
+});
+
+tendersRouter.get('/:id/documents/:docId/file', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertView(ctx);
+  const t = await loadTender(prisma, ctx, param(req, 'id'));
+  const doc = await prisma.tenderDocument.findFirst({ where: { id: param(req, 'docId'), tenderId: t.id }, include: { file: true } });
+  if (!doc) throw notFound('Document');
+  const f = doc.file;
+  const stream = await storage.get(f.storageKey);
+  res.setHeader('Content-Type', f.mimeType);
+  res.setHeader('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${encodeURIComponent(f.originalName)}"`);
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.setHeader('X-File-Sha256', f.sha256);
+  if (req.query.download) await audit(prisma, ctx, { action: 'FILE_DOWNLOAD', entityType: 'tender', entityId: t.id, summary: `${doc.title} rev ${doc.revision} (${f.originalName})` });
+  stream.pipe(res);
+});
+
+/** Removes a wrongly uploaded document revision; the previous revision becomes current again. */
+tendersRouter.delete('/:id/documents/:docId', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertManage(ctx);
+  await transaction(async (tx) => {
+    const t = await loadTender(tx, ctx, param(req, 'id'));
+    if (['WON', 'LOST', 'CANCELLED'].includes(t.status)) throw businessRule('Documents of a decided tender cannot be removed');
+    const doc = await tx.tenderDocument.findFirst({ where: { id: param(req, 'docId'), tenderId: t.id } });
+    if (!doc) throw notFound('Document');
+    await tx.tenderDocument.delete({ where: { id: doc.id } });
+    if (doc.isCurrent) {
+      const prev = await tx.tenderDocument.findFirst({ where: { tenderId: t.id, docKey: doc.docKey }, orderBy: { createdAt: 'desc' } });
+      if (prev) await tx.tenderDocument.update({ where: { id: prev.id }, data: { isCurrent: true } });
+    }
+    await audit(tx, ctx, { action: 'DOCUMENT_REMOVED', entityType: 'tender', entityId: t.id, summary: `${doc.title} rev ${doc.revision} removed` });
+  });
+  res.json({ ok: true });
+});
+
+// ───────── Due-date reminders (scheduled job) ─────────
+
+/**
+ * Daily reminder for tenders still being prepared: from TENDER_REMINDER_DAYS days before the
+ * submission date, the estimator and the person who registered the tender are told each day
+ * (deduplicated per day); an overdue tender is flagged once a day until its status changes.
+ */
+export async function tenderReminders() {
+  const d = today();
+  const key = isoDate(d);
+  const due = await prisma.tender.findMany({ where: { status: 'PREPARING', dueDate: { lte: addDays(d, TENDER_REMINDER_DAYS) } }, select: { id: true, number: true, name: true, dueDate: true, dueTime: true, estimatorId: true, createdById: true } });
+  let sent = 0;
+  for (const t of due) {
+    const left = daysBetween(d, t.dueDate);
+    const when = left < 0 ? `was due ${isoDate(t.dueDate)} (${-left} day${left === -1 ? '' : 's'} ago)` : left === 0 ? `is due today${t.dueTime ? ` at ${t.dueTime}` : ''}` : `is due in ${left} day${left === 1 ? '' : 's'} (${isoDate(t.dueDate)})`;
+    await notify(prisma, {
+      userIds: [t.estimatorId, t.createdById].filter((x): x is string => !!x),
+      type: left < 0 ? 'TENDER_OVERDUE' : 'TENDER_DUE',
+      title: `Tender ${t.number} ${when}: ${t.name}`,
+      body: left < 0 ? 'Mark it submitted, or cancelled if it will not be bid' : 'Submission reminder',
+      link: `/tenders/${t.id}`,
+      entityType: 'tender',
+      entityId: t.id,
+      dedupeKey: `tender-due:${t.id}:${key}`,
+    });
+    sent++;
+  }
+  return { reminders: sent };
+}

@@ -50,6 +50,8 @@ function ProjectFormDialog({ open, onOpenChange, initial, projectId }: { open: b
       if (projectId) {
         delete body.code;
         delete body.template;
+        // A tender estimate workspace keeps its status; it follows the tender register.
+        if (initial?.status === 'TENDER') delete body.status;
         return api.patch<{ id: string }>(`/projects/${projectId}`, body);
       }
       return api.post<{ id: string }>('/projects', body);
@@ -102,8 +104,8 @@ function ProjectFormDialog({ open, onOpenChange, initial, projectId }: { open: b
         <Field label="Currency">
           <Select options={['INR', 'USD', 'EUR', 'GBP', 'AED']} value={f.currency} onChange={set('currency')} />
         </Field>
-        <Field label="Status">
-          <Select options={PROJECT_STATUS} value={f.status} onChange={set('status')} />
+        <Field label="Status" help={f.status === 'TENDER' ? 'Tender estimate workspace: the status follows the tender register' : undefined}>
+          <Select options={f.status === 'TENDER' ? ['TENDER'] : PROJECT_STATUS.filter((x) => x !== 'TENDER')} value={f.status} disabled={f.status === 'TENDER'} onChange={set('status')} />
         </Field>
         <Field label="Tax rate (%)">
           <Input inputMode="decimal" value={f.taxRate} onChange={set('taxRate')} />

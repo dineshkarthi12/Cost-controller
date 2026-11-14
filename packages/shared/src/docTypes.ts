@@ -36,6 +36,7 @@ export const DEFAULT_DOC_TYPES: DocTypeDef[] = [
   d('STOCK_ADJUSTMENT', 'Stock Adjustment', 'ADJ', 'stock'),
   d('STOCK_TRANSFER', 'Stock Transfer', 'STN', 'stock', false),
   d('MSR', 'Material Stock / Status Report', 'MSR', 'stock', false),
+  d('TENDER', 'Tender / Enquiry', 'TND', 'tender', false, false, '{ABBR}-{SEQ:4}'),
   d('QTO', 'Quantity Takeoff', 'QTO', 'boq', false),
   d('MB', 'Measurement Book', 'MB', 'measurement'),
   d('JMR', 'Joint Measurement Record', 'JMR', 'measurement'),
