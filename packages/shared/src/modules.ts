@@ -56,9 +56,10 @@ export const MODULES: ModuleDef[] = [
   m('Site Operations', 'equipment', 'Equipment & Machinery', '/equipment', 'Truck', 'equipment.view', 'Equipment register, logs, utilisation'),
 
   m('Estimation & Tenders', 'tenders', 'Tender Register', '/tenders', 'Gavel', 'tender.view', 'Enquiries and tenders: client, due date, status, estimator and tender documents', false),
+  m('Estimation & Tenders', 'ratelibrary', 'Rate Library', '/rate-library', 'Library', 'boq.view', 'Standard rate analyses, current material and labour rates, rate changes', false),
 
   m('Quantities & BOQ', 'costcodes', 'WBS & Cost Codes', '/cost-codes', 'Network', 'costcode.view', 'Work breakdown structure and cost codes'),
-  m('Quantities & BOQ', 'boq', 'BOQ & Estimation', '/boq', 'Calculator', 'boq.view', 'Bill of quantities and rate analysis'),
+  m('Quantities & BOQ', 'boq', 'BOQ & Estimation', '/boq', 'Calculator', 'boq.view', 'Bill of quantities, BOM and rate analysis'),
   m('Quantities & BOQ', 'takeoff', 'Quantity Takeoff', '/takeoff', 'Ruler', 'boq.view', 'Quantity takeoff records'),
   m('Quantities & BOQ', 'measurements', 'Measurement Book', '/measurements', 'ClipboardList', 'measurement.view', 'MB and joint measurement records'),
   m('Quantities & BOQ', 'verification', 'Measurement Verification', '/measurement-verification', 'ClipboardCheck', 'measurement.view', 'Verification and certification queue'),
@@ -103,12 +104,13 @@ export const MODULES: ModuleDef[] = [
 
 /** Compact names keep the navigation narrow; pages still show the full `label`. */
 /** Modules added after organisations were created: shown unless an administrator has hidden them. */
-export const MODULES_ADDED_LATER = ['workreports', 'tenders'];
+export const MODULES_ADDED_LATER = ['workreports', 'tenders', 'ratelibrary'];
 
 const NAV_LABELS: Record<string, string> = {
   approvals: 'Approvals',
   workreports: 'Work Report',
   tenders: 'Tenders',
+  ratelibrary: 'Rate Library',
   tasks: 'Tasks',
   team: 'Team',
   manpower: 'Manpower',

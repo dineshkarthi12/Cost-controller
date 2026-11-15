@@ -48,6 +48,7 @@ model Organisation {
   labourNorms    LabourNorm[]
   workReports    WorkReport[]
   tenders        Tender[]
+  rateTemplates  RateTemplate[]
 }
 
 model User {
@@ -704,6 +705,12 @@ model BoqItem {
   takeoffQty     Decimal? @db.Decimal(18, 4)
   /// The contract (priced) quantity follows the take-off total (tender / planning stage only).
   qtyFromTakeoff Boolean  @default(false)
+  /// Direct-cost rate from the item's rate analysis (sum of its lines); null without analysis lines.
+  analysedRate     Decimal? @db.Decimal(18, 4)
+  /// The unit rate follows the rate analysis (tender / planning stage only).
+  rateFromAnalysis Boolean  @default(false)
+  /// Library rate analysis the item's analysis was taken from.
+  rateTemplateId   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -714,6 +721,7 @@ model BoqItem {
 
   // generated foreign keys (scripts/add-relations.py)
   bomItems BomItem[]
+  rateTemplate RateTemplate? @relation(fields: [rateTemplateId], references: [id], onDelete: SetNull)
   project Project @relation("BoqItem_projectId", fields: [projectId], references: [id], onDelete: Restrict)
   wbsNode WbsNode? @relation("BoqItem_wbsNodeId", fields: [wbsNodeId], references: [id], onDelete: Restrict)
   costCode CostCode? @relation("BoqItem_costCodeId", fields: [costCodeId], references: [id], onDelete: Restrict)
@@ -729,17 +737,23 @@ model BoqItem {
 }
 
 model RateAnalysisLine {
-  id          String   @id @default(cuid())
-  boqItemId   String
-  component   String   // LABOUR | MATERIAL | EQUIPMENT | OVERHEAD | PROFIT
-  materialId  String?
-  description String
-  unit        String?
-  coefficient Decimal  @db.Decimal(18, 4) // qty per BOQ unit
-  rate        Decimal  @db.Decimal(18, 4)
-  amount      Decimal  @db.Decimal(18, 2)
+  id            String    @id @default(cuid())
+  boqItemId     String
+  lineNo        Int       @default(0)
+  component     String    // MATERIAL | LABOUR | EQUIPMENT | SUBCONTRACT | OTHER
+  materialId    String?
+  labourNormId  String?
+  description   String
+  unit          String?
+  coefficient   Decimal   @db.Decimal(18, 4) // qty per BOQ unit
+  wastagePct    Decimal   @default(0) @db.Decimal(9, 6)
+  rateSource    String    @default("MANUAL") // AUTO (material current rate / labour norm) | MANUAL
+  rate          Decimal   @db.Decimal(18, 4)
+  amount        Decimal   @db.Decimal(18, 2)
+  rateUpdatedAt DateTime?
 
-  boqItem BoqItem @relation(fields: [boqItemId], references: [id], onDelete: Cascade)
+  boqItem   BoqItem     @relation(fields: [boqItemId], references: [id], onDelete: Cascade)
+  labourNorm LabourNorm? @relation("RateAnalysisLabourNorm", fields: [labourNormId], references: [id], onDelete: Restrict)
 
   // generated foreign keys (scripts/add-relations.py)
   material Material? @relation("RateAnalysisLine_materialId", fields: [materialId], references: [id], onDelete: Restrict)
@@ -1224,6 +1238,7 @@ model Material {
   rel_purchaseOrderLine_material PurchaseOrderLine[] @relation("PurchaseOrderLine_materialId")
   rel_grnLine_material GrnLine[] @relation("GrnLine_materialId")
   rel_mir_material Mir[] @relation("Mir_materialId")
+  rateTemplateLines RateTemplateLine[] @relation("RateTemplateMaterial")
 }
 
 model Store {
@@ -3042,6 +3057,8 @@ model LabourNorm {
   org    Organisation      @relation(fields: [orgId], references: [id])
   gangs  DailyLabourGang[] @relation("GangNorm")
   gangs2 DailyLabourGang[] @relation("GangNorm2")
+  rateAnalysisLines RateAnalysisLine[] @relation("RateAnalysisLabourNorm")
+  rateTemplateLines RateTemplateLine[] @relation("RateTemplateLabourNorm")
 
   @@unique([orgId, code])
 }
@@ -3251,4 +3268,50 @@ model TenderDocument {
 
   @@unique([tenderId, docKey, revision])
   @@index([tenderId, category])
+}
+
+/// Rate library: a standard rate analysis (e.g. "PCC 1:4:8 per cum") written once and applied to BOQ items of any project.
+model RateTemplate {
+  id           String   @id @default(cuid())
+  orgId        String
+  code         String
+  name         String
+  unit         String
+  category     String?
+  specification String?
+  rate         Decimal  @default(0) @db.Decimal(18, 4) // sum of the lines (direct cost per unit)
+  isActive     Boolean  @default(true)
+  notes        String?
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  org      Organisation       @relation(fields: [orgId], references: [id])
+  lines    RateTemplateLine[]
+  boqItems BoqItem[]
+
+  @@unique([orgId, code])
+}
+
+model RateTemplateLine {
+  id            String    @id @default(cuid())
+  templateId    String
+  lineNo        Int       @default(0)
+  component     String
+  materialId    String?
+  labourNormId  String?
+  description   String
+  unit          String?
+  coefficient   Decimal   @db.Decimal(18, 4)
+  wastagePct    Decimal   @default(0) @db.Decimal(9, 6)
+  rateSource    String    @default("MANUAL")
+  rate          Decimal   @db.Decimal(18, 4)
+  amount        Decimal   @db.Decimal(18, 2)
+  rateUpdatedAt DateTime?
+
+  template   RateTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  material   Material?    @relation("RateTemplateMaterial", fields: [materialId], references: [id], onDelete: Restrict)
+  labourNorm LabourNorm?  @relation("RateTemplateLabourNorm", fields: [labourNormId], references: [id], onDelete: Restrict)
+
+  @@index([materialId])
 }

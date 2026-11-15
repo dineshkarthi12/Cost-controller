@@ -21,6 +21,7 @@ import { projectStock, stockBalance } from '../services/stock.js';
 import { notify } from '../services/notifications.js';
 import { addDays, toDateOnly } from '../lib/dates.js';
 import { syncBoqFromTakeoff, takeoffLinkAllowed } from '../services/takeoff.js';
+import { refreshAndLog } from '../services/rates.js';
 
 export interface Scope {
   orgId: string;
@@ -486,12 +487,29 @@ export const HOOKS: Record<string, ResourceHooks> = {
     },
   },
   stores: {},
+  // A changed standard rate or labour norm re-prices automatic rate analyses (library, tender / planning BOQs).
+  materials: {
+    async afterSave(tx, ctx, _scope, record, existing) {
+      if (!existing || String(existing.standardRate ?? '') === String(record.standardRate ?? '')) return;
+      await refreshAndLog(tx, ctx, { materialIds: [record.id] }, `Standard rate of ${record.code} changed`);
+    },
+  },
+  labourNorms: {
+    async afterSave(tx, ctx, _scope, record, existing) {
+      if (!existing || ['outputPerDay', 'masonsPerCrew', 'helpersPerCrew'].every((k) => String(existing[k]) === String(record[k]))) return;
+      await refreshAndLog(tx, ctx, { labourNormIds: [record.id] }, `Labour norm ${record.code} changed`);
+    },
+  },
   boqItems: {
     include: { rateAnalysis: true },
     async prepare(tx, _ctx, scope, data, existing) {
-      if (!existing?.qtyFromTakeoff || data.contractQty === undefined || D(data.contractQty).eq(D(existing.contractQty))) return;
+      const qtyEdit = existing?.qtyFromTakeoff && data.contractQty !== undefined && !D(data.contractQty).eq(D(existing.contractQty));
+      const rateEdit = existing?.rateFromAnalysis && data.unitRate !== undefined && !D(data.unitRate).eq(D(existing.unitRate));
+      if (!qtyEdit && !rateEdit) return;
       const project = await tx.project.findUnique({ where: { id: scope.projectId! }, select: { status: true } });
-      if (project && takeoffLinkAllowed(project.status)) throw businessRule(`The contract quantity of ${existing.itemCode} follows its quantity take-off. Change the measurement sheet, or unlink the item there first.`);
+      if (!project || !takeoffLinkAllowed(project.status)) return;
+      if (qtyEdit) throw businessRule(`The contract quantity of ${existing!.itemCode} follows its quantity take-off. Change the measurement sheet, or unlink the item there first.`);
+      throw businessRule(`The unit rate of ${existing!.itemCode} follows its rate analysis. Change the analysis, or unlink the item there first.`);
     },
   },
 };

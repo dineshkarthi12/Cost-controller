@@ -14,6 +14,7 @@ import { upsertRegister } from '../register.js';
 import { notify } from '../notifications.js';
 import { refreshChecklist } from '../periodClose.js';
 import { postingDate } from '../periods.js';
+import { refreshAndLog } from '../rates.js';
 import type { DocHandler, WorkflowEntity } from './types.js';
 
 const link = (path: string) => (e: WorkflowEntity) => `${path}/${e.id}`;
@@ -165,6 +166,9 @@ const po: DocHandler = {
       ctx.user.id,
       lines.map((l) => ({ projectId: e.projectId, costCodeId: l.costCodeId, date: e.orderDate as Date, kind: 'COMMITMENT' as const, amount: l.amount.toString(), sourceType: 'PO', sourceId: e.id, sourceNumber: e.number, partyId: e.supplierId as string, description: l.description })),
     );
+    // New buying rates flow into automatic rate analyses (library, tender / planning BOQs).
+    const materialIds = [...new Set(lines.map((l) => l.materialId).filter((x): x is string => !!x))];
+    if (materialIds.length) await refreshAndLog(tx, ctx, { materialIds }, `PO ${e.number} approved`);
   },
 };
 

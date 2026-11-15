@@ -9,6 +9,7 @@ import { config } from '../config.js';
 import { logger } from '../lib/logger.js';
 import { ctxOf } from '../middleware/auth.js';
 import { accessibleProjectIds, assertCan, can } from '../services/access.js';
+import { refreshAndLog } from '../services/rates.js';
 import { audit, diff } from '../services/audit.js';
 import { getOrgSettings, orgSettingsSchema } from '../services/settings.js';
 import { assertRefsInScope } from '../services/lookups.js';
@@ -247,6 +248,10 @@ adminRouter.put('/settings', async (req, res) => {
     const org = await tx.organisation.update({ where: { id: ctx.orgId }, data: { name: body.name, baseCurrency: body.baseCurrency, timezone: body.timezone, settings: next as never } });
     const d = diff(before as never, next as never);
     await audit(tx, ctx, { action: 'SETTINGS_UPDATED', entityType: 'organisation', entityId: ctx.orgId, before: d.before, after: d.after });
+    if (before.masonDayRate !== next.masonDayRate || before.helperDayRate !== next.helperDayRate) {
+      const norms = await tx.labourNorm.findMany({ where: { orgId: ctx.orgId }, select: { id: true } });
+      if (norms.length) await refreshAndLog(tx, ctx, { labourNormIds: norms.map((n) => n.id) }, `Labour day rates changed (mason ₹${next.masonDayRate}, helper ₹${next.helperDayRate})`);
+    }
     return { org, settings: next };
   });
   res.json(out);
