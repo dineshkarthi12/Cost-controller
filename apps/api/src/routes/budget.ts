@@ -9,6 +9,7 @@ import { ctxOf } from '../middleware/auth.js';
 import { assertCan, assertProjectAccess } from '../services/access.js';
 import { audit } from '../services/audit.js';
 import { projectCostPositions } from '../services/budget.js';
+import { applyBudgetPlan, budgetPlan } from '../services/handover.js';
 
 export const budgetRouter = Router({ mergeParams: true });
 
@@ -51,6 +52,22 @@ budgetRouter.put('/budget/lines', async (req, res) => {
     await audit(tx, ctx, { action: 'BUDGET_LINES_UPDATED', entityType: 'project', entityId: projectId, projectId, summary: `Original budget edited (${lines.length} lines)`, after: lines });
   });
   res.json({ ok: true });
+});
+
+/** Preview of the original budget built from the BOQ (cost per cost code, contingency, overhead). */
+budgetRouter.get('/budget/from-boq', async (req, res) => {
+  const ctx = ctxOf(req);
+  const projectId = param(req, 'projectId');
+  assertCan(ctx, 'budget.view', projectId);
+  res.json(await budgetPlan(prisma, projectId));
+});
+
+/** One click: the original budget from the BOQ (replaces the draft budget; not after the baseline). */
+budgetRouter.post('/budget/from-boq', async (req, res) => {
+  const ctx = ctxOf(req);
+  const projectId = param(req, 'projectId');
+  assertCan(ctx, 'budget.manage', projectId);
+  res.json(await transaction((tx) => applyBudgetPlan(tx, ctx, projectId)));
 });
 
 budgetRouter.post('/budget/baseline', async (req, res) => {

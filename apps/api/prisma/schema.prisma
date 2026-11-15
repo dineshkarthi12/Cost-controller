@@ -720,6 +720,8 @@ model BoqItem {
   rateFromAnalysis Boolean  @default(false)
   /// Library rate analysis the item's analysis was taken from.
   rateTemplateId   String?
+  /// Estimated cost per unit, kept when a won tender becomes a project (the unit rate becomes the contract rate). Basis of the budget.
+  costRate         Decimal? @db.Decimal(18, 4)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -3239,6 +3241,9 @@ model Tender {
   submittedValue Decimal?  @db.Decimal(18, 2)
   /// The approved estimate version the tender was submitted at.
   submittedVersionId String?
+  /// When the won tender's estimate workspace became a live project.
+  convertedAt    DateTime?
+  convertedById  String?
   decidedAt      DateTime? @db.Date
   outcomeNote    String?
   remarks        String?

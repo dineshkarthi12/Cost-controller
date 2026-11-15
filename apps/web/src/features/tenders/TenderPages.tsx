@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlarmClock, Calculator, CheckCircle2, Download, FileText, FolderOpen, Gavel, History, Pencil, Plus, Search, Trash2, Trophy, Upload } from 'lucide-react';
+import { AlarmClock, ArrowRightLeft, Calculator, CheckCircle2, Download, FileText, FolderOpen, Gavel, History, Pencil, Plus, Search, Trash2, Trophy, Upload } from 'lucide-react';
 import { TENDER_DOC_CATEGORIES, TENDER_PROJECT_TYPES, TENDER_STATUS, TENDER_STATUS_LABEL, type TenderDocCategory, type TenderProjectType, type TenderStatus } from '@toprock/shared';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { fileSize, formatDate, formatDateTime, formatMoney, humanize, todayIso } from '../../lib/format';
-import { Badge, Button, Card, ConfirmDialog, DescriptionList, Dialog, EmptyState, ErrorState, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, StatusBadge, Tabs, Textarea, cx } from '../../components/ui';
+import { Badge, Button, Card, Checkbox, ConfirmDialog, DescriptionList, Dialog, EmptyState, ErrorState, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, StatusBadge, Tabs, Textarea, cx } from '../../components/ui';
 import { DataTable, FilterBar, type Column } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
 import { Page, PageHeader } from '../../components/layout/AppShell';
@@ -31,7 +31,8 @@ interface Tender {
   estimatorId: string | null;
   estimator: { id: string; name: string } | null;
   workspaceId: string | null;
-  workspace: { id: string; code: string; name: string; status: string } | null;
+  workspace: { id: string; code: string; name: string; status: string; contractValue: string } | null;
+  convertedAt: string | null;
   submittedAt: string | null;
   submittedValue: string | null;
   decidedAt: string | null;
@@ -286,6 +287,7 @@ export function TenderDetailPage() {
   const q = useQuery({ queryKey: ['tender', id], queryFn: () => api.get<TenderDetail>(`/tenders/${id}`), enabled: can('tender.view') });
   const [editing, setEditing] = useState(false);
   const [statusTo, setStatusTo] = useState<TenderStatus | null>(null);
+  const [converting, setConverting] = useState(false);
   const [uploading, setUploading] = useState<Partial<TenderDoc> | null>(null);
   const [removing, setRemoving] = useState<TenderDoc | null>(null);
   const remove = useMutation({
@@ -328,7 +330,8 @@ export function TenderDetailPage() {
           <div className="flex flex-wrap gap-2">
             {t.canOpenWorkspace && <Button variant="outline" icon={<FolderOpen className="h-4 w-4" />} onClick={() => openWorkspace('/boq')}>Open estimate (BOQ)</Button>}
             {t.canManage && open && <Button variant="outline" icon={<Pencil className="h-4 w-4" />} onClick={() => setEditing(true)}>Edit</Button>}
-            {t.canManage && t.nextStatuses.map((s) => (
+            {t.status === 'WON' && !t.convertedAt && can('project.manage') && <Button icon={<ArrowRightLeft className="h-4 w-4" />} onClick={() => setConverting(true)}>Convert to project</Button>}
+            {t.canManage && !t.convertedAt && t.nextStatuses.map((s) => (
               <Button key={s} variant={s === 'WON' || s === 'SUBMITTED' ? 'primary' : 'outline'} onClick={() => setStatusTo(s)}>
                 {s === 'SUBMITTED' && t.status === 'PREPARING' ? 'Mark submitted' : s === 'PREPARING' || (s === 'SUBMITTED' && t.status !== 'PREPARING') ? `Reopen as ${TENDER_STATUS_LABEL[s].toLowerCase()}` : `Mark ${TENDER_STATUS_LABEL[s].toLowerCase()}`}
               </Button>
@@ -337,6 +340,15 @@ export function TenderDetailPage() {
         }
       />
 
+      {t.convertedAt && t.workspace && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          <span><CheckCircle2 className="mr-1 inline h-4 w-4" />Won and handed over: now project <strong>{t.workspace.code}</strong> ({humanize(t.workspace.status)}), contract value {formatMoney(t.workspace.contractValue)}, since {formatDate(t.convertedAt)}.</span>
+          {t.canOpenWorkspace && <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => openWorkspace('/budget')}>Budget</Button><Button size="sm" variant="outline" onClick={() => navigate(`/projects/${t.workspaceId}`)}>Open project</Button></div>}
+        </div>
+      )}
+      {t.status === 'WON' && !t.convertedAt && (
+        <p className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"><Trophy className="mr-1 inline h-4 w-4" />Tender won. {can('project.manage') ? 'Convert it into a project: the BOQ, BOM, take-off, rate analysis and documents carry over, and the budget is built from the estimate.' : 'A project manager or director converts it into a project.'}</p>
+      )}
       {t.dueAlert && (
         <p className={cx('mb-4 rounded-lg border px-3 py-2 text-sm', t.dueAlert === 'OVERDUE' ? 'border-red-200 bg-red-50 text-red-800' : 'border-amber-200 bg-amber-50 text-amber-900')}>
           <AlarmClock className="mr-1 inline h-4 w-4" />
@@ -346,7 +358,11 @@ export function TenderDetailPage() {
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard label="Submission due" value={formatDate(t.dueDate)} icon={<AlarmClock className="h-5 w-5" />} tone={t.dueAlert === 'OVERDUE' ? 'danger' : t.dueAlert ? 'warning' : 'neutral'} sub={t.status === 'PREPARING' ? (t.daysLeft < 0 ? `${-t.daysLeft} day(s) overdue` : `${t.daysLeft} day(s) left`) : t.submittedAt ? `Submitted ${formatDate(t.submittedAt)}` : undefined} />
-        <KpiCard label="Estimate (with markups)" value={t.estimateValue ? formatMoney(t.estimateValue) : '—'} icon={<Calculator className="h-5 w-5" />} sub={`Direct ${t.boqValue ? formatMoney(t.boqValue) : '—'} · ${t.workspaceStats.boqItems} BOQ item(s)`} />
+        {t.convertedAt && t.workspace ? (
+          <KpiCard label="Contract value" value={formatMoney(t.workspace.contractValue)} icon={<Calculator className="h-5 w-5" />} tone="success" sub={`Project ${t.workspace.code} · ${t.workspaceStats.boqItems} BOQ item(s)`} />
+        ) : (
+          <KpiCard label="Estimate (with markups)" value={t.estimateValue ? formatMoney(t.estimateValue) : '—'} icon={<Calculator className="h-5 w-5" />} sub={`Direct ${t.boqValue ? formatMoney(t.boqValue) : '—'} · ${t.workspaceStats.boqItems} BOQ item(s)`} />
+        )}
         <KpiCard label="Quoted value" value={t.submittedValue ? formatMoney(t.submittedValue) : '—'} icon={<Gavel className="h-5 w-5" />} tone={t.status === 'WON' ? 'success' : 'primary'} sub={t.builtUpArea && t.submittedValue ? `${formatMoney(String(Number(t.submittedValue) / Number(t.builtUpArea)))} / sqft` : undefined} />
         <KpiCard label="Documents" value={t.documentCount} icon={<FileText className="h-5 w-5" />} sub={`${t.documents.length} upload(s) incl. old revisions`} />
       </div>
@@ -461,6 +477,7 @@ export function TenderDetailPage() {
 
       {editing && <TenderForm tender={t} onClose={() => setEditing(false)} onSaved={() => undefined} />}
       {statusTo && <StatusDialog tender={t} to={statusTo} onClose={() => setStatusTo(null)} />}
+      {converting && <ConvertDialog tender={t} onClose={() => setConverting(false)} />}
       {uploading && <UploadDialog tenderId={t.id} preset={uploading} onClose={() => setUploading(null)} />}
       <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} title="Remove this upload?" message={removing ? `${removing.title} ${removing.revision} will be removed. The previous revision, if any, becomes current again.` : ''} tone="danger" confirmLabel="Remove" loading={remove.isPending} onConfirm={() => removing && remove.mutate(removing)} />
     </Page>
@@ -587,6 +604,74 @@ function UploadDialog({ tenderId, preset, onClose }: { tenderId: string; preset:
           <Input id="u-rem" value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="e.g. Addendum 2 — revised column sizes" />
         </Field>
       </div>
+    </Dialog>
+  );
+}
+
+interface ConvertPreview {
+  source: string;
+  quoted: string | null;
+  contractValue: string;
+  budget: string;
+  margin: string;
+  marginPct: string | null;
+  items: number;
+  notInEstimate: string[];
+}
+
+/** Won tender → project: contract rates from the submitted estimate (less any negotiated discount), budget from the estimate. */
+function ConvertDialog({ tender, onClose }: { tender: TenderDetail; onClose: () => void }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { refresh, setProjectId } = useAuth();
+  const [f, setF] = useState({ code: '', name: tender.name, status: 'PLANNING', startDate: '', plannedCompletionDate: '', projectManagerId: '', discount: '', createBudget: true });
+  const discountPct = f.discount ? String(Number(f.discount) / 100) : '0';
+  const preview = useQuery({ queryKey: ['tender-convert', tender.id, discountPct], queryFn: () => api.get<ConvertPreview>(`/tenders/${tender.id}/convert-preview`, { discountPct }) });
+  const convert = useMutation({
+    mutationFn: () => api.post<{ projectId: string; code: string; contractValue: string }>(`/tenders/${tender.id}/convert`, { code: f.code, name: f.name, status: f.status, startDate: f.startDate || null, plannedCompletionDate: f.plannedCompletionDate || null, projectManagerId: f.projectManagerId || null, discountPct, createBudget: f.createBudget }),
+    onSuccess: async (r) => {
+      toast.success(`Project ${r.code} created: contract ${formatMoney(r.contractValue)}`);
+      void qc.invalidateQueries({ queryKey: ['tender', tender.id] });
+      void qc.invalidateQueries({ queryKey: ['tenders'] });
+      await refresh();
+      setProjectId(r.projectId);
+      navigate(f.createBudget ? '/budget' : `/projects/${r.projectId}`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const p = preview.data;
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      size="lg"
+      title={`Convert ${tender.number} into a project`}
+      description="The estimate workspace becomes the project: BOQ, BOM, take-off, rate analysis, versions and tender documents stay. BOQ rates become contract rates; the estimated cost rates are kept for the budget."
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!/^[A-Z0-9-]{2,12}$/.test(f.code)} loading={convert.isPending} onClick={() => convert.mutate()}>Convert</Button></>}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Project code" htmlFor="cv-code" required help="2–12 capital letters, digits or dashes; used in document numbers"><Input id="cv-code" value={f.code} maxLength={12} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></Field>
+        <Field label="Status" htmlFor="cv-st"><Select id="cv-st" options={[{ value: 'PLANNING', label: 'Planning (mobilising)' }, { value: 'ACTIVE', label: 'Active' }]} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} /></Field>
+        <Field label="Project name" htmlFor="cv-name" className="sm:col-span-2"><Input id="cv-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="Project manager" htmlFor="cv-pm"><RefSelect id="cv-pm" source="users" value={f.projectManagerId || null} onChange={(v) => setF({ ...f, projectManagerId: v ?? '' })} /></Field>
+        <Field label="Negotiated discount %" htmlFor="cv-d" help="On the quoted rates, if agreed with the client"><Input id="cv-d" inputMode="decimal" value={f.discount} placeholder="0" onChange={(e) => setF({ ...f, discount: e.target.value.replace(/[^\d.]/g, '') })} /></Field>
+        <Field label="Start date" htmlFor="cv-s"><Input id="cv-s" type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></Field>
+        <Field label="Planned completion" htmlFor="cv-e"><Input id="cv-e" type="date" value={f.plannedCompletionDate} onChange={(e) => setF({ ...f, plannedCompletionDate: e.target.value })} /></Field>
+      </div>
+      <div className="mt-4 rounded-lg border border-line bg-slate-50 p-3 text-sm">
+        {!p ? <LoadingBlock rows={2} /> : (
+          <>
+            <p className="mb-2 text-xs text-muted">Priced from {p.source}{p.quoted ? ` · quoted ${formatMoney(p.quoted)}` : ''} · {p.items} BOQ item(s)</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div><p className="text-xs text-muted">Contract value</p><p className="font-semibold">{formatMoney(p.contractValue)}</p></div>
+              <div><p className="text-xs text-muted">Budget (estimated cost)</p><p className="font-semibold">{formatMoney(p.budget)}</p></div>
+              <div><p className="text-xs text-muted">Margin</p><p className={cx('font-semibold', Number(p.margin) < 0 && 'text-red-700')}>{formatMoney(p.margin)}{p.marginPct ? ` (${(Number(p.marginPct) * 100).toFixed(1)}%)` : ''}</p></div>
+            </div>
+            {p.notInEstimate.length > 0 && <p className="mt-2 text-xs text-amber-800">Not in that estimate, so left out of the contract BOQ (made inactive): {p.notInEstimate.join(', ')}</p>}
+          </>
+        )}
+      </div>
+      <div className="mt-3"><Checkbox label="Build the original budget from the estimate (cost per cost code, contingency, overhead)" checked={f.createBudget} onChange={(e) => setF({ ...f, createBudget: e.target.checked })} /></div>
     </Dialog>
   );
 }

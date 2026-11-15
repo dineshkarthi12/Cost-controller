@@ -14,7 +14,8 @@ import { assertRefsInScope } from '../services/lookups.js';
 import { nextNumber } from '../services/numbering.js';
 import { notify } from '../services/notifications.js';
 import { createProjectRecord } from '../services/projects.js';
-import { estimateTotals, saveEstimateVersion } from '../services/estimate.js';
+import { estimateFor, estimateTotals, saveEstimateVersion, type EstimateSnapshot } from '../services/estimate.js';
+import { applyBudgetPlan } from '../services/handover.js';
 import { getOrgSettings } from '../services/settings.js';
 import { storage } from '../services/storage.js';
 import { storeFile } from './files.js';
@@ -68,7 +69,7 @@ function assertManage(ctx: AccessContext) {
 const listInclude = {
   client: { select: { id: true, name: true } },
   estimator: { select: { id: true, name: true } },
-  workspace: { select: { id: true, code: true, name: true, status: true } },
+  workspace: { select: { id: true, code: true, name: true, status: true, contractValue: true } },
   submittedVersion: { select: { id: true, versionNo: true, label: true, grandTotal: true } },
   _count: { select: { documents: { where: { isCurrent: true } } } },
 } as const;
@@ -424,3 +425,98 @@ export async function tenderReminders() {
   }
   return { reminders: sent };
 }
+
+// ───────── Won: hand the estimate over to execution ─────────
+
+const convertSchema = z.object({
+  code: z.string().trim().regex(/^[A-Z0-9-]{2,12}$/, 'Use 2–12 upper-case letters, digits or dashes'),
+  name: z.string().trim().min(2).max(200).optional(),
+  status: z.enum(['PLANNING', 'ACTIVE']).default('PLANNING'),
+  startDate: ymd.nullish(),
+  plannedCompletionDate: ymd.nullish(),
+  projectManagerId: z.string().nullish(),
+  discountPct: zDecimal(6).refine((v) => D(v).gte(0) && D(v).lt(0.5), 'Discount must be between 0 and 50 %').default('0'),
+  createBudget: z.boolean().default(true),
+});
+
+/** The estimate the contract is priced from: the version submitted, else the latest approved, else the current estimate. */
+async function contractSource(db: Tx | typeof prisma, t: TenderRow) {
+  const v = t.submittedVersionId ? await db.estimateVersion.findUnique({ where: { id: t.submittedVersionId } }) : await db.estimateVersion.findFirst({ where: { projectId: t.workspaceId!, status: 'APPROVED' }, orderBy: { versionNo: 'desc' } });
+  if (v) return { label: `estimate v${v.versionNo}${v.label ? ` (${v.label})` : ''}`, snap: v.snapshot as unknown as EstimateSnapshot };
+  return { label: 'the current estimate', snap: (await estimateFor(db, t.workspaceId!)).estimate as EstimateSnapshot };
+}
+
+function contractRates(snap: EstimateSnapshot, discountPct: string) {
+  const factor = (D(snap.totals.direct).isZero() ? D(1) : D(snap.totals.total).div(D(snap.totals.direct))).times(D(1).minus(D(discountPct)));
+  const items = snap.items.map((i) => {
+    const rate = money(D(i.unitRate).times(factor));
+    return { ...i, costRate: D(i.unitRate).toDecimalPlaces(4).toString(), contractRate: rate, contractAmount: money(D(i.qty).times(D(rate))) };
+  });
+  const contractValue = items.reduce((a, i) => a.plus(D(i.contractAmount)), D(0));
+  const budget = D(snap.totals.totalCost);
+  return { items, contractValue: money(contractValue), budget: money(budget), margin: money(contractValue.minus(budget)), marginPct: contractValue.isZero() ? null : contractValue.minus(budget).div(contractValue).toFixed(4) };
+}
+
+/** What converting will do: contract rates and value, budget and margin. */
+tendersRouter.get('/:id/convert-preview', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertView(ctx);
+  const t = await loadTender(prisma, ctx, param(req, 'id'));
+  if (!t.workspaceId) throw notFound('Estimate workspace');
+  const discountPct = typeof req.query.discountPct === 'string' && /^\d+(\.\d+)?$/.test(req.query.discountPct) ? req.query.discountPct : '0';
+  const src = await contractSource(prisma, t);
+  const r = contractRates(src.snap, discountPct);
+  const current = await prisma.boqItem.findMany({ where: { projectId: t.workspaceId, isActive: true }, select: { itemCode: true } });
+  const inSnap = new Set(src.snap.items.map((i) => i.itemCode));
+  res.json({ source: src.label, quoted: t.submittedValue, ...r, items: r.items.length, notInEstimate: current.filter((c) => !inSnap.has(c.itemCode)).map((c) => c.itemCode), canConvert: t.status === 'WON' && !t.convertedAt && can(ctx, 'project.manage') });
+});
+
+tendersRouter.post('/:id/convert', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertView(ctx);
+  if (!can(ctx, 'project.manage')) throw forbidden('Converting a tender into a project needs project.manage (project manager, project director or administrator)');
+  const data = parseBody(convertSchema, req.body);
+  const out = await transaction(async (tx) => {
+    const t = await loadTender(tx, ctx, param(req, 'id'));
+    if (t.status !== 'WON') throw businessRule('Only a won tender becomes a project');
+    if (t.convertedAt || !t.workspaceId || t.workspace?.status !== 'TENDER') throw conflict('This tender has already been converted into a project');
+    const ws = await tx.project.findUniqueOrThrow({ where: { id: t.workspaceId } });
+    if (data.code !== ws.code && (await tx.project.findUnique({ where: { orgId_code: { orgId: ctx.orgId, code: data.code } } }))) throw conflict(`Project code ${data.code} already exists`);
+    if (data.projectManagerId) await assertRefsInScope(tx, 'users', ctx.orgId, null, [data.projectManagerId], 'Project manager');
+    const src = await contractSource(tx, t);
+    const r = contractRates(src.snap, data.discountPct);
+    if (!r.items.length) throw businessRule('The estimate has no BOQ items: prepare the BOQ before converting');
+    // The BOQ becomes the contract BOQ: contract rates, quantities as estimated; the cost rate is kept for the budget.
+    const existing = await tx.boqItem.findMany({ where: { projectId: ws.id }, select: { id: true, itemCode: true, remarks: true } });
+    const byCode = new Map(existing.map((e) => [e.itemCode, e]));
+    for (const i of r.items) {
+      const data2 = { costRate: i.costRate, unitRate: i.contractRate, contractQty: i.qty, rateFromAnalysis: false, qtyFromTakeoff: false, isActive: true };
+      const e = byCode.get(i.itemCode);
+      if (e) await tx.boqItem.update({ where: { id: e.id }, data: data2 });
+      else await tx.boqItem.create({ data: { projectId: ws.id, itemCode: i.itemCode, description: i.description, section: i.section, unit: i.unit, estimatedQty: i.qty, ...data2 } });
+    }
+    const inSnap = new Set(r.items.map((i) => i.itemCode));
+    for (const e of existing.filter((x) => !inSnap.has(x.itemCode))) await tx.boqItem.update({ where: { id: e.id }, data: { isActive: false, rateFromAnalysis: false, qtyFromTakeoff: false, remarks: `${e.remarks ? `${e.remarks} ` : ''}[Not in the contract: added after ${src.label}]` } });
+    const p = await tx.project.update({
+      where: { id: ws.id },
+      data: {
+        code: data.code,
+        name: data.name ?? ws.name,
+        status: data.status,
+        contractValue: r.contractValue,
+        contractType: ws.contractType,
+        description: `Won tender ${t.number}. Contract priced from ${src.label}${D(data.discountPct).gt(0) ? ` less ${D(data.discountPct).times(100).toString()} % negotiated discount` : ''}.`,
+        ...(data.startDate ? { startDate: toDateOnly(data.startDate) } : {}),
+        ...(data.plannedCompletionDate ? { plannedCompletionDate: toDateOnly(data.plannedCompletionDate) } : {}),
+        ...(data.projectManagerId ? { projectManagerId: data.projectManagerId } : {}),
+      },
+    });
+    if (data.projectManagerId) await tx.projectMember.upsert({ where: { projectId_userId: { projectId: p.id, userId: data.projectManagerId } }, create: { projectId: p.id, userId: data.projectManagerId, projectRole: 'Project Manager' }, update: { isActive: true, projectRole: 'Project Manager' } });
+    await tx.tender.update({ where: { id: t.id }, data: { convertedAt: new Date(), convertedById: ctx.user.id } });
+    const budget = data.createBudget ? await applyBudgetPlan(tx, ctx, p.id) : null;
+    await audit(tx, ctx, { action: 'CONVERTED', entityType: 'tender', entityId: t.id, projectId: p.id, summary: `Tender ${t.number} converted into project ${p.code}: contract ₹${r.contractValue} from ${src.label}${budget ? `, budget ₹${budget.totals.budget}` : ''}` });
+    await notify(tx, { userIds: [data.projectManagerId, t.estimatorId, t.createdById].filter((x): x is string => !!x && x !== ctx.user.id), type: 'TENDER_CONVERTED', title: `${t.number} is now project ${p.code}: ${p.name}`, body: `Contract value ₹${r.contractValue}`, link: `/projects/${p.id}`, projectId: p.id, entityType: 'tender', entityId: t.id });
+    return { projectId: p.id, code: p.code, contractValue: r.contractValue, budget: budget?.totals ?? null, inactivated: existing.filter((x) => !inSnap.has(x.itemCode)).map((x) => x.itemCode) };
+  });
+  res.json(out);
+});

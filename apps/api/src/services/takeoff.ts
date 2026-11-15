@@ -2,7 +2,7 @@ import { D, TAKEOFF_LINK_STATUSES, qty, takeoffTotals } from '@toprock/shared';
 import type { Db } from '../lib/prisma.js';
 import { businessRule } from '../lib/errors.js';
 
-/** Whether a project's BOQ contract quantities may follow the take-off (tender / planning stage). */
+/** Whether a project's BOQ contract quantities may follow the take-off (tender estimate). */
 export function takeoffLinkAllowed(projectStatus: string) {
   return (TAKEOFF_LINK_STATUSES as readonly string[]).includes(projectStatus);
 }
@@ -11,7 +11,7 @@ export function takeoffLinkAllowed(projectStatus: string) {
  * Recomputes a BOQ item's take-off total from its measurement-sheet lines:
  * takeoffQty = gross − deductions (null without lines); the estimated quantity follows it,
  * and so does the contract quantity when the item is linked and the project is still at
- * tender / planning stage.
+ * tender estimate.
  */
 export async function syncBoqFromTakeoff(db: Db, boqItemId: string) {
   const item = await db.boqItem.findUnique({ where: { id: boqItemId }, select: { id: true, itemCode: true, estimatedQty: true, contractQty: true, qtyFromTakeoff: true, project: { select: { status: true } } } });

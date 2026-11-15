@@ -182,13 +182,13 @@ rateAnalysisRouter.get('/', async (req, res) => {
   });
 });
 
-/** Re-prices this project's automatic lines from today's rates (tender / planning projects only). */
+/** Re-prices this project's automatic lines from today's rates (tender estimates only). */
 rateAnalysisRouter.post('/refresh', async (req, res) => {
   const ctx = ctxOf(req);
   const projectId = param(req, 'projectId');
   assertCan(ctx, 'boq.manage', projectId);
   const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { status: true } });
-  if (!takeoffLinkAllowed(project.status)) throw businessRule('A live project keeps the rates it was awarded at. Rates refresh at tender and planning stage.');
+  if (!takeoffLinkAllowed(project.status)) throw businessRule('A project keeps the rates it was awarded at. Rates refresh in tender estimates.');
   res.json(await transaction((tx) => refreshAndLog(tx, ctx, { projectId }, 'Project rates refreshed')));
 });
 
