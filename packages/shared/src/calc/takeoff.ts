@@ -33,5 +33,5 @@ export function takeoffDifference(takeoffQty: DecInput, boqQty: DecInput): { dif
   return { difference: qty(diff), pct: D(boqQty).isZero() ? null : diff.div(D(boqQty)).toFixed(4) };
 }
 
-/** Project statuses in which the contract (priced) BOQ quantity may follow the take-off. Later it changes through variations. */
-export const TAKEOFF_LINK_STATUSES = ['TENDER', 'PLANNING'] as const;
+/** Only a tender estimate workspace links BOQ quantities / rates to the take-off and rate analysis; a project's contract BOQ changes through variations. */
+export const TAKEOFF_LINK_STATUSES = ['TENDER'] as const;

@@ -96,8 +96,8 @@ function useEstimate() {
 }
 
 function TenderNote({ data }: { data: EstimateData }) {
-  if (data.tender) return <p className="mb-4 text-sm text-muted">Estimate for tender <Link className="text-brand-700 underline" to={`/tenders/${data.tender.id}`}>{data.tender.number}</Link> ({TENDER_STATUS_LABEL[data.tender.status]}). BOQ rates are cost rates; overheads, contingency and profit are added here.</p>;
-  if (data.project.status !== 'TENDER' && data.project.status !== 'PLANNING') return <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Live project: its BOQ rates are contract (selling) rates, so markups here would be added on top of them. Use this for reference only.</p>;
+  if (data.tender && data.project.status === 'TENDER') return <p className="mb-4 text-sm text-muted">Estimate for tender <Link className="text-brand-700 underline" to={`/tenders/${data.tender.id}`}>{data.tender.number}</Link> ({TENDER_STATUS_LABEL[data.tender.status]}). BOQ rates are cost rates; overheads, contingency and profit are added here.</p>;
+  if (data.project.status !== 'TENDER') return <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Project: its BOQ rates are contract (selling) rates, so markups here would be added on top of them. Use this for reference only{data.tender ? `; the tender's estimate is kept under Versions` : ''}.</p>;
   return null;
 }
 

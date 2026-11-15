@@ -487,7 +487,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
     },
   },
   stores: {},
-  // A changed standard rate or labour norm re-prices automatic rate analyses (library, tender / planning BOQs).
+  // A changed standard rate or labour norm re-prices automatic rate analyses (library, tender BOQs).
   materials: {
     async afterSave(tx, ctx, _scope, record, existing) {
       if (!existing || String(existing.standardRate ?? '') === String(record.standardRate ?? '')) return;

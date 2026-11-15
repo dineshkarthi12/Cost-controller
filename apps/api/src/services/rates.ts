@@ -97,7 +97,7 @@ export async function priceLines(db: Db, orgId: string, lines: LineIn[]) {
   return { priced, errors };
 }
 
-/** Recomputes a BOQ item's analysed rate; a linked item's unit rate follows at tender / planning stage. */
+/** Recomputes a BOQ item's analysed rate; a linked item's unit rate follows at tender estimate. */
 export async function recalcBoqRate(db: Db, boqItemId: string) {
   const item = await db.boqItem.findUnique({ where: { id: boqItemId }, select: { rateFromAnalysis: true, project: { select: { status: true } } } });
   if (!item) return null;
@@ -125,7 +125,7 @@ export interface RateChange {
 
 /**
  * Re-prices automatic lines (material / labour norm) of the rate library and of BOQ items in
- * tender / planning projects, then their totals and linked BOQ unit rates. Live projects keep the
+ * tender estimates, then their totals and linked BOQ unit rates. Live projects keep the
  * rates they were awarded at. Optionally limited to some materials / norms / one project.
  */
 export async function refreshRates(db: Db, orgId: string, opts: { materialIds?: string[]; labourNormIds?: string[]; projectId?: string; libraryOnly?: boolean } = {}) {
@@ -134,7 +134,7 @@ export async function refreshRates(db: Db, orgId: string, opts: { materialIds?: 
   const bLines = opts.libraryOnly
     ? []
     : await db.rateAnalysisLine.findMany({
-        where: { rateSource: 'AUTO', boqItem: { project: { orgId, status: { in: ['TENDER', 'PLANNING'] }, ...(opts.projectId ? { id: opts.projectId } : {}) } }, ...lineFilter },
+        where: { rateSource: 'AUTO', boqItem: { project: { orgId, status: 'TENDER', ...(opts.projectId ? { id: opts.projectId } : {}) } }, ...lineFilter },
         include: { boqItem: { select: { id: true, itemCode: true, analysedRate: true, project: { select: { id: true, code: true } } } } },
       });
   const all = [...tLines, ...bLines];

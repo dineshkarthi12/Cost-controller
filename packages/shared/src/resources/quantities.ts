@@ -66,6 +66,7 @@ export const boqItems: ResourceDef = {
     { name: 'contractQty', label: 'Contract qty', type: 'decimal', min: 0, required: true, list: true, section: 'Quantities & rates' },
     { name: 'unitRate', label: 'Unit rate', type: 'decimal', min: 0, required: true, list: true, section: 'Quantities & rates', help: 'Follows the rate analysis when the item is linked to it' },
     { name: 'analysedRate', label: 'Analysed rate', type: 'decimal', readOnly: true, list: true, section: 'Quantities & rates' },
+    { name: 'costRate', label: 'Estimated cost rate', type: 'decimal', readOnly: true, section: 'Quantities & rates', help: 'Kept from the tender estimate when it became a project' },
     { name: 'revisedQty', label: 'Revised qty', type: 'decimal', min: 0, section: 'Quantities & rates' },
     { name: 'revisedRate', label: 'Revised rate', type: 'decimal', min: 0, section: 'Quantities & rates' },
     { name: 'executedQty', label: 'Executed', type: 'decimal', readOnly: true, list: true },
