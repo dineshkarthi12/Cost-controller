@@ -7,6 +7,15 @@ import { addDays, today } from './lib/dates.js';
 import { usersWithRole } from './services/access.js';
 import { projectCostPositions } from './services/budget.js';
 import { tenderReminders } from './routes/tenders.js';
+import { refreshAndLog } from './services/rates.js';
+
+/** Safety net for automatic rates (POs, quotations and masters already refresh them as they change). */
+export async function rateRefresh() {
+  const orgs = await prisma.organisation.findMany({ select: { id: true } });
+  let lines = 0;
+  for (const o of orgs) lines += (await refreshAndLog(prisma, { orgId: o.id }, {}, 'Daily rate check')).lines.length;
+  return { lines };
+}
 
 /** Contract / guarantee expiry, delivery delays, payment due and overrun alerts (deduplicated daily). */
 export async function businessAlerts() {
@@ -47,6 +56,7 @@ const JOBS: Array<[string, () => Promise<unknown>, number]> = [
   ['recurring tasks', generateRecurringTasks, 60 * 60_000],
   ['business alerts', businessAlerts, 6 * 60 * 60_000],
   ['tender reminders', tenderReminders, 6 * 60 * 60_000],
+  ['rate refresh', rateRefresh, 24 * 60 * 60_000],
 ];
 
 export function startJobs() {

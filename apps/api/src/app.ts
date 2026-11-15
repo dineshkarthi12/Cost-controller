@@ -39,6 +39,7 @@ import { bomRouter } from './routes/bom.js';
 import { workReportsRouter } from './routes/workReports.js';
 import { tendersRouter } from './routes/tenders.js';
 import { takeoffRouter } from './routes/takeoff.js';
+import { rateAnalysisRouter, rateLibraryRouter } from './routes/rates.js';
 import { runAllJobs } from './jobs.js';
 import { assertCan } from './services/access.js';
 
@@ -105,6 +106,8 @@ export function createApp() {
   api.use('/labour-reports', labourRouter);
   api.use('/projects/:projectId/bom', bomRouter);
   api.use('/projects/:projectId/takeoff', takeoffRouter);
+  api.use('/projects/:projectId/rate-analysis', rateAnalysisRouter);
+  api.use('/rate-library', rateLibraryRouter);
   api.use('/work-reports', workReportsRouter);
   api.use('/tenders', tendersRouter);
   api.use('/portfolio', portfolioRouter);

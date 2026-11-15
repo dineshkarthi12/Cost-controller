@@ -900,6 +900,33 @@ async function main() {
       { location: 'Common areas', description: 'Lobbies and corridors', nos: '5', length: '42.0', width: '2.4', isDeduction: false },
     ],
   });
+  // Rate library: standard analyses priced from current PO / standard rates and labour norms, applied to the tender BOQ.
+  const pccNorm = await A.post('/org/r/labourNorms', { code: 'PCC-LAY', name: 'PCC mixing & laying', unit: 'Cum', outputPerDay: '3', masonsPerCrew: 1, helpersPerCrew: 4, notes: 'Demo norm for the rate library' });
+  const tileNorm = await A.post('/org/r/labourNorms', { code: 'TILE-LAY', name: 'Vitrified tile laying', unit: 'Sqm', outputPerDay: '12', masonsPerCrew: 1, helpersPerCrew: 1, notes: 'Demo norm for the rate library' });
+  const matId = (code: string) => mats[code].id;
+  const pccRate = await KV.post('/rate-library', {
+    code: 'PCC-148', name: 'PCC 1:4:8 with 40 mm aggregate', unit: 'Cum', category: 'Concrete', specification: 'Plain cement concrete 1:4:8, machine mixed, laid and compacted',
+    lines: [
+      { component: 'MATERIAL', materialId: matId('CEM-OPC53'), description: 'OPC 53 cement', unit: 'BAG', coefficient: '3.4', wastagePct: '0.02', rateSource: 'AUTO' },
+      { component: 'MATERIAL', materialId: matId('SND-MS'), description: 'M-sand', unit: 'CUM', coefficient: '0.47', wastagePct: '0.05', rateSource: 'AUTO' },
+      { component: 'MATERIAL', materialId: matId('AGG-20'), description: 'Coarse aggregate', unit: 'CUM', coefficient: '0.94', wastagePct: '0.05', rateSource: 'AUTO' },
+      { component: 'LABOUR', labourNormId: pccNorm.id, description: 'Mason + 4 helpers, 3 cum a day', unit: 'Cum', coefficient: '1', rateSource: 'AUTO' },
+      { component: 'EQUIPMENT', description: 'Mixer and vibrator hire', unit: 'Cum', coefficient: '1', rateSource: 'MANUAL', rate: '150' },
+      { component: 'OTHER', description: 'Water, curing and sundries', unit: 'Cum', coefficient: '1', rateSource: 'MANUAL', rate: '60' },
+    ],
+  });
+  const tileRate = await KV.post('/rate-library', {
+    code: 'TILE-VT600', name: 'Vitrified tile flooring 600×600 on CM 1:4 bed', unit: 'Sqm', category: 'Finishes',
+    lines: [
+      { component: 'MATERIAL', materialId: matId('TIL-VT600'), description: 'Vitrified tiles 600×600', unit: 'SQM', coefficient: '1', wastagePct: '0.05', rateSource: 'AUTO' },
+      { component: 'MATERIAL', materialId: matId('CEM-OPC53'), description: 'Cement for bed and slurry', unit: 'BAG', coefficient: '0.11', rateSource: 'AUTO' },
+      { component: 'MATERIAL', materialId: matId('SND-MS'), description: 'M-sand for bed', unit: 'CUM', coefficient: '0.025', rateSource: 'AUTO' },
+      { component: 'LABOUR', labourNormId: tileNorm.id, description: 'Tiler + helper, 12 sqm a day', unit: 'Sqm', coefficient: '1', rateSource: 'AUTO' },
+      { component: 'OTHER', description: 'Joint filler and spacers', unit: 'Sqm', coefficient: '1', rateSource: 'MANUAL', rate: '35' },
+    ],
+  });
+  await KV.post(`/projects/${tnd1.workspaceId}/rate-analysis/${tndBoq['1.02'].id}/apply-template`, { templateId: pccRate.id, rateFromAnalysis: true });
+  await KV.post(`/projects/${tnd1.workspaceId}/rate-analysis/${tndBoq['4.01'].id}/apply-template`, { templateId: tileRate.id, rateFromAnalysis: true });
   await DK.post('/tenders', { name: 'Logistics warehouse, Oragadam', clientName: 'Orbit Logistics Pvt Ltd', location: 'Oragadam', projectType: 'INDUSTRIAL', builtUpArea: '85000', receivedDate: d(-5), dueDate: d(12), estimatorId: users['kavya.raman'].id });
   const tnd3 = await DK.post('/tenders', { name: 'Office interior fit-out, OMR (Level 6–7)', clientName: 'Nexa IT Parks', location: 'OMR, Chennai', projectType: 'INTERIOR', builtUpArea: '36000', receivedDate: d(-40), dueDate: d(-18), estimatorId: users['kavya.raman'].id });
   await DK.post(`/tenders/${tnd3.id}/status`, { status: 'SUBMITTED', submittedValue: '68400000', submittedAt: d(-18) });
