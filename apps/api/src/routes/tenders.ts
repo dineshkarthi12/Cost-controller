@@ -14,6 +14,8 @@ import { assertRefsInScope } from '../services/lookups.js';
 import { nextNumber } from '../services/numbering.js';
 import { notify } from '../services/notifications.js';
 import { createProjectRecord } from '../services/projects.js';
+import { estimateTotals, saveEstimateVersion } from '../services/estimate.js';
+import { getOrgSettings } from '../services/settings.js';
 import { storage } from '../services/storage.js';
 import { storeFile } from './files.js';
 
@@ -78,7 +80,7 @@ async function loadTender(db: Tx | typeof prisma, ctx: AccessContext, id: string
 type TenderRow = Awaited<ReturnType<typeof loadTender>>;
 
 /** What the list and detail pages show beside the stored fields. */
-function present(t: TenderRow, ctx: AccessContext, boqValue?: string | null) {
+function present(t: TenderRow, ctx: AccessContext, value?: { direct: string; total: string } | null) {
   const daysLeft = daysBetween(today(), t.dueDate);
   return {
     ...t,
@@ -87,18 +89,14 @@ function present(t: TenderRow, ctx: AccessContext, boqValue?: string | null) {
     daysLeft,
     dueAlert: t.status === 'PREPARING' ? (daysLeft < 0 ? 'OVERDUE' : daysLeft <= TENDER_REMINDER_DAYS ? 'DUE_SOON' : null) : null,
     canOpenWorkspace: !!t.workspaceId && (ctx.allProjects || ctx.memberProjectIds.has(t.workspaceId)),
-    boqValue: boqValue ?? null,
+    /** Direct cost of the estimate BOQ, and the estimate with overheads, contingency and profit. */
+    boqValue: value?.direct ?? null,
+    estimateValue: value?.total ?? null,
   };
 }
 
-/** Total of the estimate workspace BOQ (contract qty × rate), per workspace. */
-async function boqTotals(workspaceIds: string[]) {
-  if (!workspaceIds.length) return new Map<string, string>();
-  const rows = await prisma.boqItem.findMany({ where: { projectId: { in: workspaceIds }, isActive: true }, select: { projectId: true, contractQty: true, unitRate: true } });
-  const out = new Map<string, ReturnType<typeof D>>();
-  for (const r of rows) out.set(r.projectId, (out.get(r.projectId) ?? D(0)).plus(D(r.contractQty.toString()).times(D(r.unitRate.toString()))));
-  return new Map([...out].map(([k, v]) => [k, money(v)]));
-}
+/** Estimate of each workspace: BOQ direct cost and the total with the workspace's markups. */
+const boqTotals = (workspaceIds: string[]) => estimateTotals(prisma, workspaceIds);
 
 /** Gives the estimator access to the estimate workspace (project member with the Estimator project role). */
 async function addEstimatorToWorkspace(tx: Tx, workspaceId: string, estimatorId: string) {
@@ -176,10 +174,24 @@ tendersRouter.post('/', async (req, res) => {
     if (data.clientId) await assertRefsInScope(tx, 'clients', ctx.orgId, null, [data.clientId], 'Client');
     if (data.estimatorId) await assertRefsInScope(tx, 'users', ctx.orgId, null, [data.estimatorId], 'Estimator');
     const number = await nextNumber(tx, { orgId: ctx.orgId, docType: 'TENDER' });
+    const defaults = (await getOrgSettings(tx, ctx.orgId)).estimateDefaults;
     const workspace = await createProjectRecord(
       tx,
       ctx,
-      { code: await workspaceCode(tx, ctx.orgId, number), name: data.name, status: 'TENDER', clientId: data.clientId ?? null, location: data.location ?? null, description: `Estimate workspace of tender ${number}`, contractType: 'ITEM_RATE' },
+      {
+        code: await workspaceCode(tx, ctx.orgId, number),
+        name: data.name,
+        status: 'TENDER',
+        clientId: data.clientId ?? null,
+        location: data.location ?? null,
+        description: `Estimate workspace of tender ${number}`,
+        contractType: 'ITEM_RATE',
+        projectType: data.projectType ?? 'OTHER',
+        builtUpArea: data.builtUpArea && D(data.builtUpArea).gt(0) ? data.builtUpArea : null,
+        estimateOverheadPct: defaults.overheadPct,
+        estimateContingencyPct: defaults.contingencyPct,
+        estimateProfitPct: defaults.profitPct,
+      },
       'STANDARD',
     );
     if (data.estimatorId) await addEstimatorToWorkspace(tx, workspace.id, data.estimatorId);
@@ -218,14 +230,14 @@ tendersRouter.get('/:id', async (req, res) => {
     include: { uploadedBy: { select: { id: true, name: true } }, file: { select: { id: true, originalName: true, mimeType: true, size: true } } },
     orderBy: [{ category: 'asc' }, { docKey: 'asc' }, { createdAt: 'desc' }],
   });
-  const totals = t.workspaceId ? await boqTotals([t.workspaceId]) : new Map<string, string>();
+  const totals = t.workspaceId ? await boqTotals([t.workspaceId]) : new Map<string, { direct: string; total: string }>();
   const boqItems = t.workspaceId ? await prisma.boqItem.count({ where: { projectId: t.workspaceId, isActive: true } }) : 0;
   const bomItems = t.workspaceId ? await prisma.bomItem.count({ where: { projectId: t.workspaceId } }) : 0;
   const events = await prisma.auditEvent.findMany({ where: { orgId: ctx.orgId, entityType: 'tender', entityId: t.id }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, action: true, summary: true, createdAt: true, actorId: true } });
   const actors = new Map((await prisma.user.findMany({ where: { id: { in: events.map((e) => e.actorId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const history = events.map((e) => ({ id: e.id, action: e.action, summary: e.summary, createdAt: e.createdAt, actorName: e.actorId ? (actors.get(e.actorId) ?? null) : null }));
   res.json({
-    ...present(t, ctx, t.workspaceId ? (totals.get(t.workspaceId) ?? '0.00') : null),
+    ...present(t, ctx, t.workspaceId ? (totals.get(t.workspaceId) ?? { direct: '0.00', total: '0.00' }) : null),
     documents,
     workspaceStats: { boqItems, bomItems },
     nextStatuses: TENDER_TRANSITIONS[t.status as TenderStatus] ?? [],
@@ -256,6 +268,8 @@ tendersRouter.patch('/:id', async (req, res) => {
       if (rest.name) ws.name = rest.name;
       if ('location' in rest) ws.location = rest.location ?? null;
       if ('clientId' in rest) ws.clientId = rest.clientId ?? null;
+      if (rest.projectType) ws.projectType = rest.projectType;
+      if ('builtUpArea' in rest) ws.builtUpArea = rest.builtUpArea && D(rest.builtUpArea).gt(0) ? rest.builtUpArea : null;
       if (Object.keys(ws).length) await tx.project.update({ where: { id: before.workspaceId }, data: ws });
       if (rest.estimatorId && rest.estimatorId !== before.estimatorId) await addEstimatorToWorkspace(tx, before.workspaceId, rest.estimatorId);
     }
@@ -279,7 +293,7 @@ tendersRouter.post('/:id/status', async (req, res) => {
     const patch: Record<string, unknown> = { status: data.status };
     if (data.status === 'SUBMITTED') {
       let value = data.submittedValue ?? t.submittedValue?.toString() ?? null;
-      if (!value && t.workspaceId) value = (await boqTotals([t.workspaceId])).get(t.workspaceId) ?? null;
+      if (!value && t.workspaceId) value = (await boqTotals([t.workspaceId])).get(t.workspaceId)?.total ?? null;
       if (!value || D(value).lte(0)) throw validationError('Enter the quoted (submitted) value', { fieldErrors: { submittedValue: ['Enter the quoted value'] } });
       patch.submittedValue = value;
       if (from === 'PREPARING') patch.submittedAt = data.submittedAt ? new Date(`${data.submittedAt}T00:00:00Z`) : new Date();
@@ -293,6 +307,10 @@ tendersRouter.post('/:id/status', async (req, res) => {
     if ('outcomeNote' in data) patch.outcomeNote = data.outcomeNote ?? null;
     if (data.status === 'PREPARING') patch.decidedAt = null;
     const u = await tx.tender.update({ where: { id: t.id }, data: patch as never });
+    // The estimate as submitted is kept as a version, to compare later revisions with.
+    if (data.status === 'SUBMITTED' && from === 'PREPARING' && t.workspaceId && (await tx.boqItem.count({ where: { projectId: t.workspaceId, isActive: true } }))) {
+      await saveEstimateVersion(tx, ctx, t.workspaceId, 'Submitted to client', `Quoted ₹${money(String(patch.submittedValue))}`);
+    }
     await audit(tx, ctx, { action: 'STATUS', entityType: 'tender', entityId: t.id, summary: `Tender ${t.number}: ${TENDER_STATUS_LABEL[from]} → ${TENDER_STATUS_LABEL[data.status]}${data.outcomeNote ? ` (${data.outcomeNote})` : ''}`, before: { status: from }, after: { status: data.status, submittedValue: u.submittedValue } });
     const watchers = [t.estimatorId, t.createdById].filter((x): x is string => !!x && x !== ctx.user.id);
     await notify(tx, { userIds: watchers, type: 'TENDER_STATUS', title: `Tender ${t.number} ${TENDER_STATUS_LABEL[data.status].toLowerCase()}: ${t.name}`, link: `/tenders/${t.id}`, entityType: 'tender', entityId: t.id });

@@ -144,6 +144,7 @@ model User {
   workReports         WorkReport[] @relation("WorkReportAuthor")
   workReportsReviewed WorkReport[] @relation("WorkReportReviewer")
   tendersEstimating   Tender[]     @relation("TenderEstimator")
+  estimateVersions    EstimateVersion[] @relation("EstimateVersionCreatedBy")
   tendersCreated      Tender[]     @relation("TenderCreatedBy")
   tenderDocuments     TenderDocument[] @relation("TenderDocumentUploadedBy")
 }
@@ -339,6 +340,13 @@ model Project {
   plannedCompletionDate DateTime? @db.Date
   actualCompletionDate  DateTime? @db.Date
   contractValue         Decimal   @default(0) @db.Decimal(18, 2)
+  /// Type of building (RESIDENTIAL, COMMERCIAL…) and built-up area in sqft: for cost per sqft and comparing projects.
+  projectType           String?
+  builtUpArea           Decimal?  @db.Decimal(18, 2)
+  /// Estimate markups on the direct cost (fractions): contingency and overhead on direct cost, profit on cost.
+  estimateOverheadPct    Decimal  @default(0) @db.Decimal(9, 6)
+  estimateContingencyPct Decimal  @default(0) @db.Decimal(9, 6)
+  estimateProfitPct      Decimal  @default(0) @db.Decimal(9, 6)
   contractType          String    @default("LUMP_SUM") // LUMP_SUM | ITEM_RATE | COST_PLUS | DESIGN_BUILD | EPC
   currency              String    @default("INR")
   taxRate               Decimal   @default(0.18) @db.Decimal(9, 6)
@@ -379,6 +387,7 @@ model Project {
   bomItems BomItem[]
   workReportItems WorkReportItem[]
   tender Tender? @relation("TenderWorkspace")
+  estimateVersions EstimateVersion[]
   rel_quantityTakeoff_project QuantityTakeoff[] @relation("QuantityTakeoff_projectId")
   rel_measurement_project Measurement[] @relation("Measurement_projectId")
   rel_activity_project Activity[] @relation("Activity_projectId")
@@ -3314,4 +3323,24 @@ model RateTemplateLine {
   labourNorm LabourNorm?  @relation("RateTemplateLabourNorm", fields: [labourNormId], references: [id], onDelete: Restrict)
 
   @@index([materialId])
+}
+
+/// A saved estimate (v1, v2…): BOQ lines with their cost split, markups and totals frozen at that moment.
+model EstimateVersion {
+  id          String   @id @default(cuid())
+  projectId   String
+  versionNo   Int
+  label       String?
+  note        String?
+  directCost  Decimal  @db.Decimal(18, 2)
+  grandTotal  Decimal  @db.Decimal(18, 2)
+  builtUpArea Decimal? @db.Decimal(18, 2)
+  snapshot    Json
+  createdById String
+  createdAt   DateTime @default(now())
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("EstimateVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, versionNo])
 }

@@ -43,6 +43,7 @@ interface Tender {
   dueAlert: 'OVERDUE' | 'DUE_SOON' | null;
   canOpenWorkspace: boolean;
   boqValue: string | null;
+  estimateValue: string | null;
 }
 interface TenderDoc {
   id: string;
@@ -107,7 +108,7 @@ export function TenderRegisterPage() {
     { key: 'type', header: 'Type', cell: (t) => TENDER_PROJECT_TYPES[t.projectType] ?? t.projectType, hideOnMobile: true },
     { key: 'due', header: 'Submission due', cell: (t) => <DueLabel t={t} /> },
     { key: 'estimator', header: 'Estimator', cell: (t) => t.estimator?.name ?? <span className="text-muted">Not assigned</span>, hideOnMobile: true },
-    { key: 'value', header: 'Estimate / quoted', align: 'right', cell: (t) => (t.submittedValue ? formatMoney(t.submittedValue) : t.boqValue && Number(t.boqValue) > 0 ? <span className="text-muted">{formatMoney(t.boqValue)}</span> : '—'), hideOnMobile: true },
+    { key: 'value', header: 'Estimate / quoted', align: 'right', cell: (t) => (t.submittedValue ? formatMoney(t.submittedValue) : t.estimateValue && Number(t.estimateValue) > 0 ? <span className="text-muted">{formatMoney(t.estimateValue)}</span> : '—'), hideOnMobile: true },
     { key: 'docs', header: 'Docs', align: 'right', cell: (t) => t.documentCount, hideOnMobile: true },
     { key: 'status', header: 'Status', cell: (t) => <StatusBadge status={t.status} label={TENDER_STATUS_LABEL[t.status]} /> },
   ];
@@ -335,7 +336,7 @@ export function TenderDetailPage() {
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard label="Submission due" value={formatDate(t.dueDate)} icon={<AlarmClock className="h-5 w-5" />} tone={t.dueAlert === 'OVERDUE' ? 'danger' : t.dueAlert ? 'warning' : 'neutral'} sub={t.status === 'PREPARING' ? (t.daysLeft < 0 ? `${-t.daysLeft} day(s) overdue` : `${t.daysLeft} day(s) left`) : t.submittedAt ? `Submitted ${formatDate(t.submittedAt)}` : undefined} />
-        <KpiCard label="Estimate (BOQ)" value={t.boqValue ? formatMoney(t.boqValue) : '—'} icon={<Calculator className="h-5 w-5" />} sub={`${t.workspaceStats.boqItems} BOQ item(s) · ${t.workspaceStats.bomItems} BOM item(s)`} />
+        <KpiCard label="Estimate (with markups)" value={t.estimateValue ? formatMoney(t.estimateValue) : '—'} icon={<Calculator className="h-5 w-5" />} sub={`Direct ${t.boqValue ? formatMoney(t.boqValue) : '—'} · ${t.workspaceStats.boqItems} BOQ item(s)`} />
         <KpiCard label="Quoted value" value={t.submittedValue ? formatMoney(t.submittedValue) : '—'} icon={<Gavel className="h-5 w-5" />} tone={t.status === 'WON' ? 'success' : 'primary'} sub={t.builtUpArea && t.submittedValue ? `${formatMoney(String(Number(t.submittedValue) / Number(t.builtUpArea)))} / sqft` : undefined} />
         <KpiCard label="Documents" value={t.documentCount} icon={<FileText className="h-5 w-5" />} sub={`${t.documents.length} upload(s) incl. old revisions`} />
       </div>
@@ -362,6 +363,8 @@ export function TenderDetailPage() {
                 <Button size="sm" variant="outline" onClick={() => openWorkspace('/boq')}>BOQ</Button>
                 <Button size="sm" variant="outline" onClick={() => openWorkspace('/boq/bom')}>BOM</Button>
                 <Button size="sm" variant="outline" onClick={() => openWorkspace('/takeoff')}>Quantity takeoff</Button>
+                <Button size="sm" variant="outline" onClick={() => openWorkspace('/boq/rate-analysis')}>Rate analysis</Button>
+                <Button size="sm" variant="outline" onClick={() => openWorkspace('/estimate')}>Estimate</Button>
               </div>
             )}
           </Card>
@@ -437,7 +440,7 @@ export function TenderDetailPage() {
 
 function StatusDialog({ tender, to, onClose }: { tender: TenderDetail; to: TenderStatus; onClose: () => void }) {
   const qc = useQueryClient();
-  const [value, setValue] = useState(tender.submittedValue ?? (tender.boqValue && Number(tender.boqValue) > 0 ? tender.boqValue : ''));
+  const [value, setValue] = useState(tender.submittedValue ?? (tender.estimateValue && Number(tender.estimateValue) > 0 ? tender.estimateValue : ''));
   const [date, setDate] = useState(todayIso());
   const [note, setNote] = useState(to === 'SUBMITTED' || to === 'PREPARING' ? (tender.outcomeNote ?? '') : '');
   const needsNote = to === 'LOST' || to === 'CANCELLED';
@@ -467,7 +470,7 @@ function StatusDialog({ tender, to, onClose }: { tender: TenderDetail; to: Tende
       <div className="space-y-3">
         {to === 'SUBMITTED' && (
           <>
-            <Field label="Quoted (submitted) value" htmlFor="s-val" required help={tender.boqValue && Number(tender.boqValue) > 0 ? `Estimate BOQ total: ${formatMoney(tender.boqValue)}` : undefined}>
+            <Field label="Quoted (submitted) value" htmlFor="s-val" required help={tender.estimateValue && Number(tender.estimateValue) > 0 ? `Estimate total: ${formatMoney(tender.estimateValue)} (direct ${formatMoney(tender.boqValue ?? '0')}). The estimate is saved as a version when submitted.` : undefined}>
               <Input id="s-val" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ''))} />
             </Field>
             {tender.status === 'PREPARING' && (

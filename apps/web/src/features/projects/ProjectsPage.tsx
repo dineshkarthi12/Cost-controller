@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Pencil, Plus, UserMinus, UserPlus } from 'lucide-react';
-import { DEFAULT_ROLES, PROJECT_STATUS } from '@toprock/shared';
+import { DEFAULT_ROLES, PROJECT_STATUS, TENDER_PROJECT_TYPES } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDate, formatMoney, formatMoneyCompact, humanize } from '../../lib/format';
@@ -33,7 +33,7 @@ interface ProjectRow {
 
 type ProjectForm = Record<string, string>;
 
-const EMPTY: ProjectForm = { code: '', name: '', description: '', location: '', clientId: '', consultantId: '', projectManagerId: '', startDate: '', plannedCompletionDate: '', contractValue: '0', contractType: 'ITEM_RATE', currency: 'INR', taxRate: '18', retentionPct: '5', advanceReceived: '0', advanceRecoveryPct: '0', status: 'PLANNING', template: 'STANDARD' };
+const EMPTY: ProjectForm = { code: '', name: '', description: '', location: '', clientId: '', consultantId: '', projectManagerId: '', startDate: '', plannedCompletionDate: '', contractValue: '0', contractType: 'ITEM_RATE', currency: 'INR', taxRate: '18', retentionPct: '5', advanceReceived: '0', advanceRecoveryPct: '0', status: 'PLANNING', template: 'STANDARD', projectType: '', builtUpArea: '' };
 
 const pct = (v: string) => (v === '' ? undefined : (Number(v) / 100).toFixed(6));
 
@@ -97,6 +97,12 @@ function ProjectFormDialog({ open, onOpenChange, initial, projectId }: { open: b
         </Field>
         <Field label="Contract value">
           <Input inputMode="decimal" value={f.contractValue} onChange={set('contractValue')} />
+        </Field>
+        <Field label="Type of project" help="For comparing cost per sqft with similar projects">
+          <Select options={[{ value: '', label: 'Not set' }, ...Object.entries(TENDER_PROJECT_TYPES).map(([value, label]) => ({ value, label }))]} value={f.projectType} onChange={set('projectType')} />
+        </Field>
+        <Field label="Built-up area (sqft)">
+          <Input inputMode="decimal" value={f.builtUpArea} onChange={set('builtUpArea')} />
         </Field>
         <Field label="Contract type">
           <Select options={['LUMP_SUM', 'ITEM_RATE', 'COST_PLUS', 'DESIGN_BUILD', 'EPC']} value={f.contractType} onChange={set('contractType')} />
@@ -191,6 +197,8 @@ interface ProjectDetail {
   currency: string;
   contractType: string;
   contractValue: string;
+  projectType: string | null;
+  builtUpArea: string | null;
   approvedVariations: string;
   taxRate: string;
   retentionPct: string;
@@ -258,6 +266,7 @@ export function ProjectDetailPage() {
                 { label: 'Project manager', value: d.projectManager?.name },
                 { label: 'Contract type', value: humanize(d.contractType) },
                 { label: 'Contract value', value: formatMoney(d.contractValue, d.currency) },
+                { label: 'Type / built-up area', value: `${d.projectType ? TENDER_PROJECT_TYPES[d.projectType as keyof typeof TENDER_PROJECT_TYPES] : '—'}${d.builtUpArea ? ` · ${Number(d.builtUpArea).toLocaleString('en-IN')} sqft` : ''}` },
                 { label: 'Approved variations', value: formatMoney(d.approvedVariations, d.currency) },
                 { label: 'Revised contract value', value: formatMoney(String(Number(d.contractValue) + Number(d.approvedVariations)), d.currency) },
                 { label: 'Currency', value: d.currency },
@@ -294,7 +303,7 @@ export function ProjectDetailPage() {
           </TabPanel>
         </Tabs>
       </Card>
-      {edit && <ProjectFormDialog open={edit} onOpenChange={setEdit} projectId={d.id} initial={{ ...EMPTY, name: d.name, description: d.description ?? '', location: d.location ?? '', clientId: d.clientId ?? '', consultantId: d.consultantId ?? '', projectManagerId: d.projectManagerId ?? '', startDate: d.startDate?.slice(0, 10) ?? '', plannedCompletionDate: d.plannedCompletionDate?.slice(0, 10) ?? '', contractValue: d.contractValue, contractType: d.contractType, currency: d.currency, taxRate: String(Number(d.taxRate) * 100), retentionPct: String(Number(d.retentionPct) * 100), advanceReceived: d.advanceReceived, advanceRecoveryPct: String(Number(d.advanceRecoveryPct) * 100), status: d.status }} />}
+      {edit && <ProjectFormDialog open={edit} onOpenChange={setEdit} projectId={d.id} initial={{ ...EMPTY, name: d.name, description: d.description ?? '', location: d.location ?? '', clientId: d.clientId ?? '', consultantId: d.consultantId ?? '', projectManagerId: d.projectManagerId ?? '', startDate: d.startDate?.slice(0, 10) ?? '', plannedCompletionDate: d.plannedCompletionDate?.slice(0, 10) ?? '', contractValue: d.contractValue, contractType: d.contractType, currency: d.currency, taxRate: String(Number(d.taxRate) * 100), retentionPct: String(Number(d.retentionPct) * 100), advanceReceived: d.advanceReceived, advanceRecoveryPct: String(Number(d.advanceRecoveryPct) * 100), status: d.status, projectType: d.projectType ?? '', builtUpArea: d.builtUpArea ?? '' }} />}
       <Dialog open={add} onOpenChange={setAdd} title="Project member" footer={<Button loading={addM.isPending} disabled={!member.userId} onClick={() => addM.mutate()}>Save member</Button>}>
         <div className="space-y-3">
           <Field label="User" required>
