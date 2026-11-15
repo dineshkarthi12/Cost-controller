@@ -22,6 +22,7 @@ import { DailyLabourPage, LabourSummaryPage } from './features/site/LabourReport
 import { ImportButton } from './features/admin/ImportDialog';
 import { BomPage } from './features/commercial/BomPage';
 import { TakeoffSheetPage } from './features/commercial/TakeoffSheetPage';
+import { EstimateBenchmarksPage, EstimateSummaryPage, EstimateVersionsPage, WhatIfPage } from './features/commercial/EstimatePages';
 import { CurrentRatesPage, RateAnalysisPage, RateChangesPage, RateLibraryList, RateTemplatePage } from './features/commercial/RateAnalysisPages';
 import { TenderDetailPage, TenderRegisterPage } from './features/tenders/TenderPages';
 import { MyWorkReportPage, TeamWorkReportsPage, WorkReportSummaryPage } from './features/tasks/WorkReportPages';
@@ -93,6 +94,7 @@ const MODULE_TABS: Record<string, TabDef[]> = {
   documents: [T('Document register', '/documents', 'documents')],
   transmittals: [T('Transmittals', '/transmittals', 'transmittals'), T('RFIs & technical queries', '/transmittals/rfis', 'rfis')],
   tasks: [T('Tasks', '/tasks', 'tasks', { element: <TasksPage /> })],
+  estimate: [T('Summary', '/estimate', undefined, { element: <EstimateSummaryPage /> }), T('What-if', '/estimate/what-if', undefined, { element: <WhatIfPage /> }), T('Versions', '/estimate/versions', undefined, { element: <EstimateVersionsPage /> }), T('Past projects', '/estimate/benchmarks', undefined, { element: <EstimateBenchmarksPage /> })],
   ratelibrary: [T('Rate library', '/rate-library', undefined, { element: <RateLibraryList /> }), T('Current rates', '/rate-library/current', undefined, { element: <CurrentRatesPage /> }), T('Rate changes', '/rate-library/changes', undefined, { element: <RateChangesPage /> })],
   workreports: [
     T('My report', '/work-reports', undefined, { element: <MyWorkReportPage />, anyOf: ['workreport.submit'] }),

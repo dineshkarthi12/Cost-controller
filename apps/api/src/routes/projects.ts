@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { PROJECT_STATUS, zDecimal, zDate } from '@toprock/shared';
+import { PROJECT_STATUS, TENDER_PROJECT_TYPES, zDecimal, zDate } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
 import { parseBody, param } from '../lib/http.js';
 import { conflict, notFound, validationError } from '../lib/errors.js';
@@ -24,6 +24,8 @@ const projectFields = {
   startDate: zDate.nullish(),
   plannedCompletionDate: zDate.nullish(),
   contractValue: zDecimal(2).optional(),
+  projectType: z.enum(Object.keys(TENDER_PROJECT_TYPES) as [string, ...string[]]).nullish(),
+  builtUpArea: zDecimal(2).nullish(),
   contractType: z.enum(['LUMP_SUM', 'ITEM_RATE', 'COST_PLUS', 'DESIGN_BUILD', 'EPC']).optional(),
   currency: z.enum(['INR', 'USD', 'EUR', 'GBP', 'AED']).optional(),
   taxRate: zDecimal(6).optional(),

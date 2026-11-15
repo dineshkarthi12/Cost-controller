@@ -223,6 +223,8 @@ async function main() {
     name: 'Riverside Heights',
     description: 'G+18 residential towers (A & B) with basement parking and amenities. DEMO DATA.',
     template: 'NONE',
+    projectType: 'RESIDENTIAL',
+    builtUpArea: '310000',
     clientId: parties['CL-GD'].id,
     consultantId: parties['CS-ARC'].id,
     location: 'Chennai, Tamil Nadu',
@@ -927,6 +929,11 @@ async function main() {
   });
   await KV.post(`/projects/${tnd1.workspaceId}/rate-analysis/${tndBoq['1.02'].id}/apply-template`, { templateId: pccRate.id, rateFromAnalysis: true });
   await KV.post(`/projects/${tnd1.workspaceId}/rate-analysis/${tndBoq['4.01'].id}/apply-template`, { templateId: tileRate.id, rateFromAnalysis: true });
+  // Estimate versions: a first cut, then a revision after the client's addendum (more flooring, profit trimmed).
+  await KV.post(`/projects/${tnd1.workspaceId}/estimate/versions`, { label: 'First cut', note: 'Before pre-bid clarifications' });
+  await KV.patch(`/projects/${tnd1.workspaceId}/r/boqItems/${tndBoq['2.02'].id}`, { contractQty: '176' });
+  await KV.put(`/projects/${tnd1.workspaceId}/estimate/settings`, { overheadPct: '0.08', contingencyPct: '0.03', profitPct: '0.08', builtUpArea: '42000', projectType: 'RESIDENTIAL' });
+  await KV.post(`/projects/${tnd1.workspaceId}/estimate/versions`, { label: 'After addendum 1', note: 'Steel quantity revised to 176 MT; profit 8 % to stay competitive' });
   await DK.post('/tenders', { name: 'Logistics warehouse, Oragadam', clientName: 'Orbit Logistics Pvt Ltd', location: 'Oragadam', projectType: 'INDUSTRIAL', builtUpArea: '85000', receivedDate: d(-5), dueDate: d(12), estimatorId: users['kavya.raman'].id });
   const tnd3 = await DK.post('/tenders', { name: 'Office interior fit-out, OMR (Level 6–7)', clientName: 'Nexa IT Parks', location: 'OMR, Chennai', projectType: 'INTERIOR', builtUpArea: '36000', receivedDate: d(-40), dueDate: d(-18), estimatorId: users['kavya.raman'].id });
   await DK.post(`/tenders/${tnd3.id}/status`, { status: 'SUBMITTED', submittedValue: '68400000', submittedAt: d(-18) });
@@ -946,7 +953,7 @@ async function main() {
   console.log(`✔ Stock count posted; period ${oldest.code} closed`);
 
   // ───────── Second, smaller project (data separation demo) ─────────
-  const LV = await A.post('/projects', { code: 'LV', name: 'Lakeview Apartments', description: 'G+7 residential block. DEMO DATA.', template: 'STANDARD', clientId: parties['CL-GD'].id, location: 'Coimbatore', projectManagerId: users['rajesh.iyer'].id, startDate: d(-60), plannedCompletionDate: d(540), contractValue: CR(18), status: 'ACTIVE' });
+  const LV = await A.post('/projects', { code: 'LV', name: 'Lakeview Apartments', description: 'G+7 residential block. DEMO DATA.', template: 'STANDARD', clientId: parties['CL-GD'].id, location: 'Coimbatore', projectManagerId: users['rajesh.iyer'].id, startDate: d(-60), plannedCompletionDate: d(540), contractValue: CR(18), status: 'ACTIVE', projectType: 'RESIDENTIAL', builtUpArea: '72000' });
   await prisma.project.update({ where: { id: LV.id }, data: { isDemo: true } });
   for (const k of ['dinesh.kumar', 'meena.ramesh', 'vikram.shah']) await A.post(`/projects/${LV.id}/members`, { userId: users[k].id, projectRole: 'Project controls' });
   const lvCodes = await prisma.costCode.findMany({ where: { projectId: LV.id } });

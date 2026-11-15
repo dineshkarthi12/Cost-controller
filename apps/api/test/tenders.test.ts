@@ -42,7 +42,8 @@ describe('tender register', () => {
     const boq = await est.post(`/api/projects/${ws.id}/r/boqItems`).set('X-Requested-With', 'toprock').send({ itemCode: '1.01', description: 'PCC 1:4:8', unit: 'Cum', contractQty: '120', unitRate: '5200' });
     expect(boq.status).toBe(201);
     const detail = await w.c.cc.ok.get(`/tenders/${tender.id}`);
-    expect(detail).toMatchObject({ boqValue: '624000.00', workspaceStats: { boqItems: 1, bomItems: 0 }, nextStatuses: ['SUBMITTED', 'CANCELLED'] });
+    // Default markups: contingency 3 % + overhead 8 % on direct, profit 10 % on cost → × 1.221
+    expect(detail).toMatchObject({ boqValue: '624000.00', estimateValue: '761904.00', workspaceStats: { boqItems: 1, bomItems: 0 }, nextStatuses: ['SUBMITTED', 'CANCELLED'] });
   });
 
   it('a tender workspace cannot be turned into a live project from the project screen', async () => {
@@ -120,10 +121,13 @@ describe('due-date reminders', () => {
 });
 
 describe('status: submitted → won / lost', () => {
-  it('submits at the BOQ value unless a quoted value is given', async () => {
+  it('submits at the estimate value unless a quoted value is given, and keeps the estimate as a version', async () => {
     expect((await w.c.cc.post(`/tenders/${tender.id}/status`, { status: 'WON' })).status).toBe(422); // must be submitted first
     const s = await w.c.cc.ok.post(`/tenders/${tender.id}/status`, { status: 'SUBMITTED' });
-    expect(s).toMatchObject({ status: 'SUBMITTED', submittedValue: '624000', dueAlert: null });
+    expect(s).toMatchObject({ status: 'SUBMITTED', submittedValue: '761904', dueAlert: null });
+    const versions = await prisma.estimateVersion.findMany({ where: { projectId: tender.workspaceId } });
+    expect(versions).toEqual([expect.objectContaining({ versionNo: 1, label: 'Submitted to client', grandTotal: expect.anything() })]);
+    expect(versions[0].grandTotal.toString()).toBe('761904');
     expect(s.submittedAt).toBeTruthy();
     // No more reminders once submitted.
     const before = await prisma.notification.count({ where: { entityId: tender.id, type: 'TENDER_DUE' } });
@@ -141,7 +145,7 @@ describe('status: submitted → won / lost', () => {
     const won = await w.c.cc.ok.post(`/tenders/${tender.id}/status`, { status: 'WON', outcomeNote: 'Negotiated 1 % discount' });
     expect(won.status).toBe('WON');
     const list = await w.c.cc.ok.get('/tenders');
-    expect(list.summary).toMatchObject({ won: 1, lost: 0, winRate: 100, wonValue: '624000.00' });
+    expect(list.summary).toMatchObject({ won: 1, lost: 0, winRate: 100, wonValue: '761904.00' });
   });
 
   it('the estimator is told about status changes and every step is in the history', async () => {

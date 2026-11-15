@@ -56,6 +56,7 @@ export const MODULES: ModuleDef[] = [
   m('Site Operations', 'equipment', 'Equipment & Machinery', '/equipment', 'Truck', 'equipment.view', 'Equipment register, logs, utilisation'),
 
   m('Estimation & Tenders', 'tenders', 'Tender Register', '/tenders', 'Gavel', 'tender.view', 'Enquiries and tenders: client, due date, status, estimator and tender documents', false),
+  m('Estimation & Tenders', 'estimate', 'Estimate', '/estimate', 'Calculator', 'boq.view', 'Estimate summary with overheads and profit, cost per sqft, what-if, versions and past-project comparison'),
   m('Estimation & Tenders', 'ratelibrary', 'Rate Library', '/rate-library', 'Library', 'boq.view', 'Standard rate analyses, current material and labour rates, rate changes', false),
 
   m('Quantities & BOQ', 'costcodes', 'WBS & Cost Codes', '/cost-codes', 'Network', 'costcode.view', 'Work breakdown structure and cost codes'),
@@ -104,13 +105,14 @@ export const MODULES: ModuleDef[] = [
 
 /** Compact names keep the navigation narrow; pages still show the full `label`. */
 /** Modules added after organisations were created: shown unless an administrator has hidden them. */
-export const MODULES_ADDED_LATER = ['workreports', 'tenders', 'ratelibrary'];
+export const MODULES_ADDED_LATER = ['workreports', 'tenders', 'ratelibrary', 'estimate'];
 
 const NAV_LABELS: Record<string, string> = {
   approvals: 'Approvals',
   workreports: 'Work Report',
   tenders: 'Tenders',
   ratelibrary: 'Rate Library',
+  estimate: 'Estimate',
   tasks: 'Tasks',
   team: 'Team',
   manpower: 'Manpower',
