@@ -3,12 +3,14 @@ import { z } from 'zod';
 import { D, ESTIMATE_BUCKETS, TENDER_PROJECT_TYPES, compareEstimates, money, rateLineAmount, zDecimal, type EstimateBucket, type TenderProjectType } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
 import { param, parseBody, qstr } from '../lib/http.js';
-import { notFound, validationError } from '../lib/errors.js';
+import { businessRule, notFound, validationError } from '../lib/errors.js';
 import { ctxOf } from '../middleware/auth.js';
 import { accessibleProjectIds, assertCan, assertProjectAccess, can } from '../services/access.js';
 import { audit } from '../services/audit.js';
 import { projectCostPositions } from '../services/budget.js';
 import { estimateFor, estimateTotals, saveEstimateVersion, type EstimateSnapshot } from '../services/estimate.js';
+import { eligibility, requestHistory, stepApprovers, submitDocument } from '../services/workflow.js';
+import { buildClientBoq, clientBoqPdf, clientBoqXlsx } from '../services/clientBoq.js';
 
 /** Estimate of a project's BOQ: markups, cost split, per sqft, versions, what-if and comparison with other projects. */
 export const estimateRouter = Router({ mergeParams: true });
@@ -24,7 +26,7 @@ const pct = zDecimal(6).refine((v) => D(v).gte(0) && D(v).lt(1), 'Enter a percen
 const changePct = zDecimal(6).refine((v) => D(v).gt(-1) && D(v).lte(5), 'Enter a change between −99 % and +500 %');
 
 const versionList = (projectId: string) =>
-  prisma.estimateVersion.findMany({ where: { projectId }, orderBy: { versionNo: 'desc' }, select: { id: true, versionNo: true, label: true, note: true, directCost: true, grandTotal: true, builtUpArea: true, createdAt: true, createdBy: { select: { name: true } } } });
+  prisma.estimateVersion.findMany({ where: { projectId }, orderBy: { versionNo: 'desc' }, select: { id: true, versionNo: true, label: true, note: true, directCost: true, grandTotal: true, builtUpArea: true, status: true, approvedAt: true, createdAt: true, createdBy: { select: { name: true } } } });
 
 estimateRouter.get('/', async (req, res) => {
   const ctx = ctxOf(req);
@@ -155,4 +157,53 @@ estimateRouter.get('/benchmarks', async (req, res) => {
     rows,
     summary: avg ? { count: values.length, min: money(values.reduce((a, v) => (v.lt(a) ? v : a))), max: money(values.reduce((a, v) => (v.gt(a) ? v : a))), average: money(avg), thisVsAverage: mine ? D(mine).minus(avg).div(avg).toFixed(4) : null } : null,
   });
+});
+
+// ───────── Estimate approval (ESTIMATE workflow) ─────────
+
+/** Sends a saved version for approval: estimation head, then project director (Settings → Approval workflows). */
+estimateRouter.post('/versions/:id/submit', async (req, res) => {
+  const ctx = ctxOf(req);
+  const projectId = param(req, 'projectId');
+  const v = await prisma.estimateVersion.findFirst({ where: { id: param(req, 'id'), projectId } });
+  if (!v) throw notFound('Estimate version');
+  const { comment } = parseBody(z.object({ comment: z.string().trim().max(1000).optional() }), req.body);
+  // Refuse up front when nobody could approve the first step (e.g. no Estimation Head yet).
+  const def = (await prisma.workflowDefinition.findFirst({ where: { orgId: ctx.orgId, projectId, docType: 'ESTIMATE', isActive: true }, include: { steps: { orderBy: { stepNo: 'asc' } } } })) ?? (await prisma.workflowDefinition.findFirst({ where: { orgId: ctx.orgId, projectId: null, docType: 'ESTIMATE', isActive: true }, include: { steps: { orderBy: { stepNo: 'asc' } } } }));
+  const first = def?.steps[0];
+  if (first) {
+    const approvers = (await stepApprovers(prisma, ctx.orgId, projectId, { stepNo: first.stepNo, name: first.name, approverRoleCode: first.approverRoleCode, approverUserId: first.approverUserId, requiredApprovals: first.requiredApprovals, slaHours: first.slaHours, escalateToRoleCode: first.escalateToRoleCode })).filter((u) => u !== ctx.user.id);
+    if (!approvers.length) throw businessRule(`Nobody can approve “${first.name}” for this project${first.approverRoleCode ? `: give someone the ${first.approverRoleCode.replace(/_/g, ' ').toLowerCase()} role (Users & Roles)` : ''}, or change the Estimate approval workflow in Settings.`);
+  }
+  res.json(await submitDocument(ctx, 'ESTIMATE', v.id, comment));
+});
+
+estimateRouter.get('/versions/:id/approvals', async (req, res) => {
+  const ctx = ctxOf(req);
+  const projectId = param(req, 'projectId');
+  assertCan(ctx, 'boq.view', projectId);
+  const v = await prisma.estimateVersion.findFirst({ where: { id: param(req, 'id'), projectId }, select: { id: true } });
+  if (!v) throw notFound('Estimate version');
+  const history = await requestHistory(prisma, 'ESTIMATE', v.id);
+  const pending = history.find((h) => h.status === 'PENDING');
+  const reqRow = pending ? await prisma.approvalRequest.findUnique({ where: { id: pending.id } }) : null;
+  const elig = reqRow ? await eligibility(prisma, ctx, reqRow) : null;
+  res.json({ history, pendingRequestId: pending?.id ?? null, canDecide: !!elig?.ok, mySubmission: reqRow?.submittedById === ctx.user.id });
+});
+
+// ───────── Client BOQ (Excel / PDF, priced or blank) ─────────
+
+estimateRouter.get('/client-boq', async (req, res) => {
+  const ctx = ctxOf(req);
+  const projectId = param(req, 'projectId');
+  assertCan(ctx, 'boq.view', projectId);
+  const format = qstr(req, 'format') === 'pdf' ? 'pdf' : 'xlsx';
+  const priced = qstr(req, 'priced') !== '0';
+  const boq = await buildClientBoq(prisma, ctx.orgId, projectId, { source: qstr(req, 'source'), priced });
+  const body = format === 'pdf' ? await clientBoqPdf(boq) : await clientBoqXlsx(boq);
+  await audit(prisma, ctx, { action: 'EXPORT', entityType: 'clientBoq', entityId: projectId, projectId, summary: `Client BOQ exported (${format.toUpperCase()}, ${priced ? `priced, total ₹${boq.total}` : 'blank'}; ${boq.sourceLabel})` });
+  res.setHeader('Content-Type', format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${boq.fileBase}.${format}"`);
+  res.setHeader('X-Boq-Source', encodeURIComponent(boq.sourceLabel));
+  res.send(body);
 });

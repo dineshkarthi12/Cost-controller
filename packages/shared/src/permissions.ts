@@ -141,6 +141,12 @@ export const DEFAULT_ROLES: RoleTemplate[] = [
     permissions: [...allView(), ...manage('boq', 'tender', 'task'), 'report.export', 'import.manage', 'workreport.submit'],
   },
   {
+    code: 'ESTIMATION_HEAD',
+    name: 'Estimation Head',
+    description: 'Leads the estimation team: reviews and approves estimates before tender submission',
+    permissions: [...allView(), ...manage('boq', 'tender', 'task'), ...approve('tender', 'boq'), 'project.all', 'report.export', 'import.manage', 'workreport.submit', 'workreport.review'],
+  },
+  {
     code: 'SITE_ENGINEER',
     name: 'Site Engineer',
     description: 'Daily reporting, progress, measurement and evidence',

@@ -61,6 +61,7 @@ const ROLES = {
   auditor: ['AUDITOR'],
   qa: ['QUALITY_ENGINEER'],
   est: ['ESTIMATOR'],
+  eh: ['ESTIMATION_HEAD'],
 } as const;
 export type Who = keyof typeof ROLES;
 

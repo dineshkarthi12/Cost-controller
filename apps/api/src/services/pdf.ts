@@ -5,7 +5,7 @@ import PDFDocument from 'pdfkit';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LOGO_CANDIDATES = [path.resolve(here, '../../assets/toprock-logo.png'), path.resolve(here, '../assets/toprock-logo.png'), path.resolve(process.cwd(), 'assets/toprock-logo.png')];
-const LOGO = LOGO_CANDIDATES.find((p) => fs.existsSync(p));
+export const LOGO = LOGO_CANDIDATES.find((p) => fs.existsSync(p));
 
 export interface PdfColumn {
   key: string;
@@ -24,7 +24,10 @@ export interface PdfSpec {
   footerNotes?: string[];
   approvals?: Array<{ step: string; by: string; action: string; at: string; comment?: string }>;
   landscape?: boolean;
+  /** Footer line on every page (default: system name and generation time). */
+  footer?: string;
 }
+/** A row may be a section heading (`_style: 'section'`, text in `_text`) or a bold subtotal (`_style: 'subtotal'`). */
 
 const NAVY = '#14306b';
 const GREY = '#5b6475';
@@ -41,8 +44,9 @@ export function renderPdf(spec: PdfSpec): Promise<Buffer> {
     if (LOGO) doc.image(LOGO, 40, 32, { width: 150 });
     doc.fillColor(NAVY).fontSize(16).font('Helvetica-Bold').text(spec.title, 40, 36, { width: W, align: 'right' });
     if (spec.subtitle) doc.fontSize(9).font('Helvetica').fillColor(GREY).text(spec.subtitle, 40, 58, { width: W, align: 'right' });
-    doc.moveTo(40, 82).lineTo(40 + W, 82).strokeColor(NAVY).lineWidth(1).stroke();
-    let y = 92;
+    const ruleY = Math.max(82, doc.y + 6);
+    doc.moveTo(40, ruleY).lineTo(40 + W, ruleY).strokeColor(NAVY).lineWidth(1).stroke();
+    let y = ruleY + 10;
     doc.fontSize(8.5);
     const half = W / 2;
     spec.meta.forEach(([k, v], i) => {
@@ -67,6 +71,19 @@ export function renderPdf(spec: PdfSpec): Promise<Buffer> {
     drawHeader();
     doc.font('Helvetica').fontSize(8).fillColor('#111');
     spec.rows.forEach((r, ri) => {
+      if (r._style === 'section') {
+        if (y + 34 > doc.page.height - 70) {
+          doc.addPage();
+          y = 40;
+          drawHeader();
+        }
+        doc.rect(40, y, W, 16).fill('#e6ebf5');
+        doc.font('Helvetica-Bold').fontSize(8.5).fillColor(NAVY).text(r._text ?? '', 43, y + 4, { width: W - 6 });
+        doc.font('Helvetica').fontSize(8).fillColor('#111');
+        y += 16;
+        return;
+      }
+      if (r._style === 'subtotal') doc.font('Helvetica-Bold');
       const h = Math.max(16, ...spec.columns.map((c, i) => doc.heightOfString(r[c.key] ?? '', { width: colW[i] - 6 }) + 6));
       if (y + h > doc.page.height - 70) {
         doc.addPage();
@@ -80,6 +97,10 @@ export function renderPdf(spec: PdfSpec): Promise<Buffer> {
         doc.text(r[c.key] ?? '', x + 3, y + 4, { width: colW[i] - 6, align: c.align ?? 'left' });
         x += colW[i];
       });
+      if (r._style === 'subtotal') {
+        doc.moveTo(40, y).lineTo(40 + W, y).strokeColor('#c5cbd8').lineWidth(0.5).stroke();
+        doc.font('Helvetica');
+      }
       y += h;
     });
     if (spec.rows.length === 0) {
@@ -109,13 +130,20 @@ export function renderPdf(spec: PdfSpec): Promise<Buffer> {
       }
     }
     for (const n of spec.footerNotes ?? []) {
-      y += 10;
+      y += 6;
+      if (y > doc.page.height - 60) {
+        doc.addPage();
+        y = 40;
+      }
       doc.fontSize(7.5).fillColor(GREY).text(n, 40, y, { width: W });
+      y = doc.y;
     }
     const range = doc.bufferedPageRange();
     for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);
-      doc.fontSize(7).fillColor(GREY).text(`TOPROCK GLOBAL — Construction Cost Control · Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC · Page ${i + 1} of ${range.count}`, 40, doc.page.height - 30, { width: W, align: 'center' });
+      // The footer sits inside the bottom margin; without this pdfkit would start a new, empty page.
+      doc.page.margins.bottom = 0;
+      doc.fontSize(7).fillColor(GREY).text(`${spec.footer ?? `TOPROCK GLOBAL — Construction Cost Control · Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`} · Page ${i + 1} of ${range.count}`, 40, doc.page.height - 30, { width: W, align: 'center' });
     }
     doc.end();
   });

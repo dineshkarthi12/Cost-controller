@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowRight, Calculator, FlaskConical, GitCompare, History, IndianRupee, Plus, Ruler, Save, Trash2 } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Calculator, CornerUpLeft, FileDown, FlaskConical, GitCompare, History, IndianRupee, Plus, Ruler, Save, Send, Trash2, XCircle } from 'lucide-react';
 import { D, ESTIMATE_BUCKETS, TENDER_PROJECT_TYPES, TENDER_STATUS_LABEL, type EstimateBucket, type TenderStatus } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
 import { formatDateTime, formatMoney } from '../../lib/format';
-import { Badge, Button, Card, Dialog, EmptyState, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, Textarea, cx } from '../../components/ui';
+import { Badge, Button, Card, Checkbox, Dialog, EmptyState, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, StatusBadge, Textarea, cx } from '../../components/ui';
 import { DataTable, type Column } from '../../components/data/DataTable';
 import { PageHeader } from '../../components/layout/AppShell';
 
@@ -56,9 +56,12 @@ interface Version {
   directCost: string;
   grandTotal: string;
   builtUpArea: string | null;
+  status: 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'RETURNED' | 'REJECTED';
+  approvedAt: string | null;
   createdAt: string;
   createdBy: { name: string };
 }
+const VERSION_STATUS: Record<Version['status'], string> = { DRAFT: 'Draft', SUBMITTED: 'Waiting for approval', APPROVED: 'Approved', RETURNED: 'Returned', REJECTED: 'Rejected' };
 interface EstimateData {
   project: { id: string; code: string; name: string; status: string; projectType: string | null; builtUpArea: string | null };
   tender: { id: string; number: string; status: TenderStatus } | null;
@@ -134,7 +137,12 @@ export function EstimateSummaryPage() {
       <PageHeader
         title="Estimate summary"
         subtitle={`${d.project.code} · ${d.project.name}. BOQ direct cost split by material, labour, equipment and subcontract (from the rate analysis), with overheads, contingency and profit.`}
-        actions={d.canManage && <Button className="shrink-0 whitespace-nowrap" icon={<Save className="h-4 w-4" />} onClick={() => setSaving(true)}>Save as v{(d.versions[0]?.versionNo ?? 0) + 1}</Button>}
+        actions={
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <ClientBoqButton projectId={projectId} versions={d.versions} />
+            {d.canManage && <Button className="whitespace-nowrap" icon={<Save className="h-4 w-4" />} onClick={() => setSaving(true)}>Save as v{(d.versions[0]?.versionNo ?? 0) + 1}</Button>}
+          </div>
+        }
       />
       <TenderNote data={d} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -400,6 +408,8 @@ export function EstimateVersionsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('current');
   const [saving, setSaving] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const selected = params.get('v');
   const versions = useMemo(() => q.data?.versions ?? [], [q.data]);
   // Start with the last change: previous version → latest version (or v1 → current when there is one version).
   useEffect(() => {
@@ -420,14 +430,26 @@ export function EstimateVersionsPage() {
     { key: 'direct', header: 'Direct cost', align: 'right', cell: (v) => formatMoney(v.directCost), hideOnMobile: true },
     { key: 'total', header: 'Estimate total', align: 'right', cell: (v) => <span className="font-semibold">{formatMoney(v.grandTotal)}</span> },
     { key: 'sqft', header: 'Per sqft', align: 'right', cell: (v) => (v.builtUpArea ? formatMoney(D(v.grandTotal).div(v.builtUpArea).toFixed(2)) : '—'), hideOnMobile: true },
+    { key: 'status', header: 'Approval', cell: (v) => <StatusBadge status={v.status} label={VERSION_STATUS[v.status]} /> },
     { key: 'by', header: 'Saved', cell: (v) => <span className="text-xs">{v.createdBy.name}<span className="block text-muted">{formatDateTime(v.createdAt)}</span></span>, hideOnMobile: true },
   ];
+  const sel = versions.find((v) => v.id === selected) ?? null;
   return (
     <div>
-      <PageHeader title="Estimate versions" subtitle="v1, v2, v3… each keeps the BOQ, rates, split and markups of its day. Compare any two, or a version with the current estimate." actions={d.canManage && <Button className="shrink-0 whitespace-nowrap" icon={<Save className="h-4 w-4" />} onClick={() => setSaving(true)}>Save as v{(versions[0]?.versionNo ?? 0) + 1}</Button>} />
-      <Card title={<span className="flex items-center gap-2"><History className="h-4 w-4" />Versions</span>} className="mb-4">
-        <DataTable columns={cols} rows={versions} rowKey={(v) => v.id} dense empty={{ title: 'No versions yet', description: 'Save the estimate as v1. A tender also saves one automatically when it is submitted.' }} />
+      <PageHeader
+        title="Estimate versions"
+        subtitle="v1, v2, v3… each keeps the BOQ, rates, split and markups of its day. Send a version for approval (estimation head, then project director); the tender goes out at the approved version."
+        actions={
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <ClientBoqButton projectId={projectId} versions={versions} />
+            {d.canManage && <Button className="whitespace-nowrap" icon={<Save className="h-4 w-4" />} onClick={() => setSaving(true)}>Save as v{(versions[0]?.versionNo ?? 0) + 1}</Button>}
+          </div>
+        }
+      />
+      <Card title={<span className="flex items-center gap-2"><History className="h-4 w-4" />Versions</span>} subtitle="Click a version for its approval." className="mb-4">
+        <DataTable columns={cols} rows={versions} rowKey={(v) => v.id} dense onRowClick={(v) => setParams({ v: v.id })} empty={{ title: 'No versions yet', description: 'Save the estimate as v1, then send it for approval.' }} />
       </Card>
+      {sel && <ApprovalPanel key={sel.id + sel.status} projectId={projectId} version={sel} canManage={d.canManage} onClose={() => setParams({})} />}
       {versions.length > 0 && (
         <>
           <Card className="mb-4" title={<span className="flex items-center gap-2"><GitCompare className="h-4 w-4" />Compare</span>}>
@@ -501,5 +523,108 @@ export function EstimateBenchmarksPage() {
         </>
       )}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ approval of a version */
+
+interface ApprovalInfo {
+  history: Array<{ id: string; status: string; submittedAt: string; submittedBy: string; currentStepNo: number; steps: Array<{ stepNo: number; name: string }>; actions: Array<{ id: string; stepNo: number; action: string; comment: string | null; actorName: string; createdAt: string }> }>;
+  pendingRequestId: string | null;
+  canDecide: boolean;
+  mySubmission: boolean;
+}
+
+function ApprovalPanel({ projectId, version, canManage, onClose }: { projectId: string; version: Version; canManage: boolean; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [comment, setComment] = useState('');
+  const info = useQuery({ queryKey: ['p', 'estimate-approval', projectId, version.id, version.status], queryFn: () => api.get<ApprovalInfo>(`/projects/${projectId}/estimate/versions/${version.id}/approvals`) });
+  const done = (msg: string) => {
+    toast.success(msg);
+    setComment('');
+    void qc.invalidateQueries({ queryKey: ['p', 'estimate'] });
+    void qc.invalidateQueries({ queryKey: ['p', 'estimate-approval'] });
+  };
+  const submit = useMutation({ mutationFn: () => api.post(`/projects/${projectId}/estimate/versions/${version.id}/submit`, { comment: comment || undefined }), onSuccess: () => done(`v${version.versionNo} sent for approval`), onError: (e: Error) => toast.error(e.message) });
+  const decide = useMutation({
+    mutationFn: (action: 'approve' | 'return' | 'reject' | 'withdraw') => api.post(`/approvals/${info.data!.pendingRequestId}/${action}`, { comment: comment || undefined }),
+    onSuccess: (_r, a) => done(a === 'approve' ? 'Approved' : a === 'return' ? 'Returned to the estimator' : a === 'reject' ? 'Rejected' : 'Withdrawn'),
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const last = info.data?.history[info.data.history.length - 1];
+  const canSubmit = canManage && (version.status === 'DRAFT' || version.status === 'RETURNED');
+  return (
+    <Card className="mb-4" title={<span className="flex flex-wrap items-center gap-2">v{version.versionNo}{version.label ? ` · ${version.label}` : ''} <StatusBadge status={version.status} label={VERSION_STATUS[version.status]} /></span>} subtitle={`Estimate total ${formatMoney(version.grandTotal)}`} actions={<Button size="sm" variant="ghost" onClick={onClose}>Close</Button>}>
+      {info.isLoading ? <LoadingBlock rows={3} /> : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div>
+            {last ? (
+              <ol className="space-y-2 text-sm">
+                {last.steps.map((st) => {
+                  const acts = last.actions.filter((a) => a.stepNo === st.stepNo);
+                  const isCurrent = last.status === 'PENDING' && last.currentStepNo === st.stepNo;
+                  return (
+                    <li key={st.stepNo} className={cx('rounded-lg border p-2', isCurrent ? 'border-amber-300 bg-amber-50' : 'border-line')}>
+                      <p className="font-medium">{st.stepNo}. {st.name} {isCurrent && <Badge tone="warning">Waiting</Badge>}</p>
+                      {acts.map((a) => <p key={a.id} className="text-xs text-muted">{a.action.toLowerCase()} by {a.actorName}, {formatDateTime(a.createdAt)}{a.comment ? ` — “${a.comment}”` : ''}</p>)}
+                    </li>
+                  );
+                })}
+                <li className="text-xs text-muted">Sent by {last.submittedBy}, {formatDateTime(last.submittedAt)}{last.actions[0]?.comment ? ` — “${last.actions[0].comment}”` : ''}</li>
+              </ol>
+            ) : <p className="text-sm text-muted">Not sent for approval yet.</p>}
+          </div>
+          <div className="space-y-3">
+            {(canSubmit || info.data?.canDecide || (info.data?.mySubmission && info.data.pendingRequestId)) && (
+              <Field label={info.data?.canDecide ? 'Comment (needed to return or reject)' : 'Comment (optional)'} htmlFor="ap-c"><Textarea id="ap-c" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {canSubmit && <Button icon={<Send className="h-4 w-4" />} loading={submit.isPending} onClick={() => submit.mutate()}>Send for approval</Button>}
+              {info.data?.canDecide && (
+                <>
+                  <Button icon={<BadgeCheck className="h-4 w-4" />} loading={decide.isPending && decide.variables === 'approve'} onClick={() => decide.mutate('approve')}>Approve</Button>
+                  <Button variant="outline" icon={<CornerUpLeft className="h-4 w-4" />} disabled={!comment.trim()} onClick={() => decide.mutate('return')}>Return</Button>
+                  <Button variant="outline" className="text-red-700" icon={<XCircle className="h-4 w-4" />} disabled={!comment.trim()} onClick={() => decide.mutate('reject')}>Reject</Button>
+                </>
+              )}
+              {info.data?.mySubmission && info.data.pendingRequestId && <Button variant="outline" onClick={() => decide.mutate('withdraw')}>Withdraw</Button>}
+            </div>
+            {version.status === 'APPROVED' && <p className="text-sm text-emerald-700">Approved{version.approvedAt ? ` on ${formatDateTime(version.approvedAt)}` : ''}. The tender can be submitted at this estimate, and the client BOQ is printed from it.</p>}
+            {version.status === 'SUBMITTED' && !info.data?.canDecide && <p className="text-xs text-muted">Approvers see this in their Approvals inbox.</p>}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ client BOQ download */
+
+function ClientBoqButton({ projectId, versions }: { projectId: string; versions: Version[] }) {
+  const [open, setOpen] = useState(false);
+  const approved = versions.find((v) => v.status === 'APPROVED');
+  const [source, setSource] = useState('auto');
+  const [priced, setPriced] = useState(true);
+  const href = (format: 'xlsx' | 'pdf') => api.url(`/projects/${projectId}/estimate/client-boq`, { format, priced: priced ? 1 : 0, source });
+  return (
+    <>
+      <Button variant="outline" className="whitespace-nowrap" icon={<FileDown className="h-4 w-4" />} onClick={() => setOpen(true)}>Client BOQ</Button>
+      {open && (
+        <Dialog open onOpenChange={setOpen} title="Client BOQ" description="On the company letterhead, section by section with totals. Priced rates include overheads, contingency and profit; the blank BOQ has quantities only.">
+          <div className="space-y-3">
+            <Field label="Estimate" htmlFor="cb-src">
+              <Select id="cb-src" options={[{ value: 'auto', label: approved ? `Latest approved (v${approved.versionNo})` : 'Latest approved — none yet, so the current estimate' }, { value: 'current', label: 'Current estimate (draft)' }, ...versions.map((v) => ({ value: v.id, label: `v${v.versionNo}${v.label ? ` · ${v.label}` : ''} — ${VERSION_STATUS[v.status].toLowerCase()}` }))]} value={source} onChange={(e) => setSource(e.target.value)} />
+            </Field>
+            <Checkbox label="Priced (rates and amounts)" checked={priced} onChange={(e) => setPriced(e.target.checked)} />
+            {!approved && source === 'auto' && <p className="text-xs text-amber-700">No approved estimate yet: the BOQ is marked as a draft.</p>}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <a className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-3.5 text-sm font-medium text-white hover:bg-brand-700" href={href('xlsx')}><FileDown className="h-4 w-4" />Excel</a>
+              <a className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-white px-3.5 text-sm font-medium hover:bg-slate-50" href={href('pdf')}><FileDown className="h-4 w-4" />PDF</a>
+            </div>
+            <p className="text-xs text-muted">Rates are rounded to paise; amounts are quantity × rate, so the BOQ total can differ from the estimate by a few rupees. GST is excluded.</p>
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 }

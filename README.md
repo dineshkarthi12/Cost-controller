@@ -55,7 +55,7 @@ Demo sign-ins use `<user>@toprock.example` with the password from `SEED_PASSWORD
 
 | User | Role |
 |---|---|
-| `dinesh.kumar` | Cost Control Lead |
+| `dinesh.kumar` | Cost Control Lead, Estimation Head |
 | `rajesh.iyer` | Project Manager |
 | `vikram.shah` | Project Director |
 | `arun.prakash` | Quantity Surveyor |

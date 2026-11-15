@@ -9,6 +9,8 @@ let w: World;
 let est: ReturnType<typeof request.agent>;
 beforeAll(async () => {
   w = await setupWorld();
+  // These tests cover the register itself; estimate approval before submission is in submission.test.ts.
+  await w.c.admin.ok.put('/admin/settings', { settings: { tenderSubmitNeedsApprovedEstimate: false } });
   est = request.agent(app);
   await est.post('/api/auth/login').set('X-Requested-With', 'toprock').send({ email: w.users.est.email, password: PASSWORD });
 });

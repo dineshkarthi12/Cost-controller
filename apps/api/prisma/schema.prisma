@@ -3237,6 +3237,8 @@ model Tender {
   workspaceId    String?   @unique
   submittedAt    DateTime?
   submittedValue Decimal?  @db.Decimal(18, 2)
+  /// The approved estimate version the tender was submitted at.
+  submittedVersionId String?
   decidedAt      DateTime? @db.Date
   outcomeNote    String?
   remarks        String?
@@ -3249,6 +3251,7 @@ model Tender {
   estimator User?            @relation("TenderEstimator", fields: [estimatorId], references: [id], onDelete: Restrict)
   createdBy User             @relation("TenderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   workspace Project?         @relation("TenderWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict)
+  submittedVersion EstimateVersion? @relation("TenderSubmittedVersion", fields: [submittedVersionId], references: [id], onDelete: SetNull)
   documents TenderDocument[]
 
   @@unique([orgId, number])
@@ -3336,10 +3339,14 @@ model EstimateVersion {
   grandTotal  Decimal  @db.Decimal(18, 2)
   builtUpArea Decimal? @db.Decimal(18, 2)
   snapshot    Json
+  /// Approval: DRAFT → SUBMITTED → APPROVED (or RETURNED / REJECTED), through the ESTIMATE workflow.
+  status      String   @default("DRAFT")
+  approvedAt  DateTime?
   createdById String
   createdAt   DateTime @default(now())
 
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submittedFor Tender[] @relation("TenderSubmittedVersion")
   createdBy User    @relation("EstimateVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@unique([projectId, versionNo])

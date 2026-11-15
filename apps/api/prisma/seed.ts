@@ -148,7 +148,7 @@ async function main() {
 
   // ───────── People (responsibility templates from the brief) ─────────
   const people = [
-    { key: 'dinesh.kumar', name: 'Dinesh Kumar', designation: 'Cost Control Lead', department: 'Cost Control', roles: ['COST_CONTROL_LEAD'], employeeId: 'TRG-1001', skills: ['Budgeting', 'Forecasting', 'EVM'], responsibilities: 'Overall project cost, budget & forecast, variance, management reporting, final review of cost reports' },
+    { key: 'dinesh.kumar', name: 'Dinesh Kumar', designation: 'Cost Control Lead', department: 'Cost Control', roles: ['COST_CONTROL_LEAD', 'ESTIMATION_HEAD'], employeeId: 'TRG-1001', skills: ['Budgeting', 'Forecasting', 'EVM'], responsibilities: 'Overall project cost, budget & forecast, variance, management reporting, final review of cost reports' },
     { key: 'arun.prakash', name: 'Arun Prakash', designation: 'BOQ & Measurement Coordinator', department: 'Cost Control', roles: ['QUANTITY_SURVEYOR'], employeeId: 'TRG-1002', skills: ['BOQ', 'Quantity takeoff', 'Measurement'], responsibilities: 'BOQ, quantity takeoff, MB/JMR, measurement verification, progress quantities, evidence linkage' },
     { key: 'priya.natarajan', name: 'Priya Natarajan', designation: 'Material & Procurement Coordinator', department: 'Cost Control', roles: ['PROCUREMENT_OFFICER', 'STOREKEEPER'], employeeId: 'TRG-1003', skills: ['Procurement', 'Inventory'], responsibilities: 'MR/PR, PO follow-up, GRN, material inspection, stock & consumption, supplier reconciliation' },
     { key: 'suresh.babu', name: 'Suresh Babu', designation: 'Manpower & Daily Reporting Coordinator', department: 'Cost Control', roles: ['HR_COORDINATOR', 'SITE_SUPERVISOR'], employeeId: 'TRG-1004', skills: ['MPR', 'Attendance', 'DPR'], responsibilities: 'MPR, attendance, labour cost, daily site diary, DPR, manpower evidence' },
@@ -933,7 +933,12 @@ async function main() {
   await KV.post(`/projects/${tnd1.workspaceId}/estimate/versions`, { label: 'First cut', note: 'Before pre-bid clarifications' });
   await KV.patch(`/projects/${tnd1.workspaceId}/r/boqItems/${tndBoq['2.02'].id}`, { contractQty: '176' });
   await KV.put(`/projects/${tnd1.workspaceId}/estimate/settings`, { overheadPct: '0.08', contingencyPct: '0.03', profitPct: '0.08', builtUpArea: '42000', projectType: 'RESIDENTIAL' });
-  await KV.post(`/projects/${tnd1.workspaceId}/estimate/versions`, { label: 'After addendum 1', note: 'Steel quantity revised to 176 MT; profit 8 % to stay competitive' });
+  const tv2 = await KV.post(`/projects/${tnd1.workspaceId}/estimate/versions`, { label: 'After addendum 1', note: 'Steel quantity revised to 176 MT; profit 8 % to stay competitive' });
+  // Estimate approval: estimator → estimation head (approved) → project director (pending).
+  await A.put('/admin/settings', { settings: { letterhead: { legalName: 'TOPROCK GLOBAL (Demo)', address: 'No. 18, Arcot Road, Vadapalani, Chennai 600026', phone: '+91 44 0000 0000', email: 'tenders@toprock.example', gstin: '33AAACT0000A1Z0', website: 'www.toprock.example' } } });
+  await KV.post(`/projects/${tnd1.workspaceId}/estimate/versions/${tv2.id}/submit`, { comment: 'Revised after addendum 1. Due in 2 days.' });
+  const dkInbox = (await DK.get('/approvals/inbox')) as Array<{ id: string; entityId: string }>;
+  await DK.post(`/approvals/${dkInbox.find((x) => x.entityId === tv2.id)!.id}/approve`, { comment: 'Rates checked against the library. OK from estimation.' });
   await DK.post('/tenders', { name: 'Logistics warehouse, Oragadam', clientName: 'Orbit Logistics Pvt Ltd', location: 'Oragadam', projectType: 'INDUSTRIAL', builtUpArea: '85000', receivedDate: d(-5), dueDate: d(12), estimatorId: users['kavya.raman'].id });
   const tnd3 = await DK.post('/tenders', { name: 'Office interior fit-out, OMR (Level 6–7)', clientName: 'Nexa IT Parks', location: 'OMR, Chennai', projectType: 'INTERIOR', builtUpArea: '36000', receivedDate: d(-40), dueDate: d(-18), estimatorId: users['kavya.raman'].id });
   await DK.post(`/tenders/${tnd3.id}/status`, { status: 'SUBMITTED', submittedValue: '68400000', submittedAt: d(-18) });
