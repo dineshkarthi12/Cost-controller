@@ -6,7 +6,7 @@ import { AlarmClock, Calculator, CheckCircle2, Download, FileText, FolderOpen, G
 import { TENDER_DOC_CATEGORIES, TENDER_PROJECT_TYPES, TENDER_STATUS, TENDER_STATUS_LABEL, type TenderDocCategory, type TenderProjectType, type TenderStatus } from '@toprock/shared';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { fileSize, formatDate, formatDateTime, formatMoney, todayIso } from '../../lib/format';
+import { fileSize, formatDate, formatDateTime, formatMoney, humanize, todayIso } from '../../lib/format';
 import { Badge, Button, Card, ConfirmDialog, DescriptionList, Dialog, EmptyState, ErrorState, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, StatusBadge, Tabs, Textarea, cx } from '../../components/ui';
 import { DataTable, FilterBar, type Column } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
@@ -62,9 +62,19 @@ interface TenderDoc {
 interface TenderDetail extends Tender {
   documents: TenderDoc[];
   workspaceStats: { boqItems: number; bomItems: number };
+  estimateApproval: { needsApproval: boolean; latestVersion: EstVersion | null; approvedVersion: EstVersion | null };
+  submittedVersion: { id: string; versionNo: number; label: string | null; grandTotal: string } | null;
   nextStatuses: TenderStatus[];
   history: Array<{ id: string; action: string; summary: string | null; createdAt: string; actorName: string | null }>;
   canManage: boolean;
+}
+interface EstVersion {
+  id: string;
+  versionNo: number;
+  label: string | null;
+  status: string;
+  grandTotal: string;
+  approvedAt: string | null;
 }
 interface ListResponse {
   items: Tender[];
@@ -343,6 +353,25 @@ export function TenderDetailPage() {
 
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
+          {(t.estimateApproval.latestVersion || t.estimateApproval.needsApproval || t.submittedVersion) && (
+            <Card title="Estimate approval" subtitle="Estimator → estimation head → project director. The tender goes out at the approved estimate.">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <div className="space-y-1">
+                  {t.submittedVersion ? (
+                    <p>Submitted at <strong>v{t.submittedVersion.versionNo}</strong>{t.submittedVersion.label ? ` (${t.submittedVersion.label})` : ''}: {formatMoney(t.submittedVersion.grandTotal)}</p>
+                  ) : t.estimateApproval.approvedVersion ? (
+                    <p className="text-emerald-700"><CheckCircle2 className="mr-1 inline h-4 w-4" />Approved: v{t.estimateApproval.approvedVersion.versionNo} — {formatMoney(t.estimateApproval.approvedVersion.grandTotal)}. Ready to submit.</p>
+                  ) : (
+                    <p className="text-amber-800"><AlarmClock className="mr-1 inline h-4 w-4" />No approved estimate yet{t.estimateApproval.needsApproval ? ': needed before the tender is submitted' : ''}.</p>
+                  )}
+                  {t.estimateApproval.latestVersion && t.estimateApproval.latestVersion.id !== t.estimateApproval.approvedVersion?.id && (
+                    <p className="text-muted">Latest: v{t.estimateApproval.latestVersion.versionNo} <StatusBadge status={t.estimateApproval.latestVersion.status} label={humanize(t.estimateApproval.latestVersion.status)} /> {formatMoney(t.estimateApproval.latestVersion.grandTotal)}</p>
+                  )}
+                </div>
+                {t.canOpenWorkspace && <Button size="sm" variant="outline" onClick={() => openWorkspace('/estimate/versions')}>Estimate versions</Button>}
+              </div>
+            </Card>
+          )}
           <Card title="Tender details">
             <DescriptionList
               items={[

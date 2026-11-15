@@ -23,6 +23,12 @@ export const orgSettingsSchema = z.object({
   estimateDefaults: z
     .object({ overheadPct: z.string().regex(/^0(\.\d{1,6})?$/), contingencyPct: z.string().regex(/^0(\.\d{1,6})?$/), profitPct: z.string().regex(/^0(\.\d{1,6})?$/) })
     .default({ overheadPct: '0.08', contingencyPct: '0.03', profitPct: '0.10' }),
+  /** A tender with a BOQ is submitted only at an approved estimate version (ESTIMATE workflow). */
+  tenderSubmitNeedsApprovedEstimate: z.boolean().default(true),
+  /** Letterhead on client BOQs and other documents sent out. */
+  letterhead: z
+    .object({ legalName: z.string().max(200).default(''), address: z.string().max(500).default(''), phone: z.string().max(100).default(''), email: z.string().max(200).default(''), gstin: z.string().max(30).default(''), website: z.string().max(200).default('') })
+    .default({ legalName: '', address: '', phone: '', email: '', gstin: '', website: '' }),
 });
 
 export type OrgSettings = z.infer<typeof orgSettingsSchema>;

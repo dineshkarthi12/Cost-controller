@@ -6,3 +6,4 @@ export * from './statuses.js';
 export * from './docTypes.js';
 export * from './resources/index.js';
 export * from './tender.js';
+export * from './words.js';

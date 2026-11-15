@@ -69,6 +69,7 @@ const listInclude = {
   client: { select: { id: true, name: true } },
   estimator: { select: { id: true, name: true } },
   workspace: { select: { id: true, code: true, name: true, status: true } },
+  submittedVersion: { select: { id: true, versionNo: true, label: true, grandTotal: true } },
   _count: { select: { documents: { where: { isCurrent: true } } } },
 } as const;
 
@@ -233,6 +234,10 @@ tendersRouter.get('/:id', async (req, res) => {
   const totals = t.workspaceId ? await boqTotals([t.workspaceId]) : new Map<string, { direct: string; total: string }>();
   const boqItems = t.workspaceId ? await prisma.boqItem.count({ where: { projectId: t.workspaceId, isActive: true } }) : 0;
   const bomItems = t.workspaceId ? await prisma.bomItem.count({ where: { projectId: t.workspaceId } }) : 0;
+  const versionSel = { id: true, versionNo: true, label: true, status: true, grandTotal: true, approvedAt: true } as const;
+  const latestVersion = t.workspaceId ? await prisma.estimateVersion.findFirst({ where: { projectId: t.workspaceId }, orderBy: { versionNo: 'desc' }, select: versionSel }) : null;
+  const approvedVersion = t.workspaceId ? await prisma.estimateVersion.findFirst({ where: { projectId: t.workspaceId, status: 'APPROVED' }, orderBy: { versionNo: 'desc' }, select: versionSel }) : null;
+  const needsApproval = (await getOrgSettings(prisma, ctx.orgId)).tenderSubmitNeedsApprovedEstimate && boqItems > 0;
   const events = await prisma.auditEvent.findMany({ where: { orgId: ctx.orgId, entityType: 'tender', entityId: t.id }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, action: true, summary: true, createdAt: true, actorId: true } });
   const actors = new Map((await prisma.user.findMany({ where: { id: { in: events.map((e) => e.actorId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const history = events.map((e) => ({ id: e.id, action: e.action, summary: e.summary, createdAt: e.createdAt, actorName: e.actorId ? (actors.get(e.actorId) ?? null) : null }));
@@ -240,6 +245,7 @@ tendersRouter.get('/:id', async (req, res) => {
     ...present(t, ctx, t.workspaceId ? (totals.get(t.workspaceId) ?? { direct: '0.00', total: '0.00' }) : null),
     documents,
     workspaceStats: { boqItems, bomItems },
+    estimateApproval: { needsApproval, latestVersion, approvedVersion },
     nextStatuses: TENDER_TRANSITIONS[t.status as TenderStatus] ?? [],
     history,
     canManage: can(ctx, 'tender.manage'),
@@ -291,8 +297,14 @@ tendersRouter.post('/:id/status', async (req, res) => {
     const from = t.status as TenderStatus;
     if (!TENDER_TRANSITIONS[from]?.includes(data.status)) throw businessRule(`A ${TENDER_STATUS_LABEL[from].toLowerCase()} tender cannot be marked ${TENDER_STATUS_LABEL[data.status].toLowerCase()}`);
     const patch: Record<string, unknown> = { status: data.status };
+    let approvedVersion: { id: string; versionNo: number; grandTotal: unknown } | null = null;
+    const hasBoq = !!t.workspaceId && (await tx.boqItem.count({ where: { projectId: t.workspaceId, isActive: true } })) > 0;
+    if (data.status === 'SUBMITTED' && from === 'PREPARING' && hasBoq && (await getOrgSettings(tx, ctx.orgId)).tenderSubmitNeedsApprovedEstimate) {
+      approvedVersion = await tx.estimateVersion.findFirst({ where: { projectId: t.workspaceId!, status: 'APPROVED' }, orderBy: { versionNo: 'desc' }, select: { id: true, versionNo: true, grandTotal: true } });
+      if (!approvedVersion) throw businessRule('The estimate is not approved yet. Save a version under Estimate → Versions and send it for approval (estimation head, then project director) before submitting the tender.');
+    }
     if (data.status === 'SUBMITTED') {
-      let value = data.submittedValue ?? t.submittedValue?.toString() ?? null;
+      let value = data.submittedValue ?? t.submittedValue?.toString() ?? (approvedVersion ? String(approvedVersion.grandTotal) : null);
       if (!value && t.workspaceId) value = (await boqTotals([t.workspaceId])).get(t.workspaceId)?.total ?? null;
       if (!value || D(value).lte(0)) throw validationError('Enter the quoted (submitted) value', { fieldErrors: { submittedValue: ['Enter the quoted value'] } });
       patch.submittedValue = value;
@@ -307,11 +319,13 @@ tendersRouter.post('/:id/status', async (req, res) => {
     if ('outcomeNote' in data) patch.outcomeNote = data.outcomeNote ?? null;
     if (data.status === 'PREPARING') patch.decidedAt = null;
     const u = await tx.tender.update({ where: { id: t.id }, data: patch as never });
-    // The estimate as submitted is kept as a version, to compare later revisions with.
-    if (data.status === 'SUBMITTED' && from === 'PREPARING' && t.workspaceId && (await tx.boqItem.count({ where: { projectId: t.workspaceId, isActive: true } }))) {
-      await saveEstimateVersion(tx, ctx, t.workspaceId, 'Submitted to client', `Quoted ₹${money(String(patch.submittedValue))}`);
+    // The tender goes out at the approved version; without the approval rule, the estimate as submitted is kept as a version.
+    if (approvedVersion) await tx.tender.update({ where: { id: t.id }, data: { submittedVersionId: approvedVersion.id } });
+    else if (data.status === 'SUBMITTED' && from === 'PREPARING' && hasBoq) {
+      const v = await saveEstimateVersion(tx, ctx, t.workspaceId!, 'Submitted to client', `Quoted ₹${money(String(patch.submittedValue))}`);
+      await tx.tender.update({ where: { id: t.id }, data: { submittedVersionId: v.id } });
     }
-    await audit(tx, ctx, { action: 'STATUS', entityType: 'tender', entityId: t.id, summary: `Tender ${t.number}: ${TENDER_STATUS_LABEL[from]} → ${TENDER_STATUS_LABEL[data.status]}${data.outcomeNote ? ` (${data.outcomeNote})` : ''}`, before: { status: from }, after: { status: data.status, submittedValue: u.submittedValue } });
+    await audit(tx, ctx, { action: 'STATUS', entityType: 'tender', entityId: t.id, summary: `Tender ${t.number}: ${TENDER_STATUS_LABEL[from]} → ${TENDER_STATUS_LABEL[data.status]}${approvedVersion ? ` at approved estimate v${approvedVersion.versionNo}` : ''}${data.outcomeNote ? ` (${data.outcomeNote})` : ''}`, before: { status: from }, after: { status: data.status, submittedValue: u.submittedValue } });
     const watchers = [t.estimatorId, t.createdById].filter((x): x is string => !!x && x !== ctx.user.id);
     await notify(tx, { userIds: watchers, type: 'TENDER_STATUS', title: `Tender ${t.number} ${TENDER_STATUS_LABEL[data.status].toLowerCase()}: ${t.name}`, link: `/tenders/${t.id}`, entityType: 'tender', entityId: t.id });
     return loadTender(tx, ctx, t.id);

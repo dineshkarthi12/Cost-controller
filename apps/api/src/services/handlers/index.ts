@@ -652,8 +652,27 @@ const closeout: DocHandler = {
   },
 };
 
+/** Estimate version approval: estimator → estimation head → project director, before the tender goes out. */
+const estimate: DocHandler = {
+  docType: 'ESTIMATE',
+  area: 'tender',
+  model: 'estimateVersion',
+  link: (e) => `/estimate/versions?v=${e.id}`,
+  async validateSubmit(tx, _ctx, e) {
+    const pending = await tx.estimateVersion.findFirst({ where: { projectId: e.projectId, status: 'SUBMITTED', id: { not: e.id } }, select: { versionNo: true } });
+    if (pending) throw businessRule(`Estimate v${pending.versionNo} is already waiting for approval. Withdraw it first, or wait for the decision.`);
+    const p = await tx.project.findUniqueOrThrow({ where: { id: e.projectId }, select: { code: true, name: true } });
+    return { amount: String(e.grandTotal), title: `Estimate v${e.versionNo} — ${p.code} ${p.name}` };
+  },
+  async onApproved(tx, ctx, e) {
+    await tx.estimateVersion.update({ where: { id: e.id }, data: { approvedAt: new Date() } });
+    const t = await tx.tender.findFirst({ where: { workspaceId: e.projectId }, select: { id: true, number: true, estimatorId: true, createdById: true } });
+    if (t) await notify(tx, { userIds: [t.estimatorId, t.createdById].filter((x): x is string => !!x && x !== ctx.user.id), type: 'ESTIMATE_APPROVED', title: `${t.number}: estimate v${e.versionNo} approved — ready to submit`, link: `/tenders/${t.id}`, entityType: 'tender', entityId: t.id });
+  },
+};
+
 export function registerAllHandlers() {
-  for (const h of [mpr, dpr, equipmentLog, measurementHandler('MB'), measurementHandler('JMR'), mr, pr, po, poAmendment, grn, mir, materialIssue, expense, supplierInvoice, payment, budgetRevision, variation, subcontract, contractorBill, clientBill, documentRevision, periodClose, closeout]) {
+  for (const h of [estimate, mpr, dpr, equipmentLog, measurementHandler('MB'), measurementHandler('JMR'), mr, pr, po, poAmendment, grn, mir, materialIssue, expense, supplierInvoice, payment, budgetRevision, variation, subcontract, contractorBill, clientBill, documentRevision, periodClose, closeout]) {
     registerHandler(h);
   }
 }

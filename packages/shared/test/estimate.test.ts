@@ -56,3 +56,13 @@ describe('estimate', () => {
     expect(c.removed.map((x) => x.itemCode)).toEqual(['9.02']);
   });
 });
+
+import { rupeesInWords } from '../src/index.js';
+describe('amount in words', () => {
+  it('Indian system', () => {
+    expect(rupeesInWords('39506253.06')).toBe('Rupees Three Crore Ninety Five Lakh Six Thousand Two Hundred Fifty Three and Six Paise Only');
+    expect(rupeesInWords('100000')).toBe('Rupees One Lakh Only');
+    expect(rupeesInWords('1250000000')).toBe('Rupees One Hundred Twenty Five Crore Only');
+    expect(rupeesInWords('0.5')).toBe('Rupees Zero and Fifty Paise Only');
+  });
+});
