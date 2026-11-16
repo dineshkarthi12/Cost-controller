@@ -18,13 +18,20 @@ import { GrnNewPage, RfqDetailPage, RfqListPage } from './features/procurement/P
 import { InventoryPage } from './features/stock/InventoryPage';
 import { ClientBillDetail, ClientBillingPage, ContractorBillDetail, ContractorBillsPage, SubcontractSummary } from './features/commercial/BillingPages';
 import { AttendancePage, EquipmentUtilisation, ProgressPage, SchedulePage, VerificationQueuePage } from './features/site/SitePages';
+import { PayrollPage } from './features/site/PayrollPage';
 import { DailyLabourPage, LabourSummaryPage } from './features/site/LabourReportPages';
 import { ImportButton } from './features/admin/ImportDialog';
+import { MaterialPresetButton } from './features/materials/MaterialPresets';
+import { MaterialRatesPage } from './features/materials/MaterialRatesPage';
+import { SupplierRatingPage } from './features/materials/SupplierRatingPage';
+import { BoqSheet } from './features/commercial/BoqSheet';
+import { DailyPackPage } from './features/share/DailyPackPage';
 import { BomPage } from './features/commercial/BomPage';
 import { TakeoffSheetPage } from './features/commercial/TakeoffSheetPage';
 import { EstimateBenchmarksPage, EstimateSummaryPage, EstimateVersionsPage, WhatIfPage } from './features/commercial/EstimatePages';
 import { CurrentRatesPage, RateAnalysisPage, RateChangesPage, RateLibraryList, RateTemplatePage } from './features/commercial/RateAnalysisPages';
 import { TenderDetailPage, TenderRegisterPage } from './features/tenders/TenderPages';
+import { MaterialCostPage } from './features/commercial/MaterialCostPage';
 import { MyWorkReportPage, TeamWorkReportsPage, WorkReportSummaryPage } from './features/tasks/WorkReportPages';
 import { AuditPage, IntegrationsPage, SettingsPage, UsersPage } from './features/admin/AdminPages';
 import { ReportsPage } from './features/reports/ReportsPage';
@@ -47,21 +54,23 @@ function Guard({ perm, children }: { perm: string; children: React.ReactNode }) 
 const T = (label: string, path: string, resource?: string, extra: Partial<TabDef> = {}): TabDef => ({ label, path, resource, ...extra });
 
 const MODULE_TABS: Record<string, TabDef[]> = {
-  manpower: [T('Daily labour report', '/manpower/daily', undefined, { element: <DailyLabourPage /> }), T('Labour summary', '/manpower/summary', undefined, { element: <LabourSummaryPage /> }), T('Manpower reports', '/manpower', 'manpowerReports'), T('Attendance register', '/manpower/attendance', undefined, { element: <AttendancePage /> }), T('Workers', '/manpower/workers', 'workers'), T('Labour norms', '/manpower/norms', 'labourNorms')],
+  manpower: [T('Daily labour report', '/manpower/daily', undefined, { element: <DailyLabourPage /> }), T('Labour summary', '/manpower/summary', undefined, { element: <LabourSummaryPage /> }), T('Manpower reports', '/manpower', 'manpowerReports'), T('Attendance register', '/manpower/attendance', undefined, { element: <AttendancePage /> }), T('Payroll', '/manpower/payroll', undefined, { element: <PayrollPage /> }), T('Workers', '/manpower/workers', 'workers'), T('Labour norms', '/manpower/norms', 'labourNorms')],
   diary: [T('Daily site diary', '/site-diary', 'siteDiaries')],
   progress: [T('Progress overview', '/progress', undefined, { element: <ProgressPage /> }), T('Progress entries', '/progress/entries', 'progressEntries')],
   schedule: [T('Gantt & look-ahead', '/schedule', undefined, { element: <SchedulePage /> }), T('Activities', '/schedule/activities', 'activities')],
   equipment: [T('Equipment register', '/equipment', 'equipment'), T('Daily logs', '/equipment/logs', 'equipmentLogs'), T('Maintenance', '/equipment/maintenance', 'equipmentMaintenance'), T('Utilisation', '/equipment/utilisation', undefined, { element: <EquipmentUtilisation /> })],
   costcodes: [T('Cost codes', '/cost-codes', 'costCodes', { listProps: { actions: <ImportButton kind="COST_CODES" /> } }), T('WBS', '/cost-codes/wbs', 'wbsNodes')],
-  boq: [T('BOQ items', '/boq', 'boqItems', { listProps: { actions: <ImportButton kind="BOQ" /> } }), T('Rate analysis', '/boq/rate-analysis', undefined, { element: <RateAnalysisPage /> }), T('BOM', '/boq/bom', undefined, { element: <BomPage /> })],
+  boq: [T('BOQ items', '/boq', 'boqItems', { listProps: { actions: <ImportButton kind="BOQ" />, altView: { label: 'Excel view', element: <BoqSheet /> } } }), T('Rate analysis', '/boq/rate-analysis', undefined, { element: <RateAnalysisPage /> }), T('BOM', '/boq/bom', undefined, { element: <BomPage /> }), T('Material cost', '/boq/material-cost', undefined, { element: <MaterialCostPage /> })],
   takeoff: [T('Measurement sheet', '/takeoff', undefined, { element: <TakeoffSheetPage /> }), T('All take-off lines', '/takeoff/lines', 'takeoffs')],
   measurements: [T('Measurement book', '/measurements', 'measurements')],
   verification: [T('Verification queue', '/measurement-verification', undefined, { element: <VerificationQueuePage /> })],
   materials: [
-    T('Materials', '/materials', 'materials', { listProps: { actions: <ImportButton kind="MATERIALS" /> } }),
+    T('Materials', '/materials', 'materials', { listProps: { actions: <><MaterialPresetButton /><ImportButton kind="MATERIALS" /></> } }),
+    T('Rates', '/materials/rates', undefined, { element: <MaterialRatesPage /> }),
     T('Units', '/materials/units', 'uoms'),
     T('Stores', '/materials/stores', 'stores'),
     T('Suppliers & parties', '/materials/parties', 'parties', { listProps: { actions: <ImportButton kind="SUPPLIERS" /> } }),
+    T('Supplier rating', '/materials/supplier-rating', undefined, { element: <SupplierRatingPage /> }),
   ],
   mr: [T('Material requisitions', '/procurement/mr', 'mrs')],
   pr: [T('Purchase requisitions', '/procurement/pr', 'prs')],
@@ -96,6 +105,7 @@ const MODULE_TABS: Record<string, TabDef[]> = {
   tasks: [T('Tasks', '/tasks', 'tasks', { element: <TasksPage /> })],
   estimate: [T('Summary', '/estimate', undefined, { element: <EstimateSummaryPage /> }), T('What-if', '/estimate/what-if', undefined, { element: <WhatIfPage /> }), T('Versions', '/estimate/versions', undefined, { element: <EstimateVersionsPage /> }), T('Past projects', '/estimate/benchmarks', undefined, { element: <EstimateBenchmarksPage /> })],
   ratelibrary: [T('Rate library', '/rate-library', undefined, { element: <RateLibraryList /> }), T('Current rates', '/rate-library/current', undefined, { element: <CurrentRatesPage /> }), T('Rate changes', '/rate-library/changes', undefined, { element: <RateChangesPage /> })],
+  dailypack: [T('Daily send', '/daily-pack', undefined, { element: <DailyPackPage /> })],
   workreports: [
     T('My report', '/work-reports', undefined, { element: <MyWorkReportPage />, anyOf: ['workreport.submit'] }),
     T('Team reports', '/work-reports/team', undefined, { element: <TeamWorkReportsPage />, anyOf: ['workreport.review'] }),

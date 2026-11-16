@@ -89,7 +89,7 @@ adminRouter.post('/users/invite', async (req, res) => {
   const mail = await sendEmail({
     to: email,
     subject: 'You are invited to TOPROCK GLOBAL Cost Control',
-    text: `Hello ${data.name},\n\n${inviter} has invited you to the TOPROCK GLOBAL construction cost control system.\n\nSet your password using the button below. The link works once and expires in 7 days.`,
+    text: `Hello ${data.name},\n\n${inviter} has invited you to the TOPROCK GLOBAL cost control system.\n\nSet your password using the button below. The link works once and expires in 7 days.`,
     action: { url: out.link, label: 'Accept invitation' },
   });
   if (!mail.sent) logger.info({ email, reason: mail.error }, 'invitation email not sent');
@@ -244,10 +244,10 @@ adminRouter.put('/settings', async (req, res) => {
   const body = parseBody(z.object({ name: z.string().min(2).max(200).optional(), baseCurrency: z.enum(['INR', 'USD', 'EUR', 'GBP', 'AED']).optional(), timezone: z.string().max(60).optional(), settings: orgSettingsSchema.partial().optional() }), req.body);
   const out = await transaction(async (tx) => {
     const before = await getOrgSettings(tx, ctx.orgId);
-    // Only the keys actually sent change: the partial schema fills defaults for absent keys, which must not overwrite saved settings.
-    const sent = new Set(Object.keys((req.body as { settings?: Record<string, unknown> })?.settings ?? {}));
-    const changes = Object.fromEntries(Object.entries(body.settings ?? {}).filter(([k]) => sent.has(k)));
-    const next = orgSettingsSchema.parse({ ...before, ...changes });
+    // Only the settings sent are changed (zod fills defaults for missing keys, which must not overwrite saved values).
+    const sent = (req.body?.settings ?? {}) as Record<string, unknown>;
+    const changed = Object.fromEntries(Object.entries(body.settings ?? {}).filter(([k]) => k in sent));
+    const next = orgSettingsSchema.parse({ ...before, ...changed });
     const org = await tx.organisation.update({ where: { id: ctx.orgId }, data: { name: body.name, baseCurrency: body.baseCurrency, timezone: body.timezone, settings: next as never } });
     const d = diff(before as never, next as never);
     await audit(tx, ctx, { action: 'SETTINGS_UPDATED', entityType: 'organisation', entityId: ctx.orgId, before: d.before, after: d.after });

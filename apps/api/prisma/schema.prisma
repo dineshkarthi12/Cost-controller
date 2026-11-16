@@ -282,6 +282,7 @@ model Party {
   code             String
   name             String
   kinds            String[] // CLIENT | CONSULTANT | SUPPLIER | SUBCONTRACTOR
+  supplies         String[] @default([]) // what a supplier supplies / a subcontractor's trade
   contactName      String?
   email            String?
   phone            String?
@@ -357,6 +358,8 @@ model Project {
   status                String    @default("PLANNING")
   closeoutStatus        String    @default("NOT_STARTED")
   budgetBaselinedAt     DateTime?
+  /// Working calendar for the schedule: Monday … Sunday, "1" = worked. New projects: Sunday off.
+  workWeek              String    @default("1111110")
   isDemo                Boolean   @default(false)
   createdById           String?
   createdAt             DateTime  @default(now())
@@ -439,6 +442,7 @@ model Project {
   rel_workflowDefinition_project WorkflowDefinition[] @relation("WorkflowDefinition_projectId")
   rel_approvalRequest_project ApprovalRequest[] @relation("ApprovalRequest_projectId")
   rel_closeout_project Closeout[] @relation("Closeout_projectId")
+  rel_projectHoliday_project ProjectHoliday[] @relation("ProjectHoliday_projectId")
 }
 
 model WbsNode {
@@ -1229,6 +1233,11 @@ model Material {
   specification String?
   reorderLevel  Decimal? @db.Decimal(18, 4)
   standardRate  Decimal? @db.Decimal(18, 4)
+  /// Kept up to date from approved purchase orders (rate after discount, before tax, per this material's unit).
+  lastPurchaseRate Decimal?  @db.Decimal(18, 4)
+  lastPurchaseDate DateTime? @db.Date
+  lastPurchaseRef  String?
+  avgPurchaseRate  Decimal?  @db.Decimal(18, 4)
   batchTracked  Boolean  @default(false)
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
@@ -1250,6 +1259,7 @@ model Material {
   rel_grnLine_material GrnLine[] @relation("GrnLine_materialId")
   rel_mir_material Mir[] @relation("Mir_materialId")
   rateTemplateLines RateTemplateLine[] @relation("RateTemplateMaterial")
+  rel_bomLine_material BomLine[] @relation("BomLine_materialId")
 }
 
 model Store {
@@ -3059,6 +3069,8 @@ model LabourNorm {
   outputPerDay   Decimal  @db.Decimal(14, 4)
   masonsPerCrew  Int      @default(1)
   helpersPerCrew Int      @default(1)
+  /// Other words for this work, comma separated ("screed, screeding, floor screed"): report rows naming them use this norm.
+  keywords       String?
   active         Boolean  @default(true)
   notes          String?
   createdById    String?
@@ -3167,10 +3179,16 @@ model BomLine {
   rate        Decimal? @db.Decimal(18, 4)
   amount      Decimal? @db.Decimal(18, 2)
   remarks     String?
+  /// Material master record this line is (MATERIAL lines; matched by name on import or linked by hand).
+  materialId  String?
+  /// Where the rate came from: FILE (the workbook), MATERIAL (the material's rate) or MANUAL (typed in the app).
+  rateSource  String?
 
-  bomItem BomItem @relation(fields: [bomItemId], references: [id], onDelete: Cascade)
+  bomItem  BomItem   @relation(fields: [bomItemId], references: [id], onDelete: Cascade)
+  material Material? @relation("BomLine_materialId", fields: [materialId], references: [id], onDelete: SetNull)
 
   @@index([bomItemId])
+  @@index([materialId])
 }
 
 /// Daily work report of an office team member (QS / estimation): today's work with hours, and tomorrow's plan.
@@ -3355,4 +3373,17 @@ model EstimateVersion {
   createdBy User    @relation("EstimateVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@unique([projectId, versionNo])
+}
+
+/// Non-working dates of a project's schedule calendar (festivals, national holidays, site shutdowns).
+model ProjectHoliday {
+  id        String   @id @default(cuid())
+  projectId String
+  date      DateTime @db.Date
+  name      String
+  createdAt DateTime @default(now())
+
+  project Project @relation("ProjectHoliday_projectId", fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, date])
 }

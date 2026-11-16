@@ -1,4 +1,6 @@
 import type { ResourceDef } from './types.js';
+import { MATERIAL_CATEGORIES, MATERIAL_PRESETS } from '../catalogues/materials.js';
+import { PARTY_PRESETS, SUPPLY_OPTIONS } from '../catalogues/parties.js';
 
 export const PARTY_KINDS = ['CLIENT', 'CONSULTANT', 'SUPPLIER', 'SUBCONTRACTOR'] as const;
 
@@ -14,10 +16,12 @@ export const parties: ResourceDef = {
   defaultSort: { field: 'name', dir: 'asc' },
   searchFields: ['code', 'name', 'contactName', 'email', 'taxId'],
   description: 'One master record per counterparty. A company can be both supplier and subcontractor without duplicate records.',
+  autofill: { from: 'name', items: PARTY_PRESETS },
   fields: [
     { name: 'code', label: 'Code', type: 'text', required: true, list: true, sortable: true },
-    { name: 'name', label: 'Name', type: 'text', required: true, list: true, sortable: true, span: 2 },
+    { name: 'name', label: 'Name', type: 'text', required: true, list: true, sortable: true, span: 2, suggestions: PARTY_PRESETS.map((x) => x.name), help: 'Type a few letters to pick a known brand (e.g. ultratech, tata steel, polycab), or type your dealer’s name.' },
     { name: 'kinds', label: 'Roles', type: 'tags', options: PARTY_KINDS, required: true, list: true, filter: true },
+    { name: 'supplies', label: 'Supplies / trade', type: 'tags', suggestions: SUPPLY_OPTIONS, list: true, filter: true, span: 3, help: 'What they supply (Cement, Steel, RMC…) or the trade of a subcontractor (Shuttering, Electrical…). Pick from the list or type your own.' },
     { name: 'contactName', label: 'Contact person', type: 'text', list: true },
     { name: 'email', label: 'Email', type: 'text' },
     { name: 'phone', label: 'Phone', type: 'text', list: true },
@@ -62,14 +66,19 @@ export const materials: ResourceDef = {
   titleField: 'name',
   defaultSort: { field: 'code', dir: 'asc' },
   searchFields: ['code', 'name', 'category', 'specification'],
+  autofill: { from: 'name', items: MATERIAL_PRESETS },
   fields: [
     { name: 'code', label: 'Code', type: 'text', required: true, list: true, sortable: true },
-    { name: 'name', label: 'Name', type: 'text', required: true, list: true, sortable: true, span: 2 },
-    { name: 'category', label: 'Category', type: 'text', required: true, list: true, filter: true },
+    { name: 'name', label: 'Name', type: 'text', required: true, list: true, sortable: true, span: 2, suggestions: MATERIAL_PRESETS.map((m) => m.name), help: 'Type a few letters (e.g. cement, tmt 12, m-sand) and pick from the list to fill code, category, unit and specification, or type your own.' },
+    { name: 'category', label: 'Category', type: 'text', required: true, list: true, filter: true, suggestions: MATERIAL_CATEGORIES },
     { name: 'unit', label: 'Unit', type: 'ref', ref: 'uoms', required: true, list: true },
     { name: 'specification', label: 'Specification', type: 'textarea', span: 3 },
     { name: 'reorderLevel', label: 'Reorder level', type: 'decimal', min: 0, list: true },
-    { name: 'standardRate', label: 'Standard rate', type: 'decimal', min: 0, list: true },
+    { name: 'standardRate', label: 'Standard rate', type: 'decimal', min: 0, list: true, help: 'Used for MR → PR estimates and to price BOM lines. Follows the latest purchase rate when Settings say so.' },
+    { name: 'lastPurchaseRate', label: 'Last purchase rate', type: 'decimal', readOnly: true, list: true, section: 'Purchase rates (from approved POs)' },
+    { name: 'avgPurchaseRate', label: 'Average purchase rate', type: 'decimal', readOnly: true, section: 'Purchase rates (from approved POs)' },
+    { name: 'lastPurchaseDate', label: 'Last purchase date', type: 'date', readOnly: true, section: 'Purchase rates (from approved POs)' },
+    { name: 'lastPurchaseRef', label: 'Last PO', type: 'text', readOnly: true, section: 'Purchase rates (from approved POs)' },
     { name: 'batchTracked', label: 'Batch / lot tracked', type: 'boolean' },
     { name: 'isActive', label: 'Active', type: 'boolean', default: true, filter: true },
   ],
