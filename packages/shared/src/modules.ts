@@ -18,6 +18,7 @@ export interface ModuleDef {
 export const MODULE_GROUPS = [
   'Overview',
   'Site Operations',
+  'Estimation & Tenders',
   'Quantities & BOQ',
   'Materials & Procurement',
   'Cost & Finance',
@@ -39,7 +40,7 @@ const m = (group: string, key: string, label: string, path: string, icon: string
 });
 
 export const MODULES: ModuleDef[] = [
-  m('Overview', 'dashboard', 'Dashboard', '/', 'LayoutDashboard', null, 'Executive cost control overview', true),
+  m('Overview', 'dashboard', 'Dashboard', '/', 'LayoutDashboard', 'project.view', 'Executive cost control overview', true),
   m('Overview', 'projects', 'Projects', '/projects', 'Building2', 'project.view', 'Project register, setup and team', false),
   m('Overview', 'approvals', 'Approvals & Workflow', '/approvals', 'BadgeCheck', null, 'Approval inbox, history and workflow rules', false),
   m('Overview', 'tasks', 'Tasks & Issues', '/tasks', 'ListTodo', 'task.view', 'My tasks, team board, calendar'),
@@ -55,8 +56,12 @@ export const MODULES: ModuleDef[] = [
   m('Site Operations', 'evidence', 'Site Evidence & Photos', '/evidence', 'Camera', 'evidence.view', 'Photo evidence capture and verification'),
   m('Site Operations', 'equipment', 'Equipment & Machinery', '/equipment', 'Truck', 'equipment.view', 'Equipment register, logs, utilisation'),
 
+  m('Estimation & Tenders', 'tenders', 'Tender Register', '/tenders', 'Gavel', 'tender.view', 'Enquiries and tenders: client, due date, status, estimator and tender documents', false),
+  m('Estimation & Tenders', 'estimate', 'Estimate', '/estimate', 'Calculator', 'boq.view', 'Estimate summary with overheads and profit, cost per sqft, what-if, versions and past-project comparison'),
+  m('Estimation & Tenders', 'ratelibrary', 'Rate Library', '/rate-library', 'Library', 'boq.view', 'Standard rate analyses, current material and labour rates, rate changes', false),
+
   m('Quantities & BOQ', 'costcodes', 'WBS & Cost Codes', '/cost-codes', 'Network', 'costcode.view', 'Work breakdown structure and cost codes'),
-  m('Quantities & BOQ', 'boq', 'BOQ & Estimation', '/boq', 'Calculator', 'boq.view', 'Bill of quantities and rate analysis'),
+  m('Quantities & BOQ', 'boq', 'BOQ & Estimation', '/boq', 'Calculator', 'boq.view', 'Bill of quantities, BOM and rate analysis'),
   m('Quantities & BOQ', 'takeoff', 'Quantity Takeoff', '/takeoff', 'Ruler', 'boq.view', 'Quantity takeoff records'),
   m('Quantities & BOQ', 'measurements', 'Measurement Book', '/measurements', 'ClipboardList', 'measurement.view', 'MB and joint measurement records'),
   m('Quantities & BOQ', 'verification', 'Measurement Verification', '/measurement-verification', 'ClipboardCheck', 'measurement.view', 'Verification and certification queue'),
@@ -101,12 +106,15 @@ export const MODULES: ModuleDef[] = [
 
 /** Compact names keep the navigation narrow; pages still show the full `label`. */
 /** Modules added after organisations were created: shown unless an administrator has hidden them. */
-export const MODULES_ADDED_LATER = ['workreports', 'dailypack'];
+export const MODULES_ADDED_LATER = ['workreports', 'dailypack', 'tenders', 'ratelibrary', 'estimate'];
 
 const NAV_LABELS: Record<string, string> = {
   approvals: 'Approvals',
   workreports: 'Work Report',
   dailypack: 'Daily Send',
+  tenders: 'Tenders',
+  ratelibrary: 'Rate Library',
+  estimate: 'Estimate',
   tasks: 'Tasks',
   team: 'Team',
   manpower: 'Manpower',

@@ -18,7 +18,7 @@ export interface NotifyInput {
  * Types emailed by default (when email is configured) unless the user turns email off for that
  * type. Everything else is emailed only when the user opts in. In-app delivery follows `inApp`.
  */
-export const EMAIL_BY_DEFAULT = new Set(['APPROVAL_PENDING', 'APPROVAL_ESCALATED', 'CHANGES_REQUESTED', 'APPROVAL_REJECTED', 'APPROVAL_APPROVED', 'TASK_ASSIGNED', 'TASK_ESCALATED']);
+export const EMAIL_BY_DEFAULT = new Set(['APPROVAL_PENDING', 'APPROVAL_ESCALATED', 'CHANGES_REQUESTED', 'APPROVAL_REJECTED', 'APPROVAL_APPROVED', 'TASK_ASSIGNED', 'TASK_ESCALATED', 'TENDER_ASSIGNED', 'TENDER_DUE', 'TENDER_OVERDUE']);
 
 /** Creates in-app notifications and (after the transaction commits) emails, honouring preferences. */
 export async function notify(db: Db, n: NotifyInput) {

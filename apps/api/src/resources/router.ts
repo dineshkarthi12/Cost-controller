@@ -249,6 +249,7 @@ export async function deleteResource(ctx: AccessContext, def: ResourceDef, scope
     const editable = editableStatuses(def);
     if (editable && existing.status && !editable.includes(existing.status)) throw conflict('Only draft records can be deleted');
     await delegate(t, def.model).delete({ where: { id } });
+    await hooksFor(def.key).afterDelete?.(t, ctx, scope, existing);
     await audit(t, ctx, { action: 'DELETE', entityType: def.model, entityId: id, projectId: scope.projectId, summary: `${def.label} deleted`, before: snapshot(existing) });
     return { ok: true };
   });

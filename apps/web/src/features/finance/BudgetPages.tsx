@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Boxes, Lock, Pencil, Save } from 'lucide-react';
+import { Boxes, Calculator, Lock, Pencil, Save, TriangleAlert } from 'lucide-react';
 import type { CostPosition } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
@@ -191,6 +191,7 @@ export function BudgetPage() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, { originalAmount: string; contingencyAmount: string }>>({});
   const [confirmBaseline, setConfirmBaseline] = useState(false);
+  const [fromBoq, setFromBoq] = useState(false);
   useEffect(() => {
     if (q.data) setDraft(Object.fromEntries(q.data.rows.map((r) => [r.costCodeId, { originalAmount: r.position.originalBudget, contingencyAmount: r.position.contingency }])));
   }, [q.data]);
@@ -209,6 +210,7 @@ export function BudgetPage() {
         subtitle={q.data.basis}
         actions={
           <>
+            {!q.data.baselinedAt && can('budget.manage') && !editing && <Button variant="outline" icon={<Calculator className="h-4 w-4" />} onClick={() => setFromBoq(true)}>Budget from BOQ</Button>}
             {!q.data.baselinedAt && can('budget.manage') && (
               <FillFromBom
                 projectId={projectId}
@@ -300,6 +302,7 @@ export function BudgetPage() {
           </ul>
         )}
       </Card>
+      {fromBoq && <BudgetFromBoqDialog projectId={projectId} onClose={() => setFromBoq(false)} />}
       <ConfirmDialog open={confirmBaseline} onOpenChange={setConfirmBaseline} title="Baseline the original budget?" message={`The original budget of ${formatMoney(t.originalBudget, cur)} will be frozen. Later changes must go through approved budget revisions or transfers.`} confirmLabel="Baseline" loading={baseline.isPending} onConfirm={() => baseline.mutate()} />
     </>
   );
@@ -536,5 +539,72 @@ export function LedgerPage() {
         />
       </Card>
     </>
+  );
+}
+
+interface BudgetPlan {
+  lines: Array<{ costCodeId: string | null; code: string; name: string; category: string; items: number; direct: string; contingency: string; overhead: string; total: string }>;
+  totals: { direct: string; contingency: string; overhead: string; budget: string; contractValue: string; margin: string | null; marginPct: string | null };
+  markups: { contingencyPct: string; overheadPct: string };
+  basis: { COST_RATE: number; ANALYSIS: number; BOQ_RATE: number };
+  items: number;
+  baselined: boolean;
+  warnings: string[];
+}
+
+/** Preview and apply: the original budget per cost code from the BOQ's cost. */
+function BudgetFromBoqDialog({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  const plan = useQuery({ queryKey: ['p', 'budget-plan', projectId], queryFn: () => api.get<BudgetPlan>(`/projects/${projectId}/budget/from-boq`) });
+  const apply = useMutation({
+    mutationFn: () => api.post<BudgetPlan>(`/projects/${projectId}/budget/from-boq`),
+    onSuccess: (r) => {
+      toast.success(`Original budget built from the BOQ: ${formatMoney(r.totals.budget)}`);
+      void qc.invalidateQueries({ queryKey: ['p'] });
+      onClose();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const p = plan.data;
+  const pct = (v: string) => `${(Number(v) * 100).toFixed(2).replace(/\.?0+$/, '')}%`;
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      size="xl"
+      title="Budget from the BOQ"
+      description="Cost per cost code = quantity × cost rate (kept from the tender estimate, else the rate analysis). Contingency is added to each line; overhead goes to the overhead cost code. Profit is not budgeted: it is the margin. The draft budget is replaced."
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!p || p.baselined || !p.items} loading={apply.isPending} onClick={() => apply.mutate()}>Replace the draft budget</Button></>}
+    >
+      {!p ? <LoadingBlock rows={5} /> : (
+        <div className="space-y-3">
+          {p.warnings.map((w) => <p key={w} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"><TriangleAlert className="mr-1 inline h-4 w-4" />{w}</p>)}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead><tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted"><th className="py-2">Cost code</th><th className="py-2 text-right">Items</th><th className="py-2 text-right">Direct cost</th><th className="py-2 text-right">Contingency ({pct(p.markups.contingencyPct)})</th><th className="py-2 text-right">Overhead ({pct(p.markups.overheadPct)})</th><th className="py-2 text-right">Budget</th></tr></thead>
+              <tbody>
+                {p.lines.map((l) => (
+                  <tr key={l.code} className="border-b border-line/60">
+                    <td className="py-1.5"><span className="font-medium">{l.code}</span> {l.name}{!l.costCodeId && <Badge tone="warning" className="ml-1">new</Badge>}</td>
+                    <td className="py-1.5 text-right">{l.items || '—'}</td>
+                    <td className="py-1.5 text-right tabular-nums">{formatMoney(l.direct)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{formatMoney(l.contingency)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{formatMoney(l.overhead)}</td>
+                    <td className="py-1.5 text-right font-medium tabular-nums">{formatMoney(l.total)}</td>
+                  </tr>
+                ))}
+                <tr className="font-semibold"><td className="py-2">Total</td><td className="py-2 text-right">{p.items}</td><td className="py-2 text-right tabular-nums">{formatMoney(p.totals.direct)}</td><td className="py-2 text-right tabular-nums">{formatMoney(p.totals.contingency)}</td><td className="py-2 text-right tabular-nums">{formatMoney(p.totals.overhead)}</td><td className="py-2 text-right tabular-nums">{formatMoney(p.totals.budget)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="grid gap-3 rounded-lg border border-line bg-slate-50 p-3 text-sm sm:grid-cols-3">
+            <div><p className="text-xs text-muted">Contract value</p><p className="font-semibold">{formatMoney(p.totals.contractValue)}</p></div>
+            <div><p className="text-xs text-muted">Budget (cost)</p><p className="font-semibold">{formatMoney(p.totals.budget)}</p></div>
+            <div><p className="text-xs text-muted">Margin</p><p className={cx('font-semibold', p.totals.margin && Number(p.totals.margin) < 0 && 'text-red-700')}>{p.totals.margin ? `${formatMoney(p.totals.margin)} (${(Number(p.totals.marginPct) * 100).toFixed(1)}%)` : '—'}</p></div>
+          </div>
+          <p className="text-xs text-muted">Cost from: {p.basis.COST_RATE} item(s) tender cost rate · {p.basis.ANALYSIS} rate analysis · {p.basis.BOQ_RATE} BOQ rate.</p>
+        </div>
+      )}
+    </Dialog>
   );
 }

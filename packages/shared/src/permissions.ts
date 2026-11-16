@@ -4,6 +4,7 @@
  */
 export const PERMISSION_AREAS = {
   project: 'Projects',
+  tender: 'Tenders & Estimation',
   team: 'Team & Work Allocation',
   task: 'Tasks & Issues',
   manpower: 'Manpower',
@@ -112,7 +113,7 @@ export const DEFAULT_ROLES: RoleTemplate[] = [
     description: 'Budget, forecast, cost reporting and final cost review',
     permissions: [
       ...allView(),
-      ...manage('budget', 'forecast', 'costcode', 'boq', 'expense', 'cashflow', 'period', 'closeout', 'task', 'team', 'risk', 'variation', 'report'),
+      ...manage('budget', 'forecast', 'costcode', 'boq', 'tender', 'expense', 'cashflow', 'period', 'closeout', 'task', 'team', 'risk', 'variation', 'report'),
       ...approve('budget', 'forecast', 'expense', 'measurement', 'subbill', 'clientbill', 'period', 'procurement', 'payable', 'subcontract', 'variation'),
       'report.export',
       'import.manage',
@@ -136,8 +137,15 @@ export const DEFAULT_ROLES: RoleTemplate[] = [
   {
     code: 'ESTIMATOR',
     name: 'Estimator',
-    description: 'Estimation, BOQ, BOM, rate analysis and quotation comparison',
-    permissions: [...allView(), ...manage('boq', 'task'), 'report.export', 'import.manage', 'workreport.submit'],
+    description: 'Tenders, BOQ, BOM, take-off, rate analysis and estimates only — no site, procurement, finance or project cost data',
+    // Deliberately no project.view: the project dashboard and register show budget and cost figures.
+    permissions: [...view('costcode', 'material'), ...manage('boq', 'tender', 'task'), 'report.export', 'import.manage', 'workreport.submit'],
+  },
+  {
+    code: 'ESTIMATION_HEAD',
+    name: 'Estimation Head',
+    description: 'Leads the estimation team: reviews and approves estimates before tender submission',
+    permissions: [...allView(), ...manage('boq', 'tender', 'task'), ...approve('tender', 'boq'), 'project.all', 'report.export', 'import.manage', 'workreport.submit', 'workreport.review'],
   },
   {
     code: 'SITE_ENGINEER',

@@ -7,6 +7,7 @@ import {
   priceLine,
   labourLineCost,
   calculateMeasurementQty,
+  takeoffLineQty,
   validateGrnLine,
   allowedInspectionResults,
   checklistSummary,
@@ -19,6 +20,8 @@ import { getOrgSettings } from '../services/settings.js';
 import { projectStock, stockBalance } from '../services/stock.js';
 import { notify } from '../services/notifications.js';
 import { addDays, toDateOnly } from '../lib/dates.js';
+import { syncBoqFromTakeoff, takeoffLinkAllowed } from '../services/takeoff.js';
+import { refreshAndLog } from '../services/rates.js';
 import { repriceBomForMaterials } from '../services/materialRates.js';
 
 export interface Scope {
@@ -30,6 +33,8 @@ export interface ResourceHooks {
   /** Mutates `data` (already converted to Prisma-ready values) — compute derived fields here. */
   prepare?: (tx: Tx, ctx: AccessContext, scope: Scope, data: Record<string, any>, existing: Record<string, any> | null) => Promise<void>;
   afterSave?: (tx: Tx, ctx: AccessContext, scope: Scope, record: Record<string, any>, existing: Record<string, any> | null) => Promise<void>;
+  /** Runs in the same transaction after a hard delete. */
+  afterDelete?: (tx: Tx, ctx: AccessContext, scope: Scope, existing: Record<string, any>) => Promise<void>;
   /** Prisma include used for GET :id */
   include?: Record<string, unknown>;
 }
@@ -49,6 +54,8 @@ export const HOOKS: Record<string, ResourceHooks> = {
       if (!existing) return;
       const changed = String(existing.standardRate ?? '') !== String(rec.standardRate ?? '') || existing.unit !== rec.unit;
       if (changed) await repriceBomForMaterials(tx, ctx, [rec.id as string], `rate of ${rec.code} changed`);
+      // …and automatic rate-analysis lines (library, tender BOQs) follow a new standard rate.
+      if (String(existing.standardRate ?? '') !== String(rec.standardRate ?? '')) await refreshAndLog(tx, ctx, { materialIds: [rec.id as string] }, `Standard rate of ${rec.code} changed`);
     },
   },
   manpowerReports: {
@@ -73,15 +80,27 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   takeoffs: {
-    async prepare(_tx, _ctx, _scope, data, existing) {
-      const dims = { nos: data.nos ?? existing?.nos, length: data.length ?? existing?.length, width: data.width ?? existing?.width, depth: data.depth ?? existing?.depth };
+    async prepare(tx, _ctx, _scope, data, existing) {
+      const dims = { nos: data.nos ?? existing?.nos, length: data.length ?? existing?.length, width: data.width ?? existing?.width, depth: data.depth ?? existing?.depth, isDeduction: data.isDeduction ?? existing?.isDeduction };
       try {
-        const r = calculateMeasurementQty(dims);
+        const r = takeoffLineQty(dims);
         data.quantity = r.quantity;
         data.formula = r.formula;
       } catch (e) {
         throw validationError((e as Error).message);
       }
+      const boqItemId = data.boqItemId ?? existing?.boqItemId;
+      if (!existing || (data.boqItemId && data.boqItemId !== existing.boqItemId)) {
+        const last = await tx.quantityTakeoff.aggregate({ where: { boqItemId }, _max: { lineNo: true } });
+        data.lineNo = (last._max.lineNo ?? 0) + 1;
+      }
+    },
+    async afterSave(tx, _ctx, _scope, record, existing) {
+      await syncBoqFromTakeoff(tx, record.boqItemId);
+      if (existing && existing.boqItemId !== record.boqItemId) await syncBoqFromTakeoff(tx, existing.boqItemId);
+    },
+    async afterDelete(tx, _ctx, _scope, existing) {
+      await syncBoqFromTakeoff(tx, existing.boqItemId);
     },
   },
 
@@ -479,7 +498,25 @@ export const HOOKS: Record<string, ResourceHooks> = {
     },
   },
   stores: {},
-  boqItems: { include: { rateAnalysis: true } },
+  // A changed labour norm re-prices automatic rate analyses (library, tender BOQs).
+  labourNorms: {
+    async afterSave(tx, ctx, _scope, record, existing) {
+      if (!existing || ['outputPerDay', 'masonsPerCrew', 'helpersPerCrew'].every((k) => String(existing[k]) === String(record[k]))) return;
+      await refreshAndLog(tx, ctx, { labourNormIds: [record.id] }, `Labour norm ${record.code} changed`);
+    },
+  },
+  boqItems: {
+    include: { rateAnalysis: true },
+    async prepare(tx, _ctx, scope, data, existing) {
+      const qtyEdit = existing?.qtyFromTakeoff && data.contractQty !== undefined && !D(data.contractQty).eq(D(existing.contractQty));
+      const rateEdit = existing?.rateFromAnalysis && data.unitRate !== undefined && !D(data.unitRate).eq(D(existing.unitRate));
+      if (!qtyEdit && !rateEdit) return;
+      const project = await tx.project.findUnique({ where: { id: scope.projectId! }, select: { status: true } });
+      if (!project || !takeoffLinkAllowed(project.status)) return;
+      if (qtyEdit) throw businessRule(`The contract quantity of ${existing!.itemCode} follows its quantity take-off. Change the measurement sheet, or unlink the item there first.`);
+      throw businessRule(`The unit rate of ${existing!.itemCode} follows its rate analysis. Change the analysis, or unlink the item there first.`);
+    },
+  },
 };
 
 export function hooksFor(key: string): ResourceHooks {
