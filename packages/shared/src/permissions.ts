@@ -137,8 +137,9 @@ export const DEFAULT_ROLES: RoleTemplate[] = [
   {
     code: 'ESTIMATOR',
     name: 'Estimator',
-    description: 'Estimation, BOQ, BOM, rate analysis and quotation comparison',
-    permissions: [...allView(), ...manage('boq', 'tender', 'task'), 'report.export', 'import.manage', 'workreport.submit'],
+    description: 'Tenders, BOQ, BOM, take-off, rate analysis and estimates only — no site, procurement, finance or project cost data',
+    // Deliberately no project.view: the project dashboard and register show budget and cost figures.
+    permissions: [...view('costcode', 'material'), ...manage('boq', 'tender', 'task'), 'report.export', 'import.manage', 'workreport.submit'],
   },
   {
     code: 'ESTIMATION_HEAD',

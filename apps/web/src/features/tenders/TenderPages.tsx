@@ -343,7 +343,7 @@ export function TenderDetailPage() {
       {t.convertedAt && t.workspace && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
           <span><CheckCircle2 className="mr-1 inline h-4 w-4" />Won and handed over: now project <strong>{t.workspace.code}</strong> ({humanize(t.workspace.status)}), contract value {formatMoney(t.workspace.contractValue)}, since {formatDate(t.convertedAt)}.</span>
-          {t.canOpenWorkspace && <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => openWorkspace('/budget')}>Budget</Button><Button size="sm" variant="outline" onClick={() => navigate(`/projects/${t.workspaceId}`)}>Open project</Button></div>}
+          {t.canOpenWorkspace && <div className="flex gap-2">{can('budget.view') && <Button size="sm" variant="outline" onClick={() => openWorkspace('/budget')}>Budget</Button>}{can('project.view') && <Button size="sm" variant="outline" onClick={() => navigate(`/projects/${t.workspaceId}`)}>Open project</Button>}</div>}
         </div>
       )}
       {t.status === 'WON' && !t.convertedAt && (

@@ -63,7 +63,7 @@ Demo sign-ins use `<user>@toprock.example` with the password from `SEED_PASSWORD
 | `karthik.s` | Site Engineer |
 | `meena.ramesh` | Billing & Commercial |
 | `anita.desai` | Finance Officer |
-| `kavya.raman` | Estimator (tender register) |
+| `kavya.raman` | Estimator (tenders, BOQ, rates and estimates only) |
 | `auditor` | Read-only auditor |
 
 ## Scripts

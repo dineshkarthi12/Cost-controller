@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertTriangle, ArrowRight, Banknote, Building, Camera, ClipboardCheck, ClipboardList, FileWarning, Gauge, HandCoins, HardHat, Info, PackageCheck, Percent, PiggyBank, Receipt, Stamp, Target, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
@@ -62,10 +62,12 @@ export function DashboardPage() {
   const { me, project, can } = useAuth();
   const navigate = useNavigate();
   const [range, setRange] = useState({ from: '', to: '' });
-  const dash = useQuery({ queryKey: ['p', 'dashboard', projectId, range], queryFn: () => api.get<Dashboard>(`/projects/${projectId}/dashboard`, range), enabled: !!projectId });
-  const ops = useQuery({ queryKey: ['p', 'dashboard-ops', projectId], queryFn: () => api.get<Ops>(`/projects/${projectId}/dashboard/operations`), enabled: !!projectId });
+  const dash = useQuery({ queryKey: ['p', 'dashboard', projectId, range], queryFn: () => api.get<Dashboard>(`/projects/${projectId}/dashboard`, range), enabled: !!projectId && can('project.view') });
+  const ops = useQuery({ queryKey: ['p', 'dashboard-ops', projectId], queryFn: () => api.get<Ops>(`/projects/${projectId}/dashboard/operations`), enabled: !!projectId && can('project.view') });
   const inbox = useQuery({ queryKey: ['approvals', 'inbox', projectId], queryFn: () => api.get<InboxItem[]>('/approvals/inbox', { projectId }), enabled: !!projectId });
 
+  // Estimators (no project.view) start on the tender register instead of the cost dashboard.
+  if (!can('project.view')) return can('tender.view') ? <Navigate to="/tenders" replace /> : <Page><EmptyState title="Nothing to show here" description="Your role has no access to the project dashboard." /></Page>;
   if (!projectId)
     return (
       <Page>
