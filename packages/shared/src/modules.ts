@@ -46,6 +46,7 @@ export const MODULES: ModuleDef[] = [
   m('Overview', 'tasks', 'Tasks & Issues', '/tasks', 'ListTodo', 'task.view', 'My tasks, team board, calendar'),
   m('Overview', 'team', 'Team Management', '/team', 'Users', 'team.view', 'Team members, workload and responsibility matrix'),
   { ...m('Overview', 'workreports', 'Daily Work Report', '/work-reports', 'ClipboardList', 'workreport.submit', 'Office QS / estimation team: today’s work, hours and tomorrow’s plan', false), anyPermission: ['workreport.review'] },
+  m('Overview', 'dailypack', 'Daily Send', '/daily-pack', 'Send', null, 'End-of-day pack: every document of the day (DPR, labour, manpower, BOQ, BOM, MR, PO…) sent on WhatsApp in one click', false),
   m('Overview', 'notifications', 'Notifications', '/notifications', 'Bell', null, 'Alerts and preferences', false),
 
   m('Site Operations', 'manpower', 'Manpower Management', '/manpower', 'HardHat', 'manpower.view', 'Daily manpower reports, attendance, labour cost'),
@@ -105,11 +106,12 @@ export const MODULES: ModuleDef[] = [
 
 /** Compact names keep the navigation narrow; pages still show the full `label`. */
 /** Modules added after organisations were created: shown unless an administrator has hidden them. */
-export const MODULES_ADDED_LATER = ['workreports', 'tenders', 'ratelibrary', 'estimate'];
+export const MODULES_ADDED_LATER = ['workreports', 'dailypack', 'tenders', 'ratelibrary', 'estimate'];
 
 const NAV_LABELS: Record<string, string> = {
   approvals: 'Approvals',
   workreports: 'Work Report',
+  dailypack: 'Daily Send',
   tenders: 'Tenders',
   ratelibrary: 'Rate Library',
   estimate: 'Estimate',

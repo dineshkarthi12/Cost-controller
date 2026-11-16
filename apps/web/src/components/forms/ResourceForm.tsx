@@ -2,13 +2,16 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useForm, useFieldArray, Controller, type UseFormReturn } from 'react-hook-form';
 import { useBlocker } from 'react-router';
 import Decimal from 'decimal.js';
-import { AlertCircle, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { AlertCircle, FileSpreadsheet, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { buildObjectSchema, humanize, type FieldDef, type ResourceDef } from '@toprock/shared';
-import { ApiError } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
+import { useProjectId } from '../../lib/auth';
 import { useFormDraft, clearDraft } from '../../lib/drafts';
 import { formatMoney } from '../../lib/format';
 import { Button, Checkbox, Field, Input, Select, Textarea, cx, ConfirmDialog } from '../ui';
 import { RefSelect, type RefOption } from './RefSelect';
+import { SuggestInput, matchSuggestions, type Suggestion } from './SuggestInput';
 
 type Values = Record<string, unknown>;
 
@@ -55,7 +58,7 @@ export function defaultValues(def: ResourceDef, record?: Record<string, unknown>
 
 const AUTOFILL_ALIASES: Record<string, string[]> = { standardRate: ['estimatedRate', 'rate'], unitRate: ['rate'], unit: ['unit'], description: ['description'], costCodeId: ['costCodeId'], taxRate: ['taxRate'] };
 
-export function FieldInput({ f, value, onChange, error, label, refParams, onRefPicked, disabled }: { f: FieldDef; value: unknown; onChange: (v: unknown) => void; error?: string; label?: string | null; refParams?: Record<string, string | undefined>; onRefPicked?: (o?: RefOption) => void; disabled?: boolean }) {
+export function FieldInput({ f, value, onChange, error, label, refParams, onRefPicked, disabled, suggestionItems }: { f: FieldDef; value: unknown; onChange: (v: unknown) => void; error?: string; label?: string | null; refParams?: Record<string, string | undefined>; onRefPicked?: (o?: RefOption) => void; disabled?: boolean; suggestionItems?: Suggestion[] }) {
   const id = `f-${f.name}`;
   const common = { id, disabled, invalid: !!error };
   switch (f.type) {
@@ -92,46 +95,95 @@ export function FieldInput({ f, value, onChange, error, label, refParams, onRefP
             ))}
           </div>
         );
-      return <TagsInput value={arr} onChange={onChange} disabled={disabled} />;
+      return <TagsInput id={id} value={arr} onChange={onChange} disabled={disabled} suggestions={f.suggestions} />;
     }
     default:
+      if (suggestionItems?.length || f.suggestions?.length)
+        return <SuggestInput id={id} disabled={disabled} invalid={!!error} items={suggestionItems ?? f.suggestions!.map((v) => ({ value: v }))} value={(value as string) ?? ''} onChange={onChange} placeholder={f.placeholder ?? 'Type to search, or type your own'} maxLength={f.maxLength ?? 300} />;
       return <Input {...common} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} placeholder={f.placeholder} maxLength={f.maxLength ?? 300} />;
   }
 }
 
-function TagsInput({ value, onChange, disabled }: { value: string[]; onChange: (v: string[]) => void; disabled?: boolean }) {
+function TagsInput({ id, value, onChange, disabled, suggestions }: { id?: string; value: string[]; onChange: (v: string[]) => void; disabled?: boolean; suggestions?: readonly string[] }) {
   const [text, setText] = useState('');
-  const add = () => {
-    const t = text.trim();
-    if (t && !value.includes(t)) onChange([...value, t]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const items = useMemo(() => (suggestions ?? []).filter((x) => !value.includes(x)).map((v) => ({ value: v })), [suggestions, value]);
+  // Short lists open on focus; otherwise suggestions appear once you type.
+  const shown = text.trim() ? matchSuggestions(items, text, 8) : items.length && items.length <= 60 ? items : [];
+  const isOpen = open && shown.length > 0 && !disabled;
+  const add = (raw = text) => {
+    const t = raw.trim();
+    // Typed text that matches a suggestion apart from letter case uses the suggestion's spelling.
+    const canonical = suggestions?.find((x) => x.toLowerCase() === t.toLowerCase()) ?? t;
+    if (canonical && !value.includes(canonical)) onChange([...value, canonical]);
     setText('');
+    setActive(0);
   };
   return (
-    <div className="input flex flex-wrap items-center gap-1.5 py-1.5">
-      {value.map((t) => (
-        <span key={t} className="inline-flex items-center gap-1 rounded bg-brand-50 px-2 py-0.5 text-xs text-navy-800">
-          {t}
-          {!disabled && (
-            <button type="button" aria-label={`Remove ${t}`} onClick={() => onChange(value.filter((x) => x !== t))}>
-              ×
-            </button>
-          )}
-        </span>
-      ))}
-      <input
-        className="min-w-[120px] flex-1 border-0 p-0 text-sm focus:outline-none focus:ring-0"
-        value={text}
-        disabled={disabled}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ',') {
-            e.preventDefault();
+    <div className="relative">
+      <div className="input flex flex-wrap items-center gap-1.5 py-1.5">
+        {value.map((t) => (
+          <span key={t} className="inline-flex items-center gap-1 rounded bg-brand-50 px-2 py-0.5 text-xs text-navy-800">
+            {t}
+            {!disabled && (
+              <button type="button" aria-label={`Remove ${t}`} onClick={() => onChange(value.filter((x) => x !== t))}>
+                ×
+              </button>
+            )}
+          </span>
+        ))}
+        <input
+          id={id}
+          className="min-w-[120px] flex-1 border-0 p-0 text-sm focus:outline-none focus:ring-0"
+          value={text}
+          disabled={disabled}
+          role={suggestions ? 'combobox' : undefined}
+          aria-expanded={suggestions ? isOpen : undefined}
+          autoComplete="off"
+          onChange={(e) => {
+            setText(e.target.value);
+            setActive(0);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown' && isOpen) {
+              e.preventDefault();
+              setActive((a) => Math.min(a + 1, shown.length - 1));
+            } else if (e.key === 'ArrowUp' && isOpen) {
+              e.preventDefault();
+              setActive((a) => Math.max(a - 1, 0));
+            } else if (e.key === 'Escape') setOpen(false);
+            else if (e.key === 'Enter' || e.key === ',') {
+              e.preventDefault();
+              add(isOpen && text.trim() ? shown[Math.min(active, shown.length - 1)].value : text);
+            } else if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1));
+          }}
+          onBlur={() => {
+            setOpen(false);
             add();
-          }
-        }}
-        onBlur={add}
-        placeholder="Type and press Enter"
-      />
+          }}
+          placeholder={value.length ? '' : suggestions ? 'Type to search, or type your own' : 'Type and press Enter'}
+        />
+      </div>
+      {isOpen && (
+        <ul role="listbox" className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-lg border border-line bg-white py-1 shadow-lg">
+          {shown.map((s, i) => (
+            <li
+              key={s.value}
+              role="option"
+              aria-selected={i === active}
+              className={cx('cursor-pointer px-3 py-1.5 text-sm text-ink', i === active ? 'bg-brand-50' : 'hover:bg-slate-50')}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => add(s.value)}
+            >
+              {s.value}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -152,8 +204,51 @@ function linePreview(row: Record<string, unknown>): string | null {
   return null;
 }
 
-function LinesEditor({ f, form, errors, disabled, refParams }: { f: FieldDef; form: UseFormReturn<Values>; errors: Record<string, string>; disabled?: boolean; refParams?: (lineField: string, row: Record<string, unknown>) => Record<string, string | undefined> | undefined }) {
-  const { fields, append, remove } = useFieldArray({ control: form.control, name: f.name as never });
+interface ReadLines {
+  sheet: string;
+  headerRow: number;
+  columns: Record<string, string>;
+  lines: Array<{ row: number; values: Record<string, unknown>; _labels: Record<string, string>; problems: string[] }>;
+  skipped: Array<{ row: number; reason: string }>;
+  rowsInFile: number;
+}
+
+/** "Fill from Excel": every row of the sheet becomes a line, in the file's order; nothing is saved until the form is. */
+function ExcelLines({ resourceKey, f, onLines }: { resourceKey: string; f: FieldDef; onLines: (rows: Record<string, unknown>[], result: ReadLines) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const projectId = useProjectId();
+  const [busy, setBusy] = useState(false);
+  const read = async (file: File) => {
+    const form = new FormData();
+    form.append('resource', resourceKey);
+    form.append('field', f.name);
+    if (projectId) form.append('projectId', projectId);
+    form.append('file', file);
+    setBusy(true);
+    try {
+      const r = await api.upload<ReadLines>('/imports/lines', form);
+      onLines(r.lines.map((l) => ({ ...toUiRow(f.lines ?? [], l.values), _labels: l._labels, _row: l.row, _problems: l.problems })), r);
+      const issues = r.lines.filter((l) => l.problems.length).length;
+      toast.success(`${r.lines.length} line(s) read from “${r.sheet}”, in the file's order${r.skipped.length ? `; ${r.skipped.length} total/blank row(s) left out` : ''}${issues ? `. ${issues} line(s) need checking (marked in amber).` : '.'}`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <input ref={input} type="file" hidden accept=".xlsx,.csv" aria-label={`${f.label} Excel file`} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void read(file); }} />
+      <Button type="button" variant="outline" size="sm" icon={<FileSpreadsheet className="h-4 w-4" />} loading={busy} onClick={() => input.current?.click()}>
+        Fill from Excel
+      </Button>
+    </>
+  );
+}
+
+function LinesEditor({ f, form, errors, disabled, refParams, resourceKey }: { f: FieldDef; form: UseFormReturn<Values>; errors: Record<string, string>; disabled?: boolean; refParams?: (lineField: string, row: Record<string, unknown>) => Record<string, string | undefined> | undefined; resourceKey?: string }) {
+  const { fields, append, remove, replace } = useFieldArray({ control: form.control, name: f.name as never });
+  const [excel, setExcel] = useState<ReadLines | null>(null);
   const lineFields = (f.lines ?? []).filter((x) => !x.hideInForm);
   const editable = lineFields.filter((x) => !x.readOnly);
   const readOnly = lineFields.filter((x) => x.readOnly);
@@ -164,12 +259,15 @@ function LinesEditor({ f, form, errors, disabled, refParams }: { f: FieldDef; fo
         const row = rows?.[idx] ?? {};
         const labels = (row._labels as Record<string, string> | undefined) ?? {};
         const preview = linePreview(row);
+        const problems = (row._problems as string[] | undefined) ?? [];
         return (
-          <div key={item.id} className="rounded-lg border border-line bg-slate-50/60 p-3">
+          <div key={item.id} className={cx('rounded-lg border p-3', problems.length ? 'border-amber-300 bg-amber-50/60' : 'border-line bg-slate-50/60')}>
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-semibold text-muted">
                 {f.label} line {idx + 1}
+                {row._row !== undefined && <span className="ml-1 font-normal">(Excel row {String(row._row)})</span>}
                 {preview && <span className="ml-2 font-normal text-ink">≈ {preview}</span>}
+                {problems.length > 0 && <span className="ml-2 font-normal text-amber-800">{problems.join(' · ')}</span>}
               </span>
               {!disabled && fields.length > (f.required ? 1 : 0) && (
                 <button type="button" onClick={() => remove(idx)} className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50" aria-label={`Remove line ${idx + 1}`}>
@@ -230,9 +328,30 @@ function LinesEditor({ f, form, errors, disabled, refParams }: { f: FieldDef; fo
         );
       })}
       {!disabled && (
-        <Button type="button" variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => append(toUiRow(f.lines ?? [], {}) as never)}>
-          Add {f.label.toLowerCase()} line
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => append(toUiRow(f.lines ?? [], {}) as never)}>
+            Add {f.label.toLowerCase()} line
+          </Button>
+          {resourceKey && (
+            <ExcelLines
+              resourceKey={resourceKey}
+              f={f}
+              onLines={(newRows, r) => {
+                // Replace the empty starting line; otherwise add after the lines already entered.
+                const current = (form.getValues(f.name) as Record<string, unknown>[] | undefined) ?? [];
+                const blank = current.every((x) => (f.lines ?? []).every((lf) => lf.readOnly || x[lf.name] === '' || x[lf.name] === undefined || x[lf.name] === null || x[lf.name] === lf.default || (lf.type === 'percent' && x[lf.name] === pctToUi(lf.default))));
+                replace((blank ? newRows : [...current, ...newRows]) as never);
+                setExcel(r);
+              }}
+            />
+          )}
+        </div>
+      )}
+      {excel && (
+        <p className="rounded-lg border border-line bg-white p-2 text-xs text-muted">
+          From “{excel.sheet}” (headers on row {excel.headerRow}): {excel.lines.length} line(s) read, rows {excel.lines[0]?.row}–{excel.lines[excel.lines.length - 1]?.row}. Columns used: {Object.entries(excel.columns).map(([k, h]) => `${(f.lines ?? []).find((x) => x.name === k)?.label ?? k} ← “${h}”`).join(', ')}.
+          {excel.skipped.length > 0 && <> Left out: {excel.skipped.map((x) => `row ${x.row} (${x.reason})`).join(', ')}.</>}
+        </p>
       )}
       {errors[f.name] && <p className="text-xs text-red-600">{errors[f.name]}</p>}
     </div>
@@ -265,6 +384,33 @@ export function ResourceForm({ def, mode, record, initial, draftKey, onSubmit, o
   const [dupReason, setDupReason] = useState<{ open: boolean; body?: Values }>({ open: false });
   const schema = useMemo(() => buildObjectSchema(def.fields, mode), [def, mode]);
   const values = form.watch();
+
+  /** Ready-made items offered while typing in the autofill field, each with a short hint (e.g. code · unit · category). */
+  const autofillItems = useMemo<Suggestion[] | undefined>(() => {
+    const af = def.autofill;
+    if (!af) return undefined;
+    return af.items.map((it) => {
+      const r = it as Record<string, unknown>;
+      const hint = ['code', 'unit', 'category', 'supplies'].map((k) => (Array.isArray(r[k]) ? (r[k] as string[]).join(', ') : r[k])).filter((v) => typeof v === 'string' && v).join(' · ');
+      return { value: String(r[af.from] ?? ''), hint: hint || undefined };
+    });
+  }, [def]);
+
+  /** Fills the still-empty fields from a ready-made item whose `from` value matches (see ResourceDef.autofill). */
+  const applyAutofill = (name: string, value: unknown) => {
+    const af = def.autofill;
+    if (!af || af.from !== name || typeof value !== 'string' || !value.trim()) return;
+    const key = value.trim().toLowerCase();
+    const item = af.items.find((it) => String((it as Record<string, unknown>)[af.from] ?? '').toLowerCase() === key) as Record<string, unknown> | undefined;
+    if (!item) return;
+    for (const [k, v] of Object.entries(item)) {
+      if (k === af.from || v === undefined || v === null) continue;
+      const f = def.fields.find((x) => x.name === k && !x.readOnly);
+      if (!f || lockedFields.includes(k)) continue;
+      const cur = form.getValues(k);
+      if (cur === '' || cur === undefined || cur === null || (Array.isArray(cur) && cur.length === 0)) form.setValue(k, toUiValue(f, Array.isArray(v) ? [...v] : v), { shouldDirty: true });
+    }
+  };
 
   // onSubmit usually navigates to the saved record before `saved` state updates, so the blocker reads a ref.
   const submittingRef = useRef(false);
@@ -354,7 +500,7 @@ export function ResourceForm({ def, mode, record, initial, draftKey, onSubmit, o
         section.startsWith('__lines_') ? (
           <fieldset key={section}>
             <legend className="mb-3 text-sm font-semibold text-ink">{fs[0].label}</legend>
-            <LinesEditor f={fs[0]} form={form} errors={errors} refParams={refParams ? (lf, row) => refParams(lf, row, values) : undefined} />
+            <LinesEditor f={fs[0]} form={form} errors={errors} resourceKey={def.key} refParams={refParams ? (lf, row) => refParams(lf, row, values) : undefined} />
           </fieldset>
         ) : (
           <fieldset key={section}>
@@ -375,7 +521,7 @@ export function ResourceForm({ def, mode, record, initial, draftKey, onSubmit, o
                       </div>
                     ) : (
                       <Field label={f.label} htmlFor={`f-${f.name}`} required={f.required} error={errors[f.name]} help={f.help} className={cx(f.span === 3 && 'sm:col-span-2 lg:col-span-3', f.span === 2 && 'sm:col-span-2', f.type === 'textarea' && !f.span && 'sm:col-span-2 lg:col-span-3')}>
-                        <FieldInput f={f} value={field.value} onChange={field.onChange} error={errors[f.name]} label={(record?._labels as Record<string, string> | undefined)?.[f.name]} disabled={lockedFields.includes(f.name)} refParams={refParams?.(f.name, {}, values)} />
+                        <FieldInput f={f} value={field.value} onChange={(v) => { field.onChange(v); applyAutofill(f.name, v); }} error={errors[f.name]} label={(record?._labels as Record<string, string> | undefined)?.[f.name]} disabled={lockedFields.includes(f.name)} refParams={refParams?.(f.name, {}, values)} suggestionItems={def.autofill?.from === f.name ? autofillItems : undefined} />
                       </Field>
                     )
                   }

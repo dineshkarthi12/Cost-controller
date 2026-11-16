@@ -7,3 +7,6 @@ export * from './docTypes.js';
 export * from './resources/index.js';
 export * from './tender.js';
 export * from './words.js';
+export * from './catalogues/materials.js';
+export * from './catalogues/parties.js';
+export * from './whatsapp.js';

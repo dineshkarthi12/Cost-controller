@@ -71,6 +71,8 @@ export interface FieldDef {
   /** Only editable on create. */
   createOnly?: boolean;
   hideInForm?: boolean;
+  /** Text fields: values offered in a drop-down while typing; any other value can still be typed. */
+  suggestions?: readonly string[];
 }
 
 export interface ResourceDef {
@@ -94,12 +96,19 @@ export interface ResourceDef {
   /** Status a non-workflow record may be set to through PATCH. */
   manualStatuses?: readonly string[];
   defaultSort?: { field: string; dir: 'asc' | 'desc' };
+  /** Rows per page in the list (default 25); long lists such as the BOQ show everything on one page. */
+  pageSize?: number;
   searchFields?: string[];
   /** Hard delete allowed (only in editable statuses). Financial docs are cancelled instead. */
   deletable?: boolean;
   /** Field holding the user who created the record. */
   creatorField?: string;
   description?: string;
+  /**
+   * Ready-made records: when the `from` field is set to an item's value (e.g. a material name picked
+   * from the suggestions), the form fills the item's other fields that are still empty.
+   */
+  autofill?: { from: string; items: readonly object[] };
 }
 
 export const DEFAULT_EDITABLE = ['DRAFT', 'RETURNED'] as const;

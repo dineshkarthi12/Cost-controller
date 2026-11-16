@@ -1,4 +1,4 @@
-import { D, labourNormRate, money, netPoRate, rateAnalysisTotals, rateLineAmount } from '@toprock/shared';
+import { D, labourNormRate, money, rateAnalysisTotals, rateLineAmount } from '@toprock/shared';
 import type { Db } from '../lib/prisma.js';
 import { isoDate } from '../lib/dates.js';
 import { getOrgSettings } from './settings.js';
@@ -6,8 +6,6 @@ import { audit } from './audit.js';
 import type { AccessContext } from './access.js';
 import { takeoffLinkAllowed } from './takeoff.js';
 
-/** Purchase orders whose prices count as the current buying rate. */
-const PRICED_PO_STATUSES = ['APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED'];
 
 export interface MaterialRate {
   materialId: string;
@@ -22,34 +20,28 @@ export interface MaterialRate {
 }
 
 /**
- * Current rate of each material: the latest approved purchase order (net of discount); the
- * lowest accepted quote of the most recent RFQ when that RFQ is newer than the PO; otherwise the
- * material's standard rate.
+ * Current rate of each material: the last purchase rate (latest approved PO, net of discount, kept on
+ * the material in its own unit); the lowest accepted quote of the most recent RFQ when that RFQ is
+ * newer than the last purchase; otherwise the material's standard rate.
  */
 export async function currentMaterialRates(db: Db, orgId: string, materialIds?: string[]): Promise<Map<string, MaterialRate>> {
   const where = { orgId, ...(materialIds ? { id: { in: materialIds } } : {}) };
-  const mats = await db.material.findMany({ where, select: { id: true, code: true, name: true, unit: true, standardRate: true } });
+  const mats = await db.material.findMany({ where, select: { id: true, code: true, name: true, unit: true, standardRate: true, lastPurchaseRate: true, lastPurchaseDate: true, lastPurchaseRef: true } });
   const ids = mats.map((m) => m.id);
   const out = new Map<string, MaterialRate>();
   if (!ids.length) return out;
-  const poLines = await db.purchaseOrderLine.findMany({
-    where: { materialId: { in: ids }, po: { status: { in: PRICED_PO_STATUSES }, project: { orgId } } },
-    select: { materialId: true, rate: true, discountPct: true, po: { select: { number: true, orderDate: true, approvedAt: true } } },
-    orderBy: [{ po: { orderDate: 'desc' } }, { po: { approvedAt: 'desc' } }],
-  });
   const quotes = await db.quotationLine.findMany({
     where: { materialId: { in: ids }, quotation: { technicallyAccepted: true, rfq: { project: { orgId } } } },
     select: { materialId: true, rate: true, quotation: { select: { quotedAt: true, quoteRef: true, rfqId: true, rfq: { select: { number: true } } } } },
     orderBy: [{ quotation: { quotedAt: 'desc' } }, { rate: 'asc' }],
   });
   for (const m of mats) {
-    const po = poLines.find((l) => l.materialId === m.id);
     // Quotations: the most recent RFQ for the material, lowest accepted quote in it.
     const latestQ = quotes.find((l) => l.materialId === m.id);
     const q = latestQ ? quotes.filter((l) => l.materialId === m.id && l.quotation.rfqId === latestQ.quotation.rfqId).sort((a, b) => D(a.rate.toString()).cmp(D(b.rate.toString())))[0] : undefined;
     let r: Pick<MaterialRate, 'rate' | 'source' | 'reference' | 'date'> = { rate: null, source: null, reference: null, date: null };
-    if (po) r = { rate: netPoRate(po.rate.toString(), po.discountPct.toString()), source: 'PO', reference: po.po.number, date: isoDate(po.po.orderDate) };
-    if (q && latestQ && (!po || latestQ.quotation.quotedAt > po.po.orderDate)) r = { rate: D(q.rate.toString()).toFixed(4), source: 'QUOTATION', reference: q.quotation.rfq.number + (q.quotation.quoteRef ? ` / ${q.quotation.quoteRef}` : ''), date: isoDate(latestQ.quotation.quotedAt) };
+    if (m.lastPurchaseRate !== null) r = { rate: D(m.lastPurchaseRate.toString()).toFixed(4), source: 'PO', reference: m.lastPurchaseRef, date: isoDate(m.lastPurchaseDate) };
+    if (q && latestQ && (m.lastPurchaseRate === null || !m.lastPurchaseDate || latestQ.quotation.quotedAt > m.lastPurchaseDate)) r = { rate: D(q.rate.toString()).toFixed(4), source: 'QUOTATION', reference: q.quotation.rfq.number + (q.quotation.quoteRef ? ` / ${q.quotation.quoteRef}` : ''), date: isoDate(latestQ.quotation.quotedAt) };
     if (!r.rate && m.standardRate !== null) r = { rate: D(m.standardRate.toString()).toFixed(4), source: 'STANDARD', reference: 'Material master', date: null };
     out.set(m.id, { materialId: m.id, code: m.code, name: m.name, unit: m.unit, standardRate: m.standardRate?.toString() ?? null, ...r });
   }

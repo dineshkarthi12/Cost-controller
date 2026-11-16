@@ -22,6 +22,7 @@ import { notify } from '../services/notifications.js';
 import { addDays, toDateOnly } from '../lib/dates.js';
 import { syncBoqFromTakeoff, takeoffLinkAllowed } from '../services/takeoff.js';
 import { refreshAndLog } from '../services/rates.js';
+import { repriceBomForMaterials } from '../services/materialRates.js';
 
 export interface Scope {
   orgId: string;
@@ -47,8 +48,18 @@ async function linesOrExisting(tx: Tx, data: Record<string, any>, existing: Reco
 }
 
 export const HOOKS: Record<string, ResourceHooks> = {
+  materials: {
+    /** A changed rate or unit re-prices every BOM line that takes its rate from this material. */
+    async afterSave(tx, ctx, _scope, rec, existing) {
+      if (!existing) return;
+      const changed = String(existing.standardRate ?? '') !== String(rec.standardRate ?? '') || existing.unit !== rec.unit;
+      if (changed) await repriceBomForMaterials(tx, ctx, [rec.id as string], `rate of ${rec.code} changed`);
+      // …and automatic rate-analysis lines (library, tender BOQs) follow a new standard rate.
+      if (String(existing.standardRate ?? '') !== String(rec.standardRate ?? '')) await refreshAndLog(tx, ctx, { materialIds: [rec.id as string] }, `Standard rate of ${rec.code} changed`);
+    },
+  },
   manpowerReports: {
-    include: { lines: true },
+    include: { lines: { orderBy: { id: 'asc' } } }, // in the order entered or imported
     async prepare(tx, ctx, scope, data, existing) {
       const date = data.date ?? existing?.date;
       if (date && date > addDays(new Date(), 1)) throw validationError('Manpower cannot be reported for a future date');
@@ -139,7 +150,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   mrs: {
-    include: { lines: true },
+    include: { lines: { orderBy: { id: 'asc' } } }, // in the order entered or imported
     async prepare(tx, _ctx, scope, data) {
       if (!data.lines) return;
       const stock = await projectStock(tx, scope.projectId!, data.lines.map((l: any) => l.materialId));
@@ -148,7 +159,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   prs: {
-    include: { lines: true },
+    include: { lines: { orderBy: { id: 'asc' } } }, // in the order entered or imported
     async prepare(tx, _ctx, scope, data, existing) {
       if (data.mrId) {
         const mr = await tx.materialRequisition.findFirst({ where: { id: data.mrId, projectId: scope.projectId! } });
@@ -189,7 +200,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   grns: {
-    include: { lines: true },
+    include: { lines: { orderBy: { id: 'asc' } } }, // in the order entered or imported
     async prepare(tx, _ctx, scope, data, existing) {
       const poId = data.poId ?? existing?.poId;
       const po = await tx.purchaseOrder.findFirst({ where: { id: poId, projectId: scope.projectId! }, include: { lines: true } });
@@ -233,7 +244,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   supplierInvoices: {
-    include: { lines: true },
+    include: { lines: { orderBy: { id: 'asc' } } }, // in the order entered or imported
     async prepare(tx, _ctx, scope, data, existing) {
       const m = { ...existing, ...data };
       if (m.poId) {
@@ -307,7 +318,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   budgetRevisions: {
-    include: { lines: true },
+    include: { lines: { orderBy: { id: 'asc' } } }, // in the order entered or imported
     async prepare(tx, _ctx, _scope, data, existing) {
       const ls = await linesOrExisting(tx, data, existing, 'budgetRevisionLine', 'revisionId');
       const total = sum(ls.map((l: any) => l.delta));
@@ -319,7 +330,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   subcontracts: {
-    include: { items: true },
+    include: { items: { orderBy: { id: 'asc' } } },
     async prepare(tx, _ctx, _scope, data, existing) {
       if (data.items) for (const i of data.items) i.amount = money(D(i.qty).times(D(i.rate)));
       const items = await linesOrExisting(tx, data, existing, 'subcontractItem', 'subcontractId', 'items');
@@ -328,7 +339,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   variations: {
-    include: { lines: true },
+    include: { lines: { orderBy: { id: 'asc' } } }, // in the order entered or imported
     async prepare(tx, _ctx, _scope, data, existing) {
       if (data.lines)
         for (const l of data.lines) {
@@ -362,7 +373,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   stockCounts: {
-    include: { lines: true },
+    include: { lines: { orderBy: { id: 'asc' } } }, // in the order entered or imported
     async prepare(tx, _ctx, scope, data, existing) {
       if (!data.lines) return;
       const storeId = data.storeId ?? existing?.storeId;
@@ -377,7 +388,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   materialIssues: {
-    include: { lines: true },
+    include: { lines: { orderBy: { id: 'asc' } } }, // in the order entered or imported
     async prepare(tx, _ctx, scope, data, existing) {
       const m = { ...existing, ...data };
       if (['ADJUSTMENT', 'WASTAGE', 'DAMAGE'].includes(m.type) && !m.reason) throw validationError('A reason is required for adjustments, wastage and damage');
@@ -487,13 +498,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
     },
   },
   stores: {},
-  // A changed standard rate or labour norm re-prices automatic rate analyses (library, tender BOQs).
-  materials: {
-    async afterSave(tx, ctx, _scope, record, existing) {
-      if (!existing || String(existing.standardRate ?? '') === String(record.standardRate ?? '')) return;
-      await refreshAndLog(tx, ctx, { materialIds: [record.id] }, `Standard rate of ${record.code} changed`);
-    },
-  },
+  // A changed labour norm re-prices automatic rate analyses (library, tender BOQs).
   labourNorms: {
     async afterSave(tx, ctx, _scope, record, existing) {
       if (!existing || ['outputPerDay', 'masonsPerCrew', 'helpersPerCrew'].every((k) => String(existing[k]) === String(record[k]))) return;

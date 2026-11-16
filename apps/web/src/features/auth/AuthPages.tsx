@@ -15,14 +15,14 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: s
       <div className="flex flex-1 items-center justify-center px-4 py-10">
         <div className="w-full max-w-md">
           <div className="mb-8 flex justify-center">
-            <img src="/brand/toprock-logo.png" alt="TOPROCK GLOBAL" className="h-14 w-auto" />
+            <img src="/brand/toprock-logo.png" alt="TOPROCK GLOBAL" className="h-28 w-auto" />
           </div>
           <div className="card p-6 sm:p-8">
             <h1 className="text-xl font-semibold text-ink">{title}</h1>
             {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
             <div className="mt-6">{children}</div>
           </div>
-          <p className="mt-6 text-center text-xs text-muted">Construction Cost Control Management · Authorised users only</p>
+          <p className="mt-6 text-center text-xs text-muted">Cost Control · Authorised users only</p>
         </div>
       </div>
     </div>
