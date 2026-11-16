@@ -19,6 +19,8 @@ export interface Me {
   permissions: string[];
   roles: string[];
   visibleModules: string[];
+  /** Sidebar of the user's roles; null = every module they may open. */
+  menuModules: string[] | null;
   whatsappContacts?: Array<{ name: string; role: string; phone: string }>;
 }
 
