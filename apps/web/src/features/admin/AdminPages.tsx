@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { KeyRound, Mail, Pencil, Plug, Plus, RotateCcw, Save, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
-import { DEFAULT_DOC_TYPES, MODULES, MODULE_GROUPS, PERMISSION_AREAS, SPECIAL_PERMISSIONS } from '@toprock/shared';
+import { DEFAULT_DOC_TYPES, MENU_FOR_EVERYONE, MODULES, MODULE_GROUPS, PERMISSION_AREAS, SPECIAL_PERMISSIONS } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime, formatMoney, humanize } from '../../lib/format';
@@ -37,6 +37,9 @@ interface Role {
   isSystem: boolean;
   permissions: string[];
   _count: { users: number };
+  menu: string[] | 'ALL';
+  defaultMenu: string[] | 'ALL';
+  menuCustomised: boolean;
 }
 interface ProjectRow {
   id: string;
@@ -211,6 +214,7 @@ function RolesTab() {
         </ul>
       </Card>
       {role && (
+        <div className="space-y-4">
         <Card
           title={<span className="flex items-center gap-2">{role.name} {role.isSystem && <Badge tone="neutral">System</Badge>}</span>}
           subtitle={role.code === 'SUPER_ADMIN' ? 'Super Admin always has every permission and cannot be edited.' : `${perms.length} permissions · ${role._count.users} user(s)`}
@@ -254,6 +258,8 @@ function RolesTab() {
             {Object.entries(SPECIAL_PERMISSIONS).map(([p, label]) => <Checkbox key={p} label={label} checked={role.code === 'SUPER_ADMIN' || perms.includes(p)} disabled={!editable} onChange={() => togglePerm(p)} />)}
           </div>
         </Card>
+        <RoleMenuCard key={role.id + JSON.stringify(role.menu)} role={role} editable={!!can('role.manage') && role.code !== 'SUPER_ADMIN'} />
+        </div>
       )}
       <Dialog open={!!creating} onOpenChange={(o) => !o && setCreating(null)} title="New role" footer={<Button loading={create.isPending} disabled={!creating?.code || !creating?.name} onClick={() => create.mutate()}>Create</Button>}>
         {creating && (
@@ -773,3 +779,59 @@ function WorkflowSettings() {
   );
 }
 
+
+/** The role's sidebar: which modules its people see in the menu (permissions still decide what they can open). */
+function RoleMenuCard({ role, editable }: { role: Role; editable: boolean }) {
+  const qc = useQueryClient();
+  const all = MODULES.map((m) => m.key);
+  const [sel, setSel] = useState<string[]>(role.menu === 'ALL' ? all : role.menu);
+  const fixed = new Set<string>(MENU_FOR_EVERYONE);
+  const dirty = JSON.stringify([...sel].sort()) !== JSON.stringify([...(role.menu === 'ALL' ? all : role.menu)].sort());
+  const done = (msg: string) => {
+    toast.success(msg);
+    void qc.invalidateQueries({ queryKey: ['admin', 'roles'] });
+    void qc.invalidateQueries({ queryKey: ['me'] });
+  };
+  const save = useMutation({ mutationFn: () => api.put(`/admin/roles/${role.id}/menu`, { modules: sel }), onSuccess: () => done(`Sidebar of ${role.name} saved`), onError: err });
+  const reset = useMutation({ mutationFn: () => api.put(`/admin/roles/${role.id}/menu`, { modules: null }), onSuccess: () => done(`Sidebar of ${role.name} back to its default`), onError: err });
+  const toggle = (k: string) => setSel(sel.includes(k) ? sel.filter((x) => x !== k) : [...sel, k]);
+  const canOpen = (permission: string | null, any?: string[]) => !permission || role.code === 'SUPER_ADMIN' || role.permissions.includes(permission) || !!any?.some((p) => role.permissions.includes(p));
+  return (
+    <Card
+      title="Sidebar menu"
+      subtitle={`What people with this role see in the menu: their own work. ${role.menuCustomised ? 'Changed by an administrator.' : role.defaultMenu === 'ALL' ? 'Default: every module the role may open.' : 'Default menu for this role.'} Approvals, Tasks and Notifications are always shown. A module shows only if the role may also open it.`}
+      actions={
+        editable && (
+          <>
+            {role.menuCustomised && <Button size="sm" variant="ghost" icon={<RotateCcw className="h-4 w-4" />} loading={reset.isPending} onClick={() => reset.mutate()}>Default menu</Button>}
+            <Button size="sm" variant="ghost" onClick={() => setSel(sel.length === all.length ? [] : all)}>{sel.length === all.length ? 'Clear all' : 'Select all'}</Button>
+            <Button size="sm" icon={<Save className="h-4 w-4" />} disabled={!dirty} loading={save.isPending} onClick={() => save.mutate()}>Save menu</Button>
+          </>
+        )
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {MODULE_GROUPS.map((g) => (
+          <div key={g}>
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{g}</p>
+            <ul className="space-y-1">
+              {MODULES.filter((m) => m.group === g).map((m) => {
+                const blocked = !canOpen(m.permission, m.anyPermission);
+                return (
+                  <li key={m.key}>
+                    <Checkbox
+                      label={<span className={cx(blocked && 'text-muted line-through')} title={blocked ? 'This role has no permission to open it' : undefined}>{m.navLabel ?? m.label}</span>}
+                      checked={fixed.has(m.key) || sel.includes(m.key)}
+                      disabled={!editable || fixed.has(m.key)}
+                      onChange={() => toggle(m.key)}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}

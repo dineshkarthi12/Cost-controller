@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ALL_PERMISSIONS, DEFAULT_DOC_TYPES, DEFAULT_ROLES, zDecimal } from '@toprock/shared';
+import { ALL_PERMISSIONS, DEFAULT_DOC_TYPES, DEFAULT_ROLES, DEFAULT_ROLE_MENUS, MENU_FOR_EVERYONE, MODULES, roleMenu, zDecimal } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
 import { pageParams, param, parseBody } from '../lib/http.js';
 import { conflict, forbidden, notFound, validationError } from '../lib/errors.js';
@@ -164,7 +164,25 @@ adminRouter.post('/users/:id/revoke-sessions', async (req, res) => {
 adminRouter.get('/roles', async (req, res) => {
   const ctx = ctxOf(req);
   const roles = await prisma.role.findMany({ where: { orgId: ctx.orgId }, include: { permissions: true, _count: { select: { users: true } } }, orderBy: { name: 'asc' } });
-  res.json({ roles: roles.map((r) => ({ ...r, permissions: r.permissions.map((p) => p.permissionCode) })), allPermissions: ALL_PERMISSIONS });
+  res.json({ roles: roles.map((r) => ({ ...r, permissions: r.permissions.map((p) => p.permissionCode), menu: roleMenu(r), defaultMenu: DEFAULT_ROLE_MENUS[r.code] ?? 'ALL' })), allPermissions: ALL_PERMISSIONS, menuForEveryone: MENU_FOR_EVERYONE });
+});
+
+/** A role's sidebar menu: the modules listed (Approvals, Tasks and Notifications are always shown), or null to go back to the default. */
+adminRouter.put('/roles/:id/menu', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertCan(ctx, 'role.manage');
+  const { modules } = parseBody(z.object({ modules: z.array(z.string()).max(100).nullable() }), req.body);
+  const known = new Set(MODULES.map((m) => m.key));
+  const bad = (modules ?? []).filter((k) => !known.has(k));
+  if (bad.length) throw validationError(`Unknown modules: ${bad.join(', ')}`);
+  const out = await transaction(async (tx) => {
+    const r = await tx.role.findFirst({ where: { id: param(req, 'id'), orgId: ctx.orgId } });
+    if (!r) throw notFound('Role');
+    const u = await tx.role.update({ where: { id: r.id }, data: modules === null ? { menuModules: [], menuCustomised: false } : { menuModules: [...new Set(modules)], menuCustomised: true } });
+    await audit(tx, ctx, { action: 'ROLE_MENU_UPDATED', entityType: 'role', entityId: r.id, summary: modules === null ? `Sidebar menu of ${r.name} back to its default` : `Sidebar menu of ${r.name}: ${modules.length} module(s)`, before: { menu: roleMenu(r) }, after: { menu: modules ?? 'default' } });
+    return { ...u, menu: roleMenu(u) };
+  });
+  res.json(out);
 });
 
 const roleSchema = z.object({ code: z.string().regex(/^[A-Z0-9_]{2,40}$/), name: z.string().min(2).max(100), description: z.string().max(500).optional(), permissions: z.array(z.string()) });
@@ -213,7 +231,8 @@ adminRouter.post('/roles/:id/reset', async (req, res) => {
   await transaction(async (tx) => {
     await tx.rolePermission.deleteMany({ where: { roleId: r.id } });
     await tx.rolePermission.createMany({ data: [...new Set(tpl.permissions)].map((p) => ({ roleId: r.id, permissionCode: p })) });
-    await audit(tx, ctx, { action: 'ROLE_RESET', entityType: 'role', entityId: r.id, summary: `Role ${r.name} reset to defaults` });
+    await tx.role.update({ where: { id: r.id }, data: { menuModules: [], menuCustomised: false } });
+    await audit(tx, ctx, { action: 'ROLE_RESET', entityType: 'role', entityId: r.id, summary: `Role ${r.name} reset to defaults (permissions and sidebar menu)` });
   });
   res.json({ ok: true });
 });

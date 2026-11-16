@@ -156,6 +156,9 @@ model Role {
   name        String
   description String?
   isSystem    Boolean  @default(false)
+  /// Sidebar menu (module keys). Used only when an administrator changed it (menuCustomised); otherwise the role's default menu.
+  menuModules    String[] @default([])
+  menuCustomised Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

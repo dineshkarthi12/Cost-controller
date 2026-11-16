@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { MODULES } from '@toprock/shared';
+import { MODULES, combinedMenu, roleMenu } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
 import { config } from '../config.js';
 import { emailConfigured, sendEmail } from '../services/email.js';
@@ -138,6 +138,7 @@ authRouter.get('/me', requireAuth, async (req, res) => {
   const projects = await prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true, status: true, currency: true, isDemo: true, location: true }, orderBy: { name: 'asc' } });
   const settings = await getOrgSettings(prisma, ctx.orgId);
   const validProject = projectId && projectIds.includes(projectId) ? projectId : null;
+  const menuRoles = (await prisma.userRole.findMany({ where: { userId: ctx.user.id, OR: [{ projectId: null }, ...(validProject ? [{ projectId: validProject }] : [])] }, select: { role: { select: { code: true, menuModules: true, menuCustomised: true } } } })).map((u) => u.role);
   res.json({
     user,
     org,
@@ -145,6 +146,8 @@ authRouter.get('/me', requireAuth, async (req, res) => {
     permissions: permissionsFor(ctx, validProject),
     roles: roleCodesFor(ctx, validProject),
     visibleModules: settings.visibleModules.filter((k) => MODULES.some((m) => m.key === k)),
+    /** The user's sidebar: modules of their roles' menus (org roles, plus roles for the current project); null = no limit. */
+    menuModules: combinedMenu(menuRoles.map((r) => roleMenu(r))),
     whatsappContacts: settings.whatsappContacts,
   });
 });

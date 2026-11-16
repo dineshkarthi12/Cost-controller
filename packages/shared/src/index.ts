@@ -10,3 +10,4 @@ export * from './words.js';
 export * from './catalogues/materials.js';
 export * from './catalogues/parties.js';
 export * from './whatsapp.js';
+export * from './roleMenus.js';
