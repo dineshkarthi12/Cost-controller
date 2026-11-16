@@ -40,7 +40,7 @@ const m = (group: string, key: string, label: string, path: string, icon: string
 });
 
 export const MODULES: ModuleDef[] = [
-  m('Overview', 'dashboard', 'Dashboard', '/', 'LayoutDashboard', null, 'Executive cost control overview', true),
+  m('Overview', 'dashboard', 'Dashboard', '/', 'LayoutDashboard', 'project.view', 'Executive cost control overview', true),
   m('Overview', 'projects', 'Projects', '/projects', 'Building2', 'project.view', 'Project register, setup and team', false),
   m('Overview', 'approvals', 'Approvals & Workflow', '/approvals', 'BadgeCheck', null, 'Approval inbox, history and workflow rules', false),
   m('Overview', 'tasks', 'Tasks & Issues', '/tasks', 'ListTodo', 'task.view', 'My tasks, team board, calendar'),

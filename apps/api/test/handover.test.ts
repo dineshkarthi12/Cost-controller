@@ -93,7 +93,8 @@ describe('BOQ → budget, one click', () => {
     const a = await w.c.est.ok.post(`${P}/r/boqItems`, { itemCode: 'A', description: 'With analysis', unit: 'Nos', contractQty: '10', unitRate: '150' });
     await w.c.est.ok.post(`${P}/r/boqItems`, { itemCode: 'B', description: 'Typed rate', unit: 'Nos', contractQty: '2', unitRate: '500' });
     await w.c.est.ok.put(`${P}/rate-analysis/${a.id}`, { lines: [{ component: 'LABOUR', description: 'x', coefficient: '1', rateSource: 'MANUAL', rate: '100' }] });
-    const plan = await w.c.est.ok.get(`${P}/budget/from-boq`);
+    expect((await w.c.est.get(`${P}/budget/from-boq`)).status).toBe(403); // budgets are not the estimator's
+    const plan = await w.c.admin.ok.get(`${P}/budget/from-boq`);
     expect(plan.basis).toEqual({ COST_RATE: 0, ANALYSIS: 1, BOQ_RATE: 1 });
     expect(plan.totals.direct).toBe('2000.00'); // 10 × 100 (analysis) + 2 × 500 (a tender's BOQ rate is a cost rate)
     expect(plan.warnings.some((x: string) => x.includes('contract (selling) rate'))).toBe(false);

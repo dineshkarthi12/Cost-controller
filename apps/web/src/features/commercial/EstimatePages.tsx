@@ -510,7 +510,7 @@ export function EstimateBenchmarksPage() {
                 {x.rows.map((r) => (
                   <li key={`${r.kind}-${r.id}`}>
                     <div className="flex flex-wrap justify-between gap-2 text-sm">
-                      <span><Link className="text-brand-700 hover:underline" to={r.link}>{r.label}</Link> <Badge>{r.kind === 'TENDER' ? `Tender · ${TENDER_STATUS_LABEL[r.status as TenderStatus] ?? r.status}` : `Project · ${r.status.toLowerCase()}`}</Badge> <span className="text-xs text-muted">{Number(r.area).toLocaleString('en-IN')} sqft · {r.basis} {formatMoney(r.value)}</span></span>
+                      <span>{r.kind === 'PROJECT' && !can('project.view') ? <span className="font-medium">{r.label}</span> : <Link className="text-brand-700 hover:underline" to={r.link}>{r.label}</Link>} <Badge>{r.kind === 'TENDER' ? `Tender · ${TENDER_STATUS_LABEL[r.status as TenderStatus] ?? r.status}` : `Project · ${r.status.toLowerCase()}`}</Badge> <span className="text-xs text-muted">{Number(r.area).toLocaleString('en-IN')} sqft · {r.basis} {formatMoney(r.value)}</span></span>
                       <span className="tabular-nums">{formatMoney(r.perSqft)} / sqft{r.eacPerSqft && <span className="ml-2 text-xs text-muted">forecast cost {formatMoney(r.eacPerSqft)}</span>}</span>
                     </div>
                     <div className="mt-1 h-2.5 rounded bg-slate-100"><div className={cx('h-2.5 rounded', r.kind === 'TENDER' ? 'bg-sky-400' : 'bg-teal-500')} style={{ width: `${(Number(r.perSqft) / max) * 100}%` }} /></div>

@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { ctxOf } from '../middleware/auth.js';
-import { accessibleProjectIds } from '../services/access.js';
+import { DEFAULT_DOC_TYPES } from '@toprock/shared';
+import { accessibleProjectIds, can } from '../services/access.js';
 
 export const searchRouter = Router();
 
@@ -49,13 +50,18 @@ searchRouter.get('/', async (req, res) => {
   if (q.length < 2) return res.json([]);
   const ids = await accessibleProjectIds(prisma, ctx);
   const [docs, projects, parties] = await Promise.all([
-    prisma.registerEntry.findMany({ where: { orgId: ctx.orgId, projectId: { in: ids }, OR: [{ number: { contains: q, mode: 'insensitive' } }, { title: { contains: q, mode: 'insensitive' } }] }, take: 20, orderBy: { updatedAt: 'desc' } }),
+    prisma.registerEntry.findMany({ where: { orgId: ctx.orgId, projectId: { in: ids }, OR: [{ number: { contains: q, mode: 'insensitive' } }, { title: { contains: q, mode: 'insensitive' } }] }, take: 60, orderBy: { updatedAt: 'desc' } }),
     prisma.project.findMany({ where: { id: { in: ids }, OR: [{ name: { contains: q, mode: 'insensitive' } }, { code: { contains: q, mode: 'insensitive' } }] }, take: 5 }),
     prisma.party.findMany({ where: { orgId: ctx.orgId, OR: [{ name: { contains: q, mode: 'insensitive' } }, { code: { contains: q, mode: 'insensitive' } }] }, take: 5 }),
   ]);
+  // Only documents of areas the user may view (an estimator does not see POs or invoices), and projects only with project.view.
+  const areaOf = new Map(DEFAULT_DOC_TYPES.map((d) => [d.code, d.permissionArea]));
+  const visibleDocs = docs.filter((d) => { const area = areaOf.get(d.docType); return !!area && can(ctx, `${area}.view`, d.projectId); }).slice(0, 20);
+  const visibleProjects = projects.filter((p) => can(ctx, 'project.view', p.id));
+  const showParties = can(ctx, 'material.view') || can(ctx, 'procurement.view') || can(ctx, 'subcontract.view');
   res.json([
-    ...projects.map((p) => ({ type: 'Project', label: `${p.code} — ${p.name}`, link: `/projects/${p.id}`, projectId: p.id })),
-    ...docs.map((d) => ({ type: d.docType, label: `${d.number}${d.title ? ' — ' + d.title : ''}`, status: d.status, link: d.entityType === 'poRevision' ? `/procurement/po` : `${PATHS[d.entityType] ?? '/'}/${d.entityType === 'poRevision' ? '' : d.entityId}`, projectId: d.projectId })),
-    ...parties.map((p) => ({ type: 'Party', label: p.name, link: `/materials/parties/${p.id}`, projectId: null })),
+    ...visibleProjects.map((p) => ({ type: 'Project', label: `${p.code} — ${p.name}`, link: `/projects/${p.id}`, projectId: p.id })),
+    ...visibleDocs.map((d) => ({ type: d.docType, label: `${d.number}${d.title ? ' — ' + d.title : ''}`, status: d.status, link: d.entityType === 'poRevision' ? `/procurement/po` : `${PATHS[d.entityType] ?? '/'}/${d.entityType === 'poRevision' ? '' : d.entityId}`, projectId: d.projectId })),
+    ...(showParties ? parties : []).map((p) => ({ type: 'Party', label: p.name, link: `/materials/parties/${p.id}`, projectId: null })),
   ]);
 });

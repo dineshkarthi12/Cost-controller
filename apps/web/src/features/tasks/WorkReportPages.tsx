@@ -78,8 +78,10 @@ const blank = (kind: 'DONE' | 'PLAN'): Row => ({ key: key(), kind, category: 'BO
 const fromItem = (i: Item): Row => ({ key: key(), kind: i.kind, category: i.category, projectId: i.projectId ?? '', description: i.description, output: i.output ?? '', status: i.status, hours: i.hours ? String(Number(i.hours)) : '', targetDate: i.targetDate?.slice(0, 10) ?? '', carriedFromId: i.carriedFromId });
 const nextDay = (d: string) => new Date(new Date(`${d}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
 
+/** Projects the user can open (from the sign-in profile, so roles without project.view, like estimators, get them too). */
 function useProjects() {
-  return useQuery({ queryKey: ['projects-for-work'], queryFn: () => api.get<Array<{ id: string; code: string; name: string }>>('/projects'), staleTime: 300_000 });
+  const { me } = useAuth();
+  return { data: me?.projects };
 }
 
 /* ------------------------------------------------------------------ my report */
