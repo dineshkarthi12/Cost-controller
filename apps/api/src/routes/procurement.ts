@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { D, formatMoney, money, priceDocument, sum, zDate, zDecimal, RESOURCES, humanize } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
+import { refreshAndLog } from '../services/rates.js';
 import { param, parseBody } from '../lib/http.js';
 import { businessRule, conflict, notFound, validationError } from '../lib/errors.js';
 import { isoDate, toDateOnly, today } from '../lib/dates.js';
@@ -160,6 +161,7 @@ procurementRouter.post('/rfqs/:id/quotations', async (req, res) => {
     });
     await tx.rfq.update({ where: { id: rfq.id }, data: { status: 'EVALUATION' } });
     await audit(tx, ctx, { action: 'QUOTATION_RECORDED', entityType: 'rfq', entityId: rfq.id, projectId, summary: `Quotation recorded for ${rfq.number}: ${priced.total}` });
+    if (quote.technicallyAccepted) await refreshAndLog(tx, ctx, { materialIds: [...new Set(lines.map((l) => l.materialId))] }, `Quotation for ${rfq.number}`);
     return quote;
   });
   res.status(201).json(q);

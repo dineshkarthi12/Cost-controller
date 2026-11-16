@@ -47,6 +47,8 @@ model Organisation {
   checklistTpls  ChecklistTemplate[]
   labourNorms    LabourNorm[]
   workReports    WorkReport[]
+  tenders        Tender[]
+  rateTemplates  RateTemplate[]
 }
 
 model User {
@@ -141,6 +143,10 @@ model User {
   rel_closeoutItem_owner CloseoutItem[] @relation("CloseoutItem_ownerId")
   workReports         WorkReport[] @relation("WorkReportAuthor")
   workReportsReviewed WorkReport[] @relation("WorkReportReviewer")
+  tendersEstimating   Tender[]     @relation("TenderEstimator")
+  estimateVersions    EstimateVersion[] @relation("EstimateVersionCreatedBy")
+  tendersCreated      Tender[]     @relation("TenderCreatedBy")
+  tenderDocuments     TenderDocument[] @relation("TenderDocumentUploadedBy")
 }
 
 model Role {
@@ -300,6 +306,7 @@ model Party {
   // generated back-relations
   rel_project_client Project[] @relation("Project_clientId")
   rel_project_consultant Project[] @relation("Project_consultantId")
+  tenders Tender[] @relation("TenderClient")
   rel_costLedgerEntry_party CostLedgerEntry[] @relation("CostLedgerEntry_partyId")
   rel_measurement_contractor Measurement[] @relation("Measurement_contractorId")
   rel_manpowerReport_contractor ManpowerReport[] @relation("ManpowerReport_contractorId")
@@ -334,6 +341,13 @@ model Project {
   plannedCompletionDate DateTime? @db.Date
   actualCompletionDate  DateTime? @db.Date
   contractValue         Decimal   @default(0) @db.Decimal(18, 2)
+  /// Type of building (RESIDENTIAL, COMMERCIAL…) and built-up area in sqft: for cost per sqft and comparing projects.
+  projectType           String?
+  builtUpArea           Decimal?  @db.Decimal(18, 2)
+  /// Estimate markups on the direct cost (fractions): contingency and overhead on direct cost, profit on cost.
+  estimateOverheadPct    Decimal  @default(0) @db.Decimal(9, 6)
+  estimateContingencyPct Decimal  @default(0) @db.Decimal(9, 6)
+  estimateProfitPct      Decimal  @default(0) @db.Decimal(9, 6)
   contractType          String    @default("LUMP_SUM") // LUMP_SUM | ITEM_RATE | COST_PLUS | DESIGN_BUILD | EPC
   currency              String    @default("INR")
   taxRate               Decimal   @default(0.18) @db.Decimal(9, 6)
@@ -375,6 +389,8 @@ model Project {
   rel_boqItem_project BoqItem[] @relation("BoqItem_projectId")
   bomItems BomItem[]
   workReportItems WorkReportItem[]
+  tender Tender? @relation("TenderWorkspace")
+  estimateVersions EstimateVersion[]
   rel_quantityTakeoff_project QuantityTakeoff[] @relation("QuantityTakeoff_projectId")
   rel_measurement_project Measurement[] @relation("Measurement_projectId")
   rel_activity_project Activity[] @relation("Activity_projectId")
@@ -698,6 +714,18 @@ model BoqItem {
   specification String?
   remarks       String?
   version       Int      @default(1)
+  /// Net total of the quantity take-off (measurement sheet); null when the item has no take-off lines.
+  takeoffQty     Decimal? @db.Decimal(18, 4)
+  /// The contract (priced) quantity follows the take-off total (tender / planning stage only).
+  qtyFromTakeoff Boolean  @default(false)
+  /// Direct-cost rate from the item's rate analysis (sum of its lines); null without analysis lines.
+  analysedRate     Decimal? @db.Decimal(18, 4)
+  /// The unit rate follows the rate analysis (tender / planning stage only).
+  rateFromAnalysis Boolean  @default(false)
+  /// Library rate analysis the item's analysis was taken from.
+  rateTemplateId   String?
+  /// Estimated cost per unit, kept when a won tender becomes a project (the unit rate becomes the contract rate). Basis of the budget.
+  costRate         Decimal? @db.Decimal(18, 4)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -708,6 +736,7 @@ model BoqItem {
 
   // generated foreign keys (scripts/add-relations.py)
   bomItems BomItem[]
+  rateTemplate RateTemplate? @relation(fields: [rateTemplateId], references: [id], onDelete: SetNull)
   project Project @relation("BoqItem_projectId", fields: [projectId], references: [id], onDelete: Restrict)
   wbsNode WbsNode? @relation("BoqItem_wbsNodeId", fields: [wbsNodeId], references: [id], onDelete: Restrict)
   costCode CostCode? @relation("BoqItem_costCodeId", fields: [costCodeId], references: [id], onDelete: Restrict)
@@ -723,17 +752,23 @@ model BoqItem {
 }
 
 model RateAnalysisLine {
-  id          String   @id @default(cuid())
-  boqItemId   String
-  component   String   // LABOUR | MATERIAL | EQUIPMENT | OVERHEAD | PROFIT
-  materialId  String?
-  description String
-  unit        String?
-  coefficient Decimal  @db.Decimal(18, 4) // qty per BOQ unit
-  rate        Decimal  @db.Decimal(18, 4)
-  amount      Decimal  @db.Decimal(18, 2)
+  id            String    @id @default(cuid())
+  boqItemId     String
+  lineNo        Int       @default(0)
+  component     String    // MATERIAL | LABOUR | EQUIPMENT | SUBCONTRACT | OTHER
+  materialId    String?
+  labourNormId  String?
+  description   String
+  unit          String?
+  coefficient   Decimal   @db.Decimal(18, 4) // qty per BOQ unit
+  wastagePct    Decimal   @default(0) @db.Decimal(9, 6)
+  rateSource    String    @default("MANUAL") // AUTO (material current rate / labour norm) | MANUAL
+  rate          Decimal   @db.Decimal(18, 4)
+  amount        Decimal   @db.Decimal(18, 2)
+  rateUpdatedAt DateTime?
 
-  boqItem BoqItem @relation(fields: [boqItemId], references: [id], onDelete: Cascade)
+  boqItem   BoqItem     @relation(fields: [boqItemId], references: [id], onDelete: Cascade)
+  labourNorm LabourNorm? @relation("RateAnalysisLabourNorm", fields: [labourNormId], references: [id], onDelete: Restrict)
 
   // generated foreign keys (scripts/add-relations.py)
   material Material? @relation("RateAnalysisLine_materialId", fields: [materialId], references: [id], onDelete: Restrict)
@@ -754,12 +789,16 @@ model QuantityTakeoff {
   depth       Decimal? @db.Decimal(18, 4)
   quantity    Decimal  @db.Decimal(18, 4)
   formula     String?
+  /// Deduction line (openings etc.): subtracted from the BOQ item's take-off total.
+  isDeduction Boolean  @default(false)
+  lineNo      Int      @default(0)
   remarks     String?
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@unique([projectId, number])
+  @@index([boqItemId, lineNo])
 
   // generated foreign keys (scripts/add-relations.py)
   project Project @relation("QuantityTakeoff_projectId", fields: [projectId], references: [id], onDelete: Restrict)
@@ -1100,6 +1139,7 @@ model FileObject {
   rel_attachment_file Attachment[] @relation("Attachment_fileId")
   rel_quotation_file Quotation[] @relation("Quotation_fileId")
   rel_documentRevision_file DocumentRevision[] @relation("DocumentRevision_fileId")
+  tenderDocuments TenderDocument[] @relation("TenderDocumentFile")
 }
 
 model Evidence {
@@ -1218,6 +1258,7 @@ model Material {
   rel_purchaseOrderLine_material PurchaseOrderLine[] @relation("PurchaseOrderLine_materialId")
   rel_grnLine_material GrnLine[] @relation("GrnLine_materialId")
   rel_mir_material Mir[] @relation("Mir_materialId")
+  rateTemplateLines RateTemplateLine[] @relation("RateTemplateMaterial")
   rel_bomLine_material BomLine[] @relation("BomLine_materialId")
 }
 
@@ -3039,6 +3080,8 @@ model LabourNorm {
   org    Organisation      @relation(fields: [orgId], references: [id])
   gangs  DailyLabourGang[] @relation("GangNorm")
   gangs2 DailyLabourGang[] @relation("GangNorm2")
+  rateAnalysisLines RateAnalysisLine[] @relation("RateAnalysisLabourNorm")
+  rateTemplateLines RateTemplateLine[] @relation("RateTemplateLabourNorm")
 
   @@unique([orgId, code])
 }
@@ -3191,6 +3234,145 @@ model WorkReportItem {
   project Project?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
   @@index([reportId])
+}
+
+// ───────────────────────────── Tenders / estimation ─────────────────────────────
+
+/// Enquiry / tender register. Each tender has an estimate workspace (a project in TENDER status) that holds its BOQ, BOM and take-off.
+model Tender {
+  id             String    @id @default(cuid())
+  orgId          String
+  number         String
+  name           String
+  clientId       String?
+  clientName     String?
+  location       String?
+  projectType    String    @default("OTHER")
+  builtUpArea    Decimal?  @db.Decimal(18, 2)
+  receivedDate   DateTime? @db.Date
+  dueDate        DateTime  @db.Date
+  dueTime        String?
+  status         String    @default("PREPARING") // PREPARING | SUBMITTED | WON | LOST | CANCELLED
+  estimatorId    String?
+  workspaceId    String?   @unique
+  submittedAt    DateTime?
+  submittedValue Decimal?  @db.Decimal(18, 2)
+  /// The approved estimate version the tender was submitted at.
+  submittedVersionId String?
+  /// When the won tender's estimate workspace became a live project.
+  convertedAt    DateTime?
+  convertedById  String?
+  decidedAt      DateTime? @db.Date
+  outcomeNote    String?
+  remarks        String?
+  createdById    String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  org       Organisation     @relation(fields: [orgId], references: [id])
+  client    Party?           @relation("TenderClient", fields: [clientId], references: [id], onDelete: Restrict)
+  estimator User?            @relation("TenderEstimator", fields: [estimatorId], references: [id], onDelete: Restrict)
+  createdBy User             @relation("TenderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  workspace Project?         @relation("TenderWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict)
+  submittedVersion EstimateVersion? @relation("TenderSubmittedVersion", fields: [submittedVersionId], references: [id], onDelete: SetNull)
+  documents TenderDocument[]
+
+  @@unique([orgId, number])
+  @@index([orgId, status, dueDate])
+}
+
+/// Drawings, specifications, client BOQ and other tender documents, each upload a numbered revision.
+model TenderDocument {
+  id           String    @id @default(cuid())
+  tenderId     String
+  category     String // DRAWING | SPECIFICATION | CLIENT_BOQ | TENDER_DOCUMENT | ADDENDUM | CORRESPONDENCE | OTHER
+  docKey       String // normalised document number / title: revisions of one document share it
+  docNo        String?
+  title        String
+  revision     String
+  isCurrent    Boolean   @default(true)
+  receivedDate DateTime? @db.Date
+  remarks      String?
+  fileId       String
+  uploadedById String
+  createdAt    DateTime  @default(now())
+
+  tender     Tender     @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  file       FileObject @relation("TenderDocumentFile", fields: [fileId], references: [id], onDelete: Restrict)
+  uploadedBy User       @relation("TenderDocumentUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@unique([tenderId, docKey, revision])
+  @@index([tenderId, category])
+}
+
+/// Rate library: a standard rate analysis (e.g. "PCC 1:4:8 per cum") written once and applied to BOQ items of any project.
+model RateTemplate {
+  id           String   @id @default(cuid())
+  orgId        String
+  code         String
+  name         String
+  unit         String
+  category     String?
+  specification String?
+  rate         Decimal  @default(0) @db.Decimal(18, 4) // sum of the lines (direct cost per unit)
+  isActive     Boolean  @default(true)
+  notes        String?
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  org      Organisation       @relation(fields: [orgId], references: [id])
+  lines    RateTemplateLine[]
+  boqItems BoqItem[]
+
+  @@unique([orgId, code])
+}
+
+model RateTemplateLine {
+  id            String    @id @default(cuid())
+  templateId    String
+  lineNo        Int       @default(0)
+  component     String
+  materialId    String?
+  labourNormId  String?
+  description   String
+  unit          String?
+  coefficient   Decimal   @db.Decimal(18, 4)
+  wastagePct    Decimal   @default(0) @db.Decimal(9, 6)
+  rateSource    String    @default("MANUAL")
+  rate          Decimal   @db.Decimal(18, 4)
+  amount        Decimal   @db.Decimal(18, 2)
+  rateUpdatedAt DateTime?
+
+  template   RateTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  material   Material?    @relation("RateTemplateMaterial", fields: [materialId], references: [id], onDelete: Restrict)
+  labourNorm LabourNorm?  @relation("RateTemplateLabourNorm", fields: [labourNormId], references: [id], onDelete: Restrict)
+
+  @@index([materialId])
+}
+
+/// A saved estimate (v1, v2…): BOQ lines with their cost split, markups and totals frozen at that moment.
+model EstimateVersion {
+  id          String   @id @default(cuid())
+  projectId   String
+  versionNo   Int
+  label       String?
+  note        String?
+  directCost  Decimal  @db.Decimal(18, 2)
+  grandTotal  Decimal  @db.Decimal(18, 2)
+  builtUpArea Decimal? @db.Decimal(18, 2)
+  snapshot    Json
+  /// Approval: DRAFT → SUBMITTED → APPROVED (or RETURNED / REJECTED), through the ESTIMATE workflow.
+  status      String   @default("DRAFT")
+  approvedAt  DateTime?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submittedFor Tender[] @relation("TenderSubmittedVersion")
+  createdBy User    @relation("EstimateVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, versionNo])
 }
 
 /// Non-working dates of a project's schedule calendar (festivals, national holidays, site shutdowns).

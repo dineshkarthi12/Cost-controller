@@ -138,6 +138,8 @@ const SIGNATURES: Array<{ mime: string; test: (b: Buffer) => boolean }> = [
   { mime: 'image/webp', test: (b) => b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' },
   { mime: 'application/pdf', test: (b) => b.subarray(0, 5).toString() === '%PDF-' },
   { mime: 'application/zip', test: (b) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04 },
+  // AutoCAD drawings (tender drawings): "AC10nn" version header.
+  { mime: 'application/acad', test: (b) => /^AC10\d\d$/.test(b.subarray(0, 6).toString('latin1')) },
 ];
 
 const ALLOWED_DECLARED: Record<string, string[]> = {
@@ -145,6 +147,7 @@ const ALLOWED_DECLARED: Record<string, string[]> = {
   'image/png': ['image/png'],
   'image/webp': ['image/webp'],
   'application/pdf': ['application/pdf'],
+  'application/acad': ['application/acad'],
   'application/zip': [
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

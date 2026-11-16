@@ -459,6 +459,9 @@ interface OrgSettings {
   dataRetentionYears: number;
   masonDayRate: string;
   helperDayRate: string;
+  estimateDefaults: { overheadPct: string; contingencyPct: string; profitPct: string };
+  tenderSubmitNeedsApprovedEstimate: boolean;
+  letterhead: { legalName: string; address: string; phone: string; email: string; gstin: string; website: string };
   whatsappContacts: Array<{ name: string; role: string; phone: string; email: string; dailyPack: boolean }>;
   dailyPackAuto: boolean;
   dailyPackTime: string;
@@ -572,6 +575,27 @@ function GeneralSettings() {
           <Field label="Mason day rate (₹)" help="Used in new daily labour reports"><Input inputMode="decimal" value={d.settings.masonDayRate} disabled={ro} onChange={(e) => ss({ masonDayRate: e.target.value })} /></Field>
           <Field label="Helper day rate (₹)" help="Used in new daily labour reports"><Input inputMode="decimal" value={d.settings.helperDayRate} disabled={ro} onChange={(e) => ss({ helperDayRate: e.target.value })} /></Field>
           <Field label="Duplicate measurements"><Select options={[{ value: 'BLOCK_UNLESS_REASON', label: 'Block unless a reason is given' }, { value: 'WARN', label: 'Warn only' }]} value={d.settings.measurementDuplicateMode} disabled={ro} onChange={(e) => ss({ measurementDuplicateMode: e.target.value })} /></Field>
+        </div>
+      </Card>
+      <Card title="Estimation & tenders">
+        <div className="space-y-3">
+          <Checkbox label="A tender with a BOQ is submitted only at an approved estimate (estimation head → project director)" checked={d.settings.tenderSubmitNeedsApprovedEstimate} disabled={ro} onChange={(e) => ss({ tenderSubmitNeedsApprovedEstimate: e.target.checked })} />
+          <p className="text-xs text-muted">Markups a new tender estimate starts with (each tender can change its own):</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Contingency %"><Input inputMode="decimal" value={pct(d.settings.estimateDefaults.contingencyPct)} disabled={ro} onChange={(e) => ss({ estimateDefaults: { ...d.settings.estimateDefaults, contingencyPct: frac(e.target.value) } })} /></Field>
+            <Field label="Overhead %"><Input inputMode="decimal" value={pct(d.settings.estimateDefaults.overheadPct)} disabled={ro} onChange={(e) => ss({ estimateDefaults: { ...d.settings.estimateDefaults, overheadPct: frac(e.target.value) } })} /></Field>
+            <Field label="Profit %"><Input inputMode="decimal" value={pct(d.settings.estimateDefaults.profitPct)} disabled={ro} onChange={(e) => ss({ estimateDefaults: { ...d.settings.estimateDefaults, profitPct: frac(e.target.value) } })} /></Field>
+          </div>
+        </div>
+      </Card>
+      <Card title="Letterhead" subtitle="Printed on client BOQs, with the company logo.">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Company name" className="sm:col-span-2" help="Leave empty to use the organisation name"><Input value={d.settings.letterhead.legalName} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, legalName: e.target.value } })} /></Field>
+          <Field label="Address" className="sm:col-span-2"><Input value={d.settings.letterhead.address} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, address: e.target.value } })} /></Field>
+          <Field label="Phone"><Input value={d.settings.letterhead.phone} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, phone: e.target.value } })} /></Field>
+          <Field label="Email"><Input value={d.settings.letterhead.email} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, email: e.target.value } })} /></Field>
+          <Field label="GSTIN"><Input value={d.settings.letterhead.gstin} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, gstin: e.target.value.toUpperCase() } })} /></Field>
+          <Field label="Website"><Input value={d.settings.letterhead.website} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, website: e.target.value } })} /></Field>
         </div>
       </Card>
       <Card title="WhatsApp contacts & daily send" subtitle="The end-of-day pack (every document of the day on every project) goes to these people from Overview → Daily Send." className="lg:col-span-2">

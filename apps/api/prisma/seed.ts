@@ -221,7 +221,7 @@ async function main() {
 
   // ───────── People (responsibility templates from the brief) ─────────
   const people = [
-    { key: 'dinesh.kumar', name: 'Dinesh Kumar', designation: 'Cost Control Lead', department: 'Cost Control', roles: ['COST_CONTROL_LEAD'], employeeId: 'TRG-1001', skills: ['Budgeting', 'Forecasting', 'EVM'], responsibilities: 'Overall project cost, budget & forecast, variance, management reporting, final review of cost reports' },
+    { key: 'dinesh.kumar', name: 'Dinesh Kumar', designation: 'Cost Control Lead', department: 'Cost Control', roles: ['COST_CONTROL_LEAD', 'ESTIMATION_HEAD'], employeeId: 'TRG-1001', skills: ['Budgeting', 'Forecasting', 'EVM'], responsibilities: 'Overall project cost, budget & forecast, variance, management reporting, final review of cost reports' },
     { key: 'arun.prakash', name: 'Arun Prakash', designation: 'BOQ & Measurement Coordinator', department: 'Cost Control', roles: ['QUANTITY_SURVEYOR'], employeeId: 'TRG-1002', skills: ['BOQ', 'Quantity takeoff', 'Measurement'], responsibilities: 'BOQ, quantity takeoff, MB/JMR, measurement verification, progress quantities, evidence linkage' },
     { key: 'priya.natarajan', name: 'Priya Natarajan', designation: 'Material & Procurement Coordinator', department: 'Cost Control', roles: ['PROCUREMENT_OFFICER', 'STOREKEEPER'], employeeId: 'TRG-1003', skills: ['Procurement', 'Inventory'], responsibilities: 'MR/PR, PO follow-up, GRN, material inspection, stock & consumption, supplier reconciliation' },
     { key: 'suresh.babu', name: 'Suresh Babu', designation: 'Manpower & Daily Reporting Coordinator', department: 'Cost Control', roles: ['HR_COORDINATOR', 'SITE_SUPERVISOR'], employeeId: 'TRG-1004', skills: ['MPR', 'Attendance', 'DPR'], responsibilities: 'MPR, attendance, labour cost, daily site diary, DPR, manpower evidence' },
@@ -233,6 +233,7 @@ async function main() {
     { key: 'anita.desai', name: 'Anita Desai', designation: 'Finance Officer', department: 'Finance', roles: ['FINANCE_OFFICER'], employeeId: 'TRG-4001' },
     { key: 'lakshmi.n', name: 'Lakshmi Narayanan', designation: 'QA/QC & Safety Engineer', department: 'Quality', roles: ['QUALITY_ENGINEER', 'SAFETY_OFFICER'], employeeId: 'TRG-5001' },
     { key: 'ravi.kumar', name: 'Ravi Kumar', designation: 'Document Controller', department: 'Projects', roles: ['DOCUMENT_CONTROLLER'], employeeId: 'TRG-5002' },
+    { key: 'kavya.raman', name: 'Kavya Raman', designation: 'Estimation Engineer', department: 'Estimation', roles: ['ESTIMATOR'], employeeId: 'TRG-1006', skills: ['Tendering', 'Rate analysis', 'BOQ pricing'], responsibilities: 'Tender BOQ, rate analysis, estimate and tender submission' },
     { key: 'auditor', name: 'Internal Auditor', designation: 'Auditor', department: 'Audit', roles: ['AUDITOR'], employeeId: 'TRG-9001' },
   ];
   const users: Record<string, any> = {};
@@ -242,6 +243,7 @@ async function main() {
   await prisma.user.update({ where: { id: users['suresh.babu'].id }, data: { reportingManagerId: users['dinesh.kumar'].id, backupUserId: users['priya.natarajan'].id } });
   await prisma.user.update({ where: { id: users['meena.ramesh'].id }, data: { reportingManagerId: users['dinesh.kumar'].id, backupUserId: users['arun.prakash'].id } });
   await prisma.user.update({ where: { id: users['dinesh.kumar'].id }, data: { reportingManagerId: users['vikram.shah'].id, backupUserId: users['meena.ramesh'].id } });
+  await prisma.user.update({ where: { id: users['kavya.raman'].id }, data: { reportingManagerId: users['dinesh.kumar'].id, backupUserId: users['arun.prakash'].id } });
   console.log(`✔ ${people.length} demo users`);
 
   const A = await as('admin');
@@ -294,6 +296,8 @@ async function main() {
     name: 'Riverside Heights',
     description: 'G+18 residential towers (A & B) with basement parking and amenities. DEMO DATA.',
     template: 'NONE',
+    projectType: 'RESIDENTIAL',
+    builtUpArea: '310000',
     clientId: parties['CL-GD'].id,
     consultantId: parties['CS-ARC'].id,
     location: 'Chennai, Tamil Nadu',
@@ -911,6 +915,84 @@ async function main() {
   });
   console.log('✔ Daily work reports');
 
+  // ───────── Tender register (enquiries with estimate workspaces) ─────────
+  const KV = await as('kavya.raman');
+  const tndBoq: Record<string, any> = {};
+  const tnd1 = await DK.post('/tenders', { name: 'Sri Balaji Residency (G+4), Block A', clientId: parties['CL-GD'].id, location: 'Vadapalani, Chennai', projectType: 'RESIDENTIAL', builtUpArea: '42000', receivedDate: d(-12), dueDate: d(2), dueTime: '15:00', estimatorId: users['kavya.raman'].id, remarks: 'EMD ₹2,00,000 by DD. Pre-bid meeting held.' });
+  for (const [code, desc, unit, qty, rate, cc] of [
+    ['1.01', 'Earthwork excavation in all soils up to 3 m depth', 'Cum', '1850', '320', '02-100'],
+    ['1.02', 'PCC 1:4:8 below footings', 'Cum', '96', '5350', '02-100'],
+    ['2.01', 'RCC M25 for footings, columns, beams and slabs', 'Cum', '1420', '7850', '03-100'],
+    ['2.02', 'Reinforcement steel Fe500D, cut, bent and placed', 'MT', '182', '78500', '03-100'],
+    ['3.01', 'AAC block masonry 200 mm in CM 1:6', 'Cum', '640', '6150', '03-100'],
+    ['4.01', 'Vitrified tile flooring 600×600 on CM bed', 'Sqm', '3650', '1280', '05-100'],
+  ] as const) {
+    const code2 = (await KV.get(`/projects/${tnd1.workspaceId}/lookups/costCodes?q=${cc}`))[0];
+    tndBoq[code] = await KV.post(`/projects/${tnd1.workspaceId}/r/boqItems`, { itemCode: code, description: desc, unit, contractQty: qty, estimatedQty: qty, unitRate: rate, costCodeId: code2?.value ?? null, section: code.startsWith('1') ? 'Substructure' : code.startsWith('4') ? 'Finishes' : 'Superstructure' });
+  }
+  // Measurement sheets: masonry and flooring measured from drawings; the tiles follow the take-off.
+  await KV.put(`/projects/${tnd1.workspaceId}/takeoff/${tndBoq['3.01'].id}`, {
+    lines: [
+      { location: 'Typical floor (×5)', description: 'External walls', drawingRef: 'A-101', nos: '5', length: '142.6', width: '0.2', depth: '3.0', isDeduction: false },
+      { location: 'Typical floor (×5)', description: 'Internal walls', drawingRef: 'A-101', nos: '5', length: '238.4', width: '0.2', depth: '3.0', isDeduction: false },
+      { location: 'Typical floor (×5)', description: 'Windows W1 1.5×1.2', nos: '120', length: '1.5', width: '0.2', depth: '1.2', isDeduction: true },
+      { location: 'Typical floor (×5)', description: 'Doors D1 1.0×2.1', nos: '80', length: '1.0', width: '0.2', depth: '2.1', isDeduction: true },
+    ],
+  });
+  await KV.put(`/projects/${tnd1.workspaceId}/takeoff/${tndBoq['4.01'].id}`, {
+    qtyFromTakeoff: true,
+    lines: [
+      { location: 'Typical flat (×40)', description: 'Living / dining', nos: '40', length: '6.2', width: '4.1', isDeduction: false },
+      { location: 'Typical flat (×40)', description: 'Bedrooms (2 nos)', nos: '80', length: '3.6', width: '3.3', isDeduction: false },
+      { location: 'Typical flat (×40)', description: 'Kitchen', nos: '40', length: '3.0', width: '2.7', isDeduction: false },
+      { location: 'Common areas', description: 'Lobbies and corridors', nos: '5', length: '42.0', width: '2.4', isDeduction: false },
+    ],
+  });
+  // Rate library: standard analyses priced from current PO / standard rates and labour norms, applied to the tender BOQ.
+  const pccNorm = await A.post('/org/r/labourNorms', { code: 'PCC-LAY', name: 'PCC mixing & laying', unit: 'Cum', outputPerDay: '3', masonsPerCrew: 1, helpersPerCrew: 4, notes: 'Demo norm for the rate library' });
+  const tileNorm = await A.post('/org/r/labourNorms', { code: 'TILE-LAY', name: 'Vitrified tile laying', unit: 'Sqm', outputPerDay: '12', masonsPerCrew: 1, helpersPerCrew: 1, notes: 'Demo norm for the rate library' });
+  const matId = (code: string) => mats[code].id;
+  const pccRate = await KV.post('/rate-library', {
+    code: 'PCC-148', name: 'PCC 1:4:8 with 40 mm aggregate', unit: 'Cum', category: 'Concrete', specification: 'Plain cement concrete 1:4:8, machine mixed, laid and compacted',
+    lines: [
+      { component: 'MATERIAL', materialId: matId('CEM-OPC53'), description: 'OPC 53 cement', unit: 'BAG', coefficient: '3.4', wastagePct: '0.02', rateSource: 'AUTO' },
+      { component: 'MATERIAL', materialId: matId('SND-MS'), description: 'M-sand', unit: 'CUM', coefficient: '0.47', wastagePct: '0.05', rateSource: 'AUTO' },
+      { component: 'MATERIAL', materialId: matId('AGG-20'), description: 'Coarse aggregate', unit: 'CUM', coefficient: '0.94', wastagePct: '0.05', rateSource: 'AUTO' },
+      { component: 'LABOUR', labourNormId: pccNorm.id, description: 'Mason + 4 helpers, 3 cum a day', unit: 'Cum', coefficient: '1', rateSource: 'AUTO' },
+      { component: 'EQUIPMENT', description: 'Mixer and vibrator hire', unit: 'Cum', coefficient: '1', rateSource: 'MANUAL', rate: '150' },
+      { component: 'OTHER', description: 'Water, curing and sundries', unit: 'Cum', coefficient: '1', rateSource: 'MANUAL', rate: '60' },
+    ],
+  });
+  const tileRate = await KV.post('/rate-library', {
+    code: 'TILE-VT600', name: 'Vitrified tile flooring 600×600 on CM 1:4 bed', unit: 'Sqm', category: 'Finishes',
+    lines: [
+      { component: 'MATERIAL', materialId: matId('TIL-VT600'), description: 'Vitrified tiles 600×600', unit: 'SQM', coefficient: '1', wastagePct: '0.05', rateSource: 'AUTO' },
+      { component: 'MATERIAL', materialId: matId('CEM-OPC53'), description: 'Cement for bed and slurry', unit: 'BAG', coefficient: '0.11', rateSource: 'AUTO' },
+      { component: 'MATERIAL', materialId: matId('SND-MS'), description: 'M-sand for bed', unit: 'CUM', coefficient: '0.025', rateSource: 'AUTO' },
+      { component: 'LABOUR', labourNormId: tileNorm.id, description: 'Tiler + helper, 12 sqm a day', unit: 'Sqm', coefficient: '1', rateSource: 'AUTO' },
+      { component: 'OTHER', description: 'Joint filler and spacers', unit: 'Sqm', coefficient: '1', rateSource: 'MANUAL', rate: '35' },
+    ],
+  });
+  await KV.post(`/projects/${tnd1.workspaceId}/rate-analysis/${tndBoq['1.02'].id}/apply-template`, { templateId: pccRate.id, rateFromAnalysis: true });
+  await KV.post(`/projects/${tnd1.workspaceId}/rate-analysis/${tndBoq['4.01'].id}/apply-template`, { templateId: tileRate.id, rateFromAnalysis: true });
+  // Estimate versions: a first cut, then a revision after the client's addendum (more flooring, profit trimmed).
+  await KV.post(`/projects/${tnd1.workspaceId}/estimate/versions`, { label: 'First cut', note: 'Before pre-bid clarifications' });
+  await KV.patch(`/projects/${tnd1.workspaceId}/r/boqItems/${tndBoq['2.02'].id}`, { contractQty: '176' });
+  await KV.put(`/projects/${tnd1.workspaceId}/estimate/settings`, { overheadPct: '0.08', contingencyPct: '0.03', profitPct: '0.08', builtUpArea: '42000', projectType: 'RESIDENTIAL' });
+  const tv2 = await KV.post(`/projects/${tnd1.workspaceId}/estimate/versions`, { label: 'After addendum 1', note: 'Steel quantity revised to 176 MT; profit 8 % to stay competitive' });
+  // Estimate approval: estimator → estimation head (approved) → project director (pending).
+  await A.put('/admin/settings', { settings: { letterhead: { legalName: 'TOPROCK GLOBAL (Demo)', address: 'No. 18, Arcot Road, Vadapalani, Chennai 600026', phone: '+91 44 0000 0000', email: 'tenders@toprock.example', gstin: '33AAACT0000A1Z0', website: 'www.toprock.example' } } });
+  await KV.post(`/projects/${tnd1.workspaceId}/estimate/versions/${tv2.id}/submit`, { comment: 'Revised after addendum 1. Due in 2 days.' });
+  const dkInbox = (await DK.get('/approvals/inbox')) as Array<{ id: string; entityId: string }>;
+  await DK.post(`/approvals/${dkInbox.find((x) => x.entityId === tv2.id)!.id}/approve`, { comment: 'Rates checked against the library. OK from estimation.' });
+  await DK.post('/tenders', { name: 'Logistics warehouse, Oragadam', clientName: 'Orbit Logistics Pvt Ltd', location: 'Oragadam', projectType: 'INDUSTRIAL', builtUpArea: '85000', receivedDate: d(-5), dueDate: d(12), estimatorId: users['kavya.raman'].id });
+  const tnd3 = await DK.post('/tenders', { name: 'Office interior fit-out, OMR (Level 6–7)', clientName: 'Nexa IT Parks', location: 'OMR, Chennai', projectType: 'INTERIOR', builtUpArea: '36000', receivedDate: d(-40), dueDate: d(-18), estimatorId: users['kavya.raman'].id });
+  await DK.post(`/tenders/${tnd3.id}/status`, { status: 'SUBMITTED', submittedValue: '68400000', submittedAt: d(-18) });
+  const tnd4 = await DK.post('/tenders', { name: 'School classroom block, Tambaram', clientName: 'St. Mary’s Educational Trust', location: 'Tambaram', projectType: 'INSTITUTIONAL', builtUpArea: '28000', receivedDate: d(-75), dueDate: d(-50), estimatorId: users['kavya.raman'].id });
+  await DK.post(`/tenders/${tnd4.id}/status`, { status: 'SUBMITTED', submittedValue: '61600000', submittedAt: d(-50) });
+  await DK.post(`/tenders/${tnd4.id}/status`, { status: 'LOST', decidedAt: d(-30), outcomeNote: 'L2 — 3.8 % above L1 (local contractor)' });
+  console.log('✔ Tender register');
+
   // ───────── Physical stock count & oldest period close ─────────
   const cnt = await PR.post(`${P}/r/stockCounts`, { storeId: stores.main.id, countDate: d(-1), remarks: 'Monthly physical verification', lines: [{ materialId: mats['CEM-OPC53'].id, countedQty: '1350' }, { materialId: mats['STL-FE500'].id, countedQty: '318.5' }] });
   await PR.post(`${P}/stock/counts/${cnt.id}/post`);
@@ -922,7 +1004,7 @@ async function main() {
   console.log(`✔ Stock count posted; period ${oldest.code} closed`);
 
   // ───────── Second, smaller project (data separation demo) ─────────
-  const LV = await A.post('/projects', { code: 'LV', name: 'Lakeview Apartments', description: 'G+7 residential block. DEMO DATA.', template: 'STANDARD', clientId: parties['CL-GD'].id, location: 'Coimbatore', projectManagerId: users['rajesh.iyer'].id, startDate: d(-60), plannedCompletionDate: d(540), contractValue: CR(18), status: 'ACTIVE' });
+  const LV = await A.post('/projects', { code: 'LV', name: 'Lakeview Apartments', description: 'G+7 residential block. DEMO DATA.', template: 'STANDARD', clientId: parties['CL-GD'].id, location: 'Coimbatore', projectManagerId: users['rajesh.iyer'].id, startDate: d(-60), plannedCompletionDate: d(540), contractValue: CR(18), status: 'ACTIVE', projectType: 'RESIDENTIAL', builtUpArea: '72000' });
   await prisma.project.update({ where: { id: LV.id }, data: { isDemo: true } });
   for (const k of ['dinesh.kumar', 'meena.ramesh', 'vikram.shah']) await A.post(`/projects/${LV.id}/members`, { userId: users[k].id, projectRole: 'Project controls' });
   const lvCodes = await prisma.costCode.findMany({ where: { projectId: LV.id } });

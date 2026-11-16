@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { PROJECT_STATUS, zDecimal, zDate } from '@toprock/shared';
+import { PROJECT_STATUS, TENDER_PROJECT_TYPES, zDecimal, zDate } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
 import { parseBody, param } from '../lib/http.js';
 import { conflict, notFound, validationError } from '../lib/errors.js';
@@ -9,7 +9,7 @@ import { ctxOf } from '../middleware/auth.js';
 import { accessibleProjectIds, assertCan, assertProjectAccess } from '../services/access.js';
 import { audit, diff } from '../services/audit.js';
 import { assertRefsInScope } from '../services/lookups.js';
-import { ensurePeriod } from '../services/periods.js';
+import { createProjectRecord } from '../services/projects.js';
 import { projectCostPositions } from '../services/budget.js';
 
 export const projectsRouter = Router();
@@ -24,6 +24,8 @@ const projectFields = {
   startDate: zDate.nullish(),
   plannedCompletionDate: zDate.nullish(),
   contractValue: zDecimal(2).optional(),
+  projectType: z.enum(Object.keys(TENDER_PROJECT_TYPES) as [string, ...string[]]).nullish(),
+  builtUpArea: zDecimal(2).nullish(),
   contractType: z.enum(['LUMP_SUM', 'ITEM_RATE', 'COST_PLUS', 'DESIGN_BUILD', 'EPC']).optional(),
   currency: z.enum(['INR', 'USD', 'EUR', 'GBP', 'AED']).optional(),
   taxRate: zDecimal(6).optional(),
@@ -31,19 +33,12 @@ const projectFields = {
   advanceReceived: zDecimal(2).optional(),
   advanceRecoveryPct: zDecimal(6).optional(),
   reportingPeriod: z.enum(['MONTHLY']).optional(),
-  status: z.enum(PROJECT_STATUS).optional(),
+  // TENDER is set only by the tender register (estimate workspaces).
+  status: z.enum(PROJECT_STATUS.filter((x) => x !== 'TENDER') as [string, ...string[]]).optional(),
 };
 
 const createSchema = z.object({ code: z.string().trim().regex(/^[A-Z0-9-]{2,12}$/, 'Use 2–12 upper-case letters, digits or dashes'), template: z.enum(['NONE', 'STANDARD']).default('STANDARD'), ...projectFields });
 const updateSchema = z.object({ ...projectFields }).partial();
-
-const STANDARD_COST_CODES: Array<[string, string, string, string]> = [
-  ['01', 'Preliminaries & General', '01-100', 'OVERHEAD'],
-  ['02', 'Substructure', '02-100', 'SUBCONTRACT'],
-  ['03', 'Superstructure', '03-100', 'MATERIAL'],
-  ['04', 'MEP Services', '04-100', 'SUBCONTRACT'],
-  ['05', 'Finishes', '05-100', 'MATERIAL'],
-];
 
 function dates<T extends Record<string, unknown>>(d: T) {
   const out: Record<string, unknown> = { ...d };
@@ -85,18 +80,7 @@ projectsRouter.post('/', async (req, res) => {
       if (data[k]) await assertRefsInScope(tx, src, ctx.orgId, null, [data[k] as string], k);
     }
     const { template, ...rest } = data;
-    const p = await tx.project.create({ data: { ...(dates(rest) as Record<string, unknown>), code: data.code, name: data.name, orgId: ctx.orgId, createdById: ctx.user.id } as never });
-    await tx.projectMember.create({ data: { projectId: p.id, userId: ctx.user.id, projectRole: 'Creator' } });
-    if (data.projectManagerId && data.projectManagerId !== ctx.user.id) await tx.projectMember.create({ data: { projectId: p.id, userId: data.projectManagerId, projectRole: 'Project Manager' } });
-    if (template === 'STANDARD') {
-      for (const [wbs, name, cc, cat] of STANDARD_COST_CODES) {
-        const node = await tx.wbsNode.create({ data: { projectId: p.id, code: wbs, name, level: 1 } });
-        const code = await tx.costCode.create({ data: { projectId: p.id, wbsNodeId: node.id, code: cc, name, category: cat } });
-        await tx.budgetLine.create({ data: { projectId: p.id, costCodeId: code.id, originalAmount: '0' } });
-      }
-      await tx.store.create({ data: { projectId: p.id, code: 'MAIN', name: 'Main site store' } });
-    }
-    await ensurePeriod(tx, p.id, toDateOnly(data.startDate ?? new Date()) as Date);
+    const p = await createProjectRecord(tx, ctx, { ...(dates(rest) as Record<string, unknown>), code: data.code, name: data.name }, template);
     await audit(tx, ctx, { action: 'CREATE', entityType: 'project', entityId: p.id, projectId: p.id, summary: `Project ${p.code} created`, after: p });
     return p;
   });
@@ -124,6 +108,7 @@ projectsRouter.patch('/:projectId', async (req, res) => {
   const updated = await transaction(async (tx) => {
     const before = await tx.project.findUniqueOrThrow({ where: { id: projectId } });
     if (before.status === 'CLOSED' && data.status !== 'ACTIVE') throw conflict('A closed project is read-only');
+    if (before.status === 'TENDER' && data.status) throw conflict('This is a tender estimate workspace: its status follows the tender register');
     if (data.projectManagerId) await assertRefsInScope(tx, 'users', ctx.orgId, null, [data.projectManagerId], 'Project manager');
     if (data.clientId) await assertRefsInScope(tx, 'clients', ctx.orgId, null, [data.clientId], 'Client');
     const p = await tx.project.update({ where: { id: projectId }, data: dates(data) as never });

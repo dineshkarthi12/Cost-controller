@@ -14,6 +14,7 @@ import { upsertRegister } from '../register.js';
 import { notify } from '../notifications.js';
 import { refreshChecklist } from '../periodClose.js';
 import { postingDate } from '../periods.js';
+import { refreshAndLog } from '../rates.js';
 import type { DocHandler, WorkflowEntity } from './types.js';
 import { refreshMaterialPurchaseRates } from '../materialRates.js';
 
@@ -167,6 +168,9 @@ const po: DocHandler = {
       lines.map((l) => ({ projectId: e.projectId, costCodeId: l.costCodeId, date: e.orderDate as Date, kind: 'COMMITMENT' as const, amount: l.amount.toString(), sourceType: 'PO', sourceId: e.id, sourceNumber: e.number, partyId: e.supplierId as string, description: l.description })),
     );
     await refreshMaterialPurchaseRates(tx, ctx, lines.map((l) => l.materialId as string), `PO ${e.number} approved`);
+    // New buying rates flow into automatic rate analyses (library, tender BOQs).
+    const materialIds = [...new Set(lines.map((l) => l.materialId).filter((x): x is string => !!x))];
+    if (materialIds.length) await refreshAndLog(tx, ctx, { materialIds }, `PO ${e.number} approved`);
   },
 };
 
@@ -212,6 +216,8 @@ const poAmendment: DocHandler = {
     await tx.poRevision.update({ where: { id: e.id }, data: { approvedAt: new Date() } });
     const after = await tx.purchaseOrderLine.findMany({ where: { poId: p.id }, select: { materialId: true } });
     await refreshMaterialPurchaseRates(tx, ctx, after.map((l) => l.materialId as string), `PO ${p.number} amendment approved`);
+    const amended = [...new Set(after.map((l) => l.materialId).filter((x): x is string => !!x))];
+    if (amended.length) await refreshAndLog(tx, ctx, { materialIds: amended }, `PO ${p.number} amendment approved`);
   },
 };
 
@@ -652,8 +658,27 @@ const closeout: DocHandler = {
   },
 };
 
+/** Estimate version approval: estimator → estimation head → project director, before the tender goes out. */
+const estimate: DocHandler = {
+  docType: 'ESTIMATE',
+  area: 'tender',
+  model: 'estimateVersion',
+  link: (e) => `/estimate/versions?v=${e.id}`,
+  async validateSubmit(tx, _ctx, e) {
+    const pending = await tx.estimateVersion.findFirst({ where: { projectId: e.projectId, status: 'SUBMITTED', id: { not: e.id } }, select: { versionNo: true } });
+    if (pending) throw businessRule(`Estimate v${pending.versionNo} is already waiting for approval. Withdraw it first, or wait for the decision.`);
+    const p = await tx.project.findUniqueOrThrow({ where: { id: e.projectId }, select: { code: true, name: true } });
+    return { amount: String(e.grandTotal), title: `Estimate v${e.versionNo} — ${p.code} ${p.name}` };
+  },
+  async onApproved(tx, ctx, e) {
+    await tx.estimateVersion.update({ where: { id: e.id }, data: { approvedAt: new Date() } });
+    const t = await tx.tender.findFirst({ where: { workspaceId: e.projectId }, select: { id: true, number: true, estimatorId: true, createdById: true } });
+    if (t) await notify(tx, { userIds: [t.estimatorId, t.createdById].filter((x): x is string => !!x && x !== ctx.user.id), type: 'ESTIMATE_APPROVED', title: `${t.number}: estimate v${e.versionNo} approved — ready to submit`, link: `/tenders/${t.id}`, entityType: 'tender', entityId: t.id });
+  },
+};
+
 export function registerAllHandlers() {
-  for (const h of [mpr, dpr, equipmentLog, measurementHandler('MB'), measurementHandler('JMR'), mr, pr, po, poAmendment, grn, mir, materialIssue, expense, supplierInvoice, payment, budgetRevision, variation, subcontract, contractorBill, clientBill, documentRevision, periodClose, closeout]) {
+  for (const h of [estimate, mpr, dpr, equipmentLog, measurementHandler('MB'), measurementHandler('JMR'), mr, pr, po, poAmendment, grn, mir, materialIssue, expense, supplierInvoice, payment, budgetRevision, variation, subcontract, contractorBill, clientBill, documentRevision, periodClose, closeout]) {
     registerHandler(h);
   }
 }

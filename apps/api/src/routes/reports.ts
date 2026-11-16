@@ -83,5 +83,7 @@ reportsRouter.get('/reports/:key', async (req, res) => {
 portfolioRouter.get('/', async (req, res) => {
   const ctx = ctxOf(req);
   const ids = (await accessibleProjectIds(prisma, ctx)).filter((id) => can(ctx, 'budget.view', id));
-  res.json(await portfolio(prisma, ids));
+  // Tender estimate workspaces are not live projects: they stay out of the portfolio.
+  const live = (await prisma.project.findMany({ where: { id: { in: ids }, status: { not: 'TENDER' } }, select: { id: true } })).map((p) => p.id);
+  res.json(await portfolio(prisma, live));
 });

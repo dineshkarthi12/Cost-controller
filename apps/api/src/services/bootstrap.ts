@@ -18,6 +18,10 @@ interface StepSpec {
 
 /** Default approval chains (configurable in Settings → Workflows). */
 export const DEFAULT_WORKFLOWS: Record<string, StepSpec[]> = {
+  ESTIMATE: [
+    { name: 'Estimation head review', role: 'ESTIMATION_HEAD', sla: 24, esc: 'PROJECT_DIRECTOR' },
+    { name: 'Project director approval', role: 'PROJECT_DIRECTOR', sla: 48 },
+  ],
   MPR: [{ name: 'Site engineer verification', role: 'SITE_ENGINEER', sla: 24, esc: 'PROJECT_MANAGER' }],
   DPR: [{ name: 'Project manager review', role: 'PROJECT_MANAGER', sla: 24 }],
   MR: [{ name: 'Project manager approval', role: 'PROJECT_MANAGER', sla: 24, esc: 'PROJECT_DIRECTOR' }],

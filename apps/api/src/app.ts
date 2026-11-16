@@ -44,6 +44,10 @@ import { dailyPackJob } from './services/dailyPack.js';
 import { reportReminders } from './services/reportReminders.js';
 import { bomRouter } from './routes/bom.js';
 import { workReportsRouter } from './routes/workReports.js';
+import { tendersRouter } from './routes/tenders.js';
+import { takeoffRouter } from './routes/takeoff.js';
+import { rateAnalysisRouter, rateLibraryRouter } from './routes/rates.js';
+import { estimateRouter } from './routes/estimate.js';
 import { runAllJobs } from './jobs.js';
 import { assertCan } from './services/access.js';
 
@@ -123,7 +127,12 @@ export function createApp() {
   api.use('/daily-pack', dailyPackRouter);
   api.use('/labour-reports', labourRouter);
   api.use('/projects/:projectId/bom', bomRouter);
+  api.use('/projects/:projectId/takeoff', takeoffRouter);
+  api.use('/projects/:projectId/rate-analysis', rateAnalysisRouter);
+  api.use('/projects/:projectId/estimate', estimateRouter);
+  api.use('/rate-library', rateLibraryRouter);
   api.use('/work-reports', workReportsRouter);
+  api.use('/tenders', tendersRouter);
   api.use('/portfolio', portfolioRouter);
   api.use('/files', filesRouter);
   api.use('/my/tasks', myTasksRouter);

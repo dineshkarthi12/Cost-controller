@@ -27,6 +27,10 @@ import { SupplierRatingPage } from './features/materials/SupplierRatingPage';
 import { BoqSheet } from './features/commercial/BoqSheet';
 import { DailyPackPage } from './features/share/DailyPackPage';
 import { BomPage } from './features/commercial/BomPage';
+import { TakeoffSheetPage } from './features/commercial/TakeoffSheetPage';
+import { EstimateBenchmarksPage, EstimateSummaryPage, EstimateVersionsPage, WhatIfPage } from './features/commercial/EstimatePages';
+import { CurrentRatesPage, RateAnalysisPage, RateChangesPage, RateLibraryList, RateTemplatePage } from './features/commercial/RateAnalysisPages';
+import { TenderDetailPage, TenderRegisterPage } from './features/tenders/TenderPages';
 import { MaterialCostPage } from './features/commercial/MaterialCostPage';
 import { MyWorkReportPage, TeamWorkReportsPage, WorkReportSummaryPage } from './features/tasks/WorkReportPages';
 import { AuditPage, IntegrationsPage, SettingsPage, UsersPage } from './features/admin/AdminPages';
@@ -56,8 +60,8 @@ const MODULE_TABS: Record<string, TabDef[]> = {
   schedule: [T('Gantt & look-ahead', '/schedule', undefined, { element: <SchedulePage /> }), T('Activities', '/schedule/activities', 'activities')],
   equipment: [T('Equipment register', '/equipment', 'equipment'), T('Daily logs', '/equipment/logs', 'equipmentLogs'), T('Maintenance', '/equipment/maintenance', 'equipmentMaintenance'), T('Utilisation', '/equipment/utilisation', undefined, { element: <EquipmentUtilisation /> })],
   costcodes: [T('Cost codes', '/cost-codes', 'costCodes', { listProps: { actions: <ImportButton kind="COST_CODES" /> } }), T('WBS', '/cost-codes/wbs', 'wbsNodes')],
-  boq: [T('BOQ items', '/boq', 'boqItems', { listProps: { actions: <ImportButton kind="BOQ" />, altView: { label: 'Excel view', element: <BoqSheet /> } } }), T('BOM', '/boq/bom', undefined, { element: <BomPage /> }), T('Material cost', '/boq/material-cost', undefined, { element: <MaterialCostPage /> })],
-  takeoff: [T('Quantity takeoff', '/takeoff', 'takeoffs')],
+  boq: [T('BOQ items', '/boq', 'boqItems', { listProps: { actions: <ImportButton kind="BOQ" />, altView: { label: 'Excel view', element: <BoqSheet /> } } }), T('Rate analysis', '/boq/rate-analysis', undefined, { element: <RateAnalysisPage /> }), T('BOM', '/boq/bom', undefined, { element: <BomPage /> }), T('Material cost', '/boq/material-cost', undefined, { element: <MaterialCostPage /> })],
+  takeoff: [T('Measurement sheet', '/takeoff', undefined, { element: <TakeoffSheetPage /> }), T('All take-off lines', '/takeoff/lines', 'takeoffs')],
   measurements: [T('Measurement book', '/measurements', 'measurements')],
   verification: [T('Verification queue', '/measurement-verification', undefined, { element: <VerificationQueuePage /> })],
   materials: [
@@ -99,6 +103,8 @@ const MODULE_TABS: Record<string, TabDef[]> = {
   documents: [T('Document register', '/documents', 'documents')],
   transmittals: [T('Transmittals', '/transmittals', 'transmittals'), T('RFIs & technical queries', '/transmittals/rfis', 'rfis')],
   tasks: [T('Tasks', '/tasks', 'tasks', { element: <TasksPage /> })],
+  estimate: [T('Summary', '/estimate', undefined, { element: <EstimateSummaryPage /> }), T('What-if', '/estimate/what-if', undefined, { element: <WhatIfPage /> }), T('Versions', '/estimate/versions', undefined, { element: <EstimateVersionsPage /> }), T('Past projects', '/estimate/benchmarks', undefined, { element: <EstimateBenchmarksPage /> })],
+  ratelibrary: [T('Rate library', '/rate-library', undefined, { element: <RateLibraryList /> }), T('Current rates', '/rate-library/current', undefined, { element: <CurrentRatesPage /> }), T('Rate changes', '/rate-library/changes', undefined, { element: <RateChangesPage /> })],
   dailypack: [T('Daily send', '/daily-pack', undefined, { element: <DailyPackPage /> })],
   workreports: [
     T('My report', '/work-reports', undefined, { element: <MyWorkReportPage />, anyOf: ['workreport.submit'] }),
@@ -126,6 +132,9 @@ const router = createBrowserRouter([
           { path: '/projects', element: <ProjectsPage /> },
           { path: '/projects/:id', element: <ProjectDetailPage /> },
           { path: '/approvals', element: <ApprovalsPage /> },
+          { path: '/tenders', element: <TenderRegisterPage /> },
+          { path: '/tenders/:id', element: <TenderDetailPage /> },
+          { path: '/rate-library/:id', element: <RateTemplatePage /> },
           { path: '/team', element: <TeamPage /> },
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/evidence', element: <EvidencePage /> },
