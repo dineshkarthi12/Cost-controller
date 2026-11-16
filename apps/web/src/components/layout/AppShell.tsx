@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Popover from '@radix-ui/react-popover';
-import { Bell, Camera, ChevronDown, ChevronsLeft, ChevronsRight, Home, ListTodo, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, User, Users, WifiOff, X } from 'lucide-react';
+import { Bell, Camera, ChevronDown, ChevronsLeft, ChevronsRight, Home, ListTodo, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, User, WifiOff, X } from 'lucide-react';
 import { MODULES, MODULE_GROUPS, type ModuleDef } from '@toprock/shared';
 import { useAuth } from '../../lib/auth';
 import { api, type Paged } from '../../lib/api';
@@ -13,9 +13,17 @@ import { Badge, EmptyState, IconButton, Menu, cx } from '../ui';
 
 const COLLAPSE_KEY = 'tr.sidebarCollapsed';
 
-function useVisibleModules(): ModuleDef[] {
+/** Modules the user may open (organisation's visible modules × permissions). */
+function useAllowedModules(): ModuleDef[] {
   const { me, can } = useAuth();
   return useMemo(() => MODULES.filter((m) => (me?.visibleModules ?? []).includes(m.key) || m.key === 'dashboard' || m.key === 'settings').filter((m) => can(m.permission) || !!m.anyPermission?.some((p) => can(p))), [me, can]);
+}
+
+/** The sidebar: the allowed modules that belong to the user's roles' menus (their own work). */
+function useVisibleModules(): ModuleDef[] {
+  const { me } = useAuth();
+  const allowed = useAllowedModules();
+  return useMemo(() => (me?.menuModules ? allowed.filter((m) => me.menuModules!.includes(m.key)) : allowed), [allowed, me]);
 }
 
 function Logo({ compact }: { compact?: boolean }) {
@@ -280,6 +288,9 @@ function StatusStrip() {
 
 function MobileBottomNav({ onMore }: { onMore: () => void }) {
   const { can } = useAuth();
+  const menu = useVisibleModules();
+  // Third button: photo capture for site roles, else the first module of the person's own work.
+  const own = menu.find((m) => !['dashboard', 'projects', 'approvals', 'tasks', 'notifications', 'team'].includes(m.key));
   const item = (to: string, label: string, icon: ReactNode) => (
     <NavLink to={to} end={to === '/'} className={({ isActive }) => cx('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium', isActive ? 'text-navy-800' : 'text-muted')}>
       {icon}
@@ -297,9 +308,9 @@ function MobileBottomNav({ onMore }: { onMore: () => void }) {
           </span>
           Capture
         </NavLink>
-      ) : (
-        item('/manpower', 'Manpower', <Users className="h-5 w-5" />)
-      )}
+      ) : own ? (
+        item(own.path, own.navLabel ?? own.label, <ModuleIcon name={own.icon} className="h-5 w-5" />)
+      ) : null}
       {item('/approvals', 'Approvals', <Stamp className="h-5 w-5" />)}
       <button onClick={onMore} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted">
         <MoreHorizontal className="h-5 w-5" />
