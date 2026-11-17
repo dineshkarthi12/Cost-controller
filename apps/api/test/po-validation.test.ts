@@ -136,3 +136,15 @@ describe('PO validation (procurement manager → QS → management)', () => {
     expect(r.status).toBe(403);
   });
 });
+
+describe('PO validation menu on an organisation set up earlier', () => {
+  it('is shown even when the organisation saved its visible modules before the page existed', async () => {
+    const w2 = await setupWorld();
+    const org = await prisma.organisation.findUniqueOrThrow({ where: { id: w2.org.id } });
+    const s = org.settings as any;
+    await prisma.organisation.update({ where: { id: org.id }, data: { settings: { ...s, visibleModules: (s.visibleModules ?? []).filter((k: string) => k !== 'povalidation'), modulesOffered: [] } } });
+    const me = await w2.c.qs.ok.get('/auth/me');
+    expect(me.visibleModules).toContain('povalidation');
+    expect(me.menuModules).toContain('povalidation');
+  });
+});
