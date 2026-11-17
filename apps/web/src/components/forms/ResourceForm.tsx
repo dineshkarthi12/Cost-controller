@@ -4,7 +4,7 @@ import { useBlocker } from 'react-router';
 import Decimal from 'decimal.js';
 import { AlertCircle, FileSpreadsheet, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { buildObjectSchema, humanize, type FieldDef, type ResourceDef } from '@toprock/shared';
+import { buildObjectSchema, humanize, lowerLabel, type FieldDef, type ResourceDef } from '@toprock/shared';
 import { api, ApiError } from '../../lib/api';
 import { useProjectId } from '../../lib/auth';
 import { useFormDraft, clearDraft } from '../../lib/drafts';
@@ -330,7 +330,7 @@ function LinesEditor({ f, form, errors, disabled, refParams, resourceKey }: { f:
       {!disabled && (
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => append(toUiRow(f.lines ?? [], {}) as never)}>
-            Add {f.label.toLowerCase()} line
+            Add {lowerLabel(f.label)} line
           </Button>
           {resourceKey && (
             <ExcelLines
@@ -554,7 +554,7 @@ export function ResourceForm({ def, mode, record, initial, draftKey, onSubmit, o
           </Button>
         )}
         <Button type="submit" loading={saving}>
-          {submitLabel ?? (mode === 'create' ? `Save ${def.workflow ? 'draft' : def.label.toLowerCase()}` : 'Save changes')}
+          {submitLabel ?? (mode === 'create' ? `Save ${def.workflow ? 'draft' : lowerLabel(def.label)}` : 'Save changes')}
         </Button>
       </div>
       <ConfirmDialog

@@ -9,10 +9,10 @@ import { toDateOnly, tzOffsetMinutes } from '../lib/dates.js';
 import { reportSummary, loadReport } from './labourReports.js';
 
 const LABEL: Record<string, string> = {
-  materialRequisition: 'Material requisitions (MR)',
-  purchaseRequisition: 'Purchase requisitions (PR)',
-  purchaseOrder: 'Purchase orders (PO)',
-  grn: 'Goods received (GRN)',
+  materialRequisition: 'MRs',
+  purchaseRequisition: 'PRs',
+  purchaseOrder: 'POs',
+  grn: 'GRNs',
   materialIssue: 'Material issues',
   mir: 'Material inspections',
   stockCount: 'Stock counts',
@@ -89,7 +89,7 @@ export async function dailyDigest(orgId: string, projectId: string, date: string
   }
   if (mprs.length) out.push('', `*Manpower on site*: ${mprs.reduce((a, m) => a + m.totalWorkers, 0)} workers`);
 
-  // Everything done in the app that day, grouped: "Purchase orders (PO) approved: 2 – PO-0012 …".
+  // Everything done in the app that day, grouped: "POs approved: 2 – PO-0012 …".
   const groups = new Map<string, { label: string; count: number; examples: string[] }>();
   for (const e of events) {
     const label = LABEL[e.entityType];

@@ -15,7 +15,7 @@ export const PERMISSION_AREAS = {
   measurement: 'Measurement Book & Verification',
   evidence: 'Site Evidence & Photos',
   material: 'Material Master & Stores',
-  requisition: 'Material Requisitions (MR)',
+  requisition: 'MR',
   procurement: 'MR / PR / RFQ / PO',
   receiving: 'GRN & Material Inspection',
   stock: 'Inventory, Issues & Reconciliation',

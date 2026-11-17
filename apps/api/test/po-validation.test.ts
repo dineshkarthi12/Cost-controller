@@ -67,7 +67,7 @@ describe('PO validation (procurement manager → QS → management)', () => {
     const { po, pr } = await submittedPo('50', '50');
     expect((await queue('qs')).find((r) => r.poId === po.id)).toBeUndefined();
     const all = (await queue('qs', 'all')).find((r) => r.poId === po.id);
-    expect(all).toMatchObject({ stepName: 'Procurement manager approval', atQsStep: false, canAct: false });
+    expect(all).toMatchObject({ stepName: 'Procurement manager approval', stage: 'Procurement', atQsStep: false, canAct: false });
     // The QS cannot act for the procurement manager.
     const early = await w.c.qs.post(`/approvals/${all.requestId}/approve`, { comment: 'ok' });
     expect(early.status).toBe(403);
@@ -80,9 +80,9 @@ describe('PO validation (procurement manager → QS → management)', () => {
     const d = await detail('qs', po.id);
     expect(d.stages.map((s: any) => [s.label, s.state])).toEqual([
       ['Raised', 'done'],
-      ['Procurement manager approval', 'done'],
-      ['QS validation', 'current'],
-      ['Management approval', 'waiting'],
+      ['Procurement', 'done'],
+      ['QS', 'current'],
+      ['Management', 'waiting'],
     ]);
     expect(d.request).toMatchObject({ atQsStep: true, canAct: true });
     expect(d.lines[0]).toMatchObject({ status: 'MATCH', approvedQty: '50', mrQty: '50', poQty: '50', pr: { id: pr.id } });
@@ -114,7 +114,7 @@ describe('PO validation (procurement manager → QS → management)', () => {
     const returned = await detail('proc', po.id);
     expect(returned.po.status).toBe('RETURNED');
     expect(returned.request.sentBack).toMatchObject({ action: 'RETURN', comment: 'Only 40 bags approved on the MR — reduce line 1' });
-    expect(returned.stages.find((s: any) => s.label === 'QS validation')).toMatchObject({ state: 'returned' });
+    expect(returned.stages.find((s: any) => s.label === 'QS')).toMatchObject({ state: 'returned' });
   });
 
   it('a PR split across two POs: the second PO is checked against what is left', async () => {

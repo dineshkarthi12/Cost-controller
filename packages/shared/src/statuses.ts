@@ -85,6 +85,14 @@ export function statusTone(status: string | null | undefined): Tone {
   return TONES[status] ?? 'neutral';
 }
 
+/** Lower-cases a label for use inside a sentence, keeping short forms such as PO, MR, GRN and QS as they are. */
+export function lowerLabel(s: string): string {
+  return s
+    .split(' ')
+    .map((w) => (/^[A-Z]{2,}s?$/.test(w) ? w : w.toLowerCase()))
+    .join(' ');
+}
+
 export function humanize(v: string | null | undefined): string {
   if (!v) return '—';
   return v

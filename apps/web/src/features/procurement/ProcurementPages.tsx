@@ -239,9 +239,9 @@ export function GrnNewPage() {
   if (!can('receiving.manage')) return <Page><PermissionDenied /></Page>;
   return (
     <Page className="max-w-5xl">
-      <PageHeader breadcrumbs={[{ label: 'Goods receipts', to: '/procurement/grn' }, { label: 'New' }]} title="Record goods receipt" subtitle="Accepted + rejected must equal received. Approval posts accepted quantities to stock at the PO rate." />
+      <PageHeader breadcrumbs={[{ label: 'GRN', to: '/procurement/grn' }, { label: 'New' }]} title="Record GRN" subtitle="Accepted + rejected must equal received. Approval posts accepted quantities to stock at the PO rate." />
       <Card>
-        <Field label="Purchase order" required className="mb-4 max-w-md">
+        <Field label="PO" required className="mb-4 max-w-md">
           <RefSelect source="purchaseOrders" value={poId} onChange={setPoId} params={{ status: 'APPROVED,PARTIALLY_RECEIVED' }} />
         </Field>
         {poId && (!initial ? <LoadingBlock rows={3} /> : initial.lines.length === 0 ? (

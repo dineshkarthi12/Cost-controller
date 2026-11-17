@@ -13,6 +13,9 @@ import { qsLineCheck } from './poLineCheck.js';
 type Request = Awaited<ReturnType<Db['approvalRequest']['findFirst']>> & object;
 
 const NOT_INVOICED = ['DRAFT', 'REJECTED', 'CANCELLED'];
+/** Short names of the PO approval stages, by approver role (other steps keep their own name). */
+const SHORT_STAGE: Record<string, string> = { PROCUREMENT_MANAGER: 'Procurement', QUANTITY_SURVEYOR: 'QS', PROJECT_DIRECTOR: 'Management' };
+const stageName = (s: { name: string; approverRoleCode: string | null } | undefined) => (s ? (SHORT_STAGE[s.approverRoleCode ?? ''] ?? s.name) : null);
 const lineReceivedValue = (l: { receivedQty: unknown; rate: unknown; discountPct: unknown }) => D(l.receivedQty as string).times(D(l.rate as string)).times(D(1).minus(D(l.discountPct as string)));
 
 /** Whether this user can act on the request's current step now (same rules as the approval inbox). */
@@ -61,7 +64,7 @@ export async function poValidationDetail(db: Db, ctx: AccessContext, projectId: 
       else if (request?.status === 'PENDING' && s.stepNo === request.currentStepNo) state = 'current';
       else if (request && ['RETURNED', 'REJECTED'].includes(request.status) && s.stepNo === request.currentStepNo) state = request.status === 'RETURNED' ? 'returned' : 'rejected';
       const who = state === 'done' ? approved[approved.length - 1] : ['returned', 'rejected'].includes(state) ? last : undefined;
-      return { key: `step-${s.stepNo}`, label: s.name, state, by: who ? (names.get(who.actorId) ?? null) : null, at: who?.createdAt ?? null, comment: who?.comment ?? null, isQsStep: isQsValidationStep('PO', s) };
+      return { key: `step-${s.stepNo}`, label: stageName(s)!, stepName: s.name, state, by: who ? (names.get(who.actorId) ?? null) : null, at: who?.createdAt ?? null, comment: who?.comment ?? null, isQsStep: isQsValidationStep('PO', s) };
     }),
   ];
 
@@ -78,6 +81,7 @@ export async function poValidationDetail(db: Db, ctx: AccessContext, projectId: 
           status: request.status,
           currentStepNo: request.currentStepNo,
           currentStepName: current?.name ?? null,
+          currentStage: stageName(current),
           atQsStep: isQsValidationStep('PO', current),
           canAct: await canActOn(db, ctx, request),
           sentBack: lastReturn ? { action: lastReturn.action, by: names.get(lastReturn.actorId) ?? null, at: lastReturn.createdAt, comment: lastReturn.comment } : null,
@@ -127,6 +131,7 @@ export async function poValidationQueue(db: Db, ctx: AccessContext, scope: 'qs' 
       deliveryAddress: po.deliveryAddress,
       receivedPct: D(po.netAmount).isZero() ? '0' : received.div(D(po.netAmount)).times(100).toDecimalPlaces(1).toString(),
       stepName: step?.name ?? null,
+      stage: stageName(step),
       atQsStep: isQsValidationStep('PO', step),
       submittedAt: r.submittedAt,
       submittedBy: submitters.get(r.submittedById) ?? null,

@@ -32,6 +32,7 @@ interface QueueRow {
   deliveryAddress: string | null;
   receivedPct: string;
   stepName: string | null;
+  stage: string | null;
   atQsStep: boolean;
   submittedAt: string;
   submittedBy: string | null;
@@ -45,6 +46,7 @@ interface QueueRow {
 interface Stage {
   key: string;
   label: string;
+  stepName?: string;
   state: 'done' | 'current' | 'waiting' | 'returned' | 'rejected';
   by: string | null;
   at: string | null;
@@ -93,8 +95,8 @@ function LineCheckBadge({ counts, attention, lineCount }: { counts: Counts; atte
   return <Badge tone="danger"><AlertTriangle className="h-3 w-3" />{attention} of {lineCount} to check</Badge>;
 }
 
-function StageBadge({ row }: { row: Pick<QueueRow, 'atQsStep' | 'stepName'> }) {
-  return row.atQsStep ? <Badge tone="warning">With QS for validation</Badge> : <Badge tone="neutral">{row.stepName ? `At ${row.stepName.toLowerCase()}` : 'Pending'}</Badge>;
+function StageBadge({ row }: { row: Pick<QueueRow, 'atQsStep' | 'stage'> }) {
+  return row.atQsStep ? <Badge tone="warning">With QS for validation</Badge> : <Badge tone="neutral">{row.stage ? `With ${row.stage}` : 'Pending'}</Badge>;
 }
 
 /** Queue page: POs waiting for QS validation (and every pending PO with the step it is at). */
@@ -173,7 +175,7 @@ function Stages({ stages }: { stages: Stage[] }) {
       {stages.map((s) => {
         const st = STAGE_STYLE[s.state];
         return (
-          <li key={s.key} className={cx('min-w-[9.5rem] rounded-lg border px-3 py-2', st.box)}>
+          <li key={s.key} title={s.stepName} className={cx('min-w-[8.5rem] rounded-lg border px-3 py-2', st.box)}>
             <p className="flex items-center gap-1.5 text-sm font-medium">
               {st.icon}
               {s.label}
