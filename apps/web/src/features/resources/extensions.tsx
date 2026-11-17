@@ -11,6 +11,7 @@ import { Badge, Button, ConfirmDialog, DescriptionList, Dialog, Field, Input, St
 import { RefSelect } from '../../components/forms/RefSelect';
 import type { ExtensionContext, Rec } from './ResourceViews';
 import { MatchCheckBanner } from '../../components/record/MatchCheck';
+import { PoValidationBanner, PoValidationPanel } from '../procurement/PoValidation';
 
 export interface Extension {
   actions?: (ctx: ExtensionContext) => ReactNode;
@@ -41,7 +42,7 @@ function MrActions({ ctx }: { ctx: ExtensionContext }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [cc, setCc] = useState<string | null>((ctx.record.costCodeId as string) ?? null);
-  const m = useAction(ctx, () => api.post<Rec>(`/projects/${ctx.projectId}/procurement/pr-from-mr/${ctx.record.id}`, { costCodeId: cc }), 'Purchase requisition drafted', (r) => navigate(`/procurement/pr/${(r as Rec).id}`));
+  const m = useAction(ctx, () => api.post<Rec>(`/projects/${ctx.projectId}/procurement/pr-from-mr/${ctx.record.id}`, { costCodeId: cc }), 'PR drafted', (r) => navigate(`/procurement/pr/${(r as Rec).id}`));
   if (ctx.record.status !== 'APPROVED' || !ctx.can('procurement.manage')) return null;
   return (
     <>
@@ -93,7 +94,7 @@ function PrActions({ ctx }: { ctx: ExtensionContext }) {
   const [rfq, setRfq] = useState(false);
   const [supplier, setSupplier] = useState<string | null>(null);
   const [rfqForm, setRfqForm] = useState<{ title: string; dueDate: string; suppliers: Array<{ id: string; name: string }> }>({ title: `Quotation for ${ctx.record.number}`, dueDate: todayIso(), suppliers: [] });
-  const mPo = useAction(ctx, () => api.post<Rec>(`/projects/${ctx.projectId}/procurement/po-from-pr/${ctx.record.id}`, { supplierId: supplier }), 'Purchase order drafted', (r) => navigate(`/procurement/po/${(r as Rec).id}`));
+  const mPo = useAction(ctx, () => api.post<Rec>(`/projects/${ctx.projectId}/procurement/po-from-pr/${ctx.record.id}`, { supplierId: supplier }), 'PO drafted', (r) => navigate(`/procurement/po/${(r as Rec).id}`));
   const mRfq = useAction(ctx, () => api.post<Rec>(`/projects/${ctx.projectId}/procurement/rfqs`, { prId: ctx.record.id, title: rfqForm.title, dueDate: rfqForm.dueDate, supplierIds: rfqForm.suppliers.map((s) => s.id) }), 'RFQ issued', (r) => navigate(`/procurement/rfq/${(r as Rec).id}`));
   if (ctx.record.status !== 'APPROVED' || !ctx.can('procurement.manage')) return null;
   return (
@@ -194,7 +195,7 @@ function PoReconciliation({ ctx }: { ctx: ExtensionContext }) {
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <h4 className="mb-2 text-xs font-semibold uppercase text-muted">Goods receipts</h4>
+          <h4 className="mb-2 text-xs font-semibold uppercase text-muted">GRNs</h4>
           {q.data.grns.length === 0 && <p className="text-sm text-muted">None yet.</p>}
           {q.data.grns.map((g) => (
             <button key={g.id} onClick={() => navigate(`/procurement/grn/${g.id}`)} className="flex w-full items-center justify-between border-t border-line py-1.5 text-left text-sm hover:bg-slate-50">
@@ -292,7 +293,7 @@ function PoActions({ ctx }: { ctx: ExtensionContext }) {
   const [close, setClose] = useState(false);
   const status = String(ctx.record.status);
   const open = ['APPROVED', 'PARTIALLY_RECEIVED'].includes(status);
-  const m = useAction(ctx, (body) => api.post(`/projects/${ctx.projectId}/procurement/po/${ctx.record.id}/close`, body), 'Purchase order closed; open commitment released');
+  const m = useAction(ctx, (body) => api.post(`/projects/${ctx.projectId}/procurement/po/${ctx.record.id}/close`, body), 'PO closed; open commitment released');
   return (
     <>
       <Button variant="outline" icon={<FileDown className="h-4 w-4" />} onClick={() => window.open(api.url(`/projects/${ctx.projectId}/procurement/po/${ctx.record.id}/pdf`), '_blank')}>
@@ -935,12 +936,14 @@ export const EXTENSIONS: Record<string, Extension> = {
   purchaseOrders: {
     actions: (ctx) => <PoActions ctx={ctx} />,
     panels: (ctx) => [
+      { value: 'validation', label: 'QS validation', render: () => <PoValidationPanel projectId={ctx.projectId} poId={String(ctx.record.id)} onChanged={ctx.refetch} /> },
       { value: 'recon', label: 'Receipts & invoices', render: () => <PoReconciliation ctx={ctx} /> },
       { value: 'budget', label: 'Budget check', render: () => <BudgetCheckPanel record={ctx.record} /> },
       { value: 'amendments', label: 'Amendments', render: () => <PoRevisions ctx={ctx} /> },
     ],
     banner: (ctx) => (
       <>
+        <PoValidationBanner projectId={ctx.projectId} poId={String(ctx.record.id)} onChanged={ctx.refetch} />
         {['DRAFT', 'SUBMITTED', 'RETURNED'].includes(String(ctx.record.status)) && <Notice>A PO becomes a commitment only when approved. Issuing a PO is not cost.</Notice>}
         <MatchCheckBanner docType="PO" entityId={String(ctx.record.id)} />
       </>

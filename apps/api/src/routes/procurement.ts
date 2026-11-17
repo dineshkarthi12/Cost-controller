@@ -18,6 +18,7 @@ import { createResource } from '../resources/router.js';
 import { renderPdf } from '../services/pdf.js';
 import { assertRefsInScope } from '../services/lookups.js';
 import { isMatchDocType, matchCheck } from '../services/matchCheck.js';
+import { poValidationDetail } from '../services/poValidation.js';
 
 export const procurementRouter = Router({ mergeParams: true });
 
@@ -376,6 +377,14 @@ procurementRouter.get('/po/:id/pdf', async (req, res) => {
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${po.number}.pdf"`);
   res.send(pdf);
+});
+
+/** QS validation view of a PO: approval stages, each line against the approved MR / PR, value check and split by MR. */
+procurementRouter.get('/po/:id/validation', async (req, res) => {
+  const ctx = ctxOf(req);
+  const projectId = param(req, 'projectId');
+  if (!can(ctx, 'procurement.view', projectId) && !can(ctx, 'po.validate', projectId)) assertCan(ctx, 'procurement.view', projectId);
+  res.json(await poValidationDetail(prisma, ctx, projectId, param(req, 'id')));
 });
 
 /** Open PO lines for building a GRN or invoice. */

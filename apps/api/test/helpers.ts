@@ -52,6 +52,7 @@ const ROLES = {
   pd: ['PROJECT_DIRECTOR'],
   qs: ['QUANTITY_SURVEYOR'],
   proc: ['PROCUREMENT_OFFICER', 'STOREKEEPER'],
+  procm: ['PROCUREMENT_MANAGER'],
   se: ['SITE_ENGINEER'],
   se2: ['SITE_ENGINEER'],
   fin: ['FINANCE_OFFICER'],
@@ -96,7 +97,7 @@ export async function setupWorld(opts: { matchCheck?: 'ENFORCE' | 'WARN' } = {})
   const cement = await A.post('/org/r/materials', { code: `CEM-${tag}`, name: 'Cement', category: 'Cement', unit: 'BAG', standardRate: '400' });
   const project = await A.post('/projects', { code: tag.slice(-8), name: `Project ${tag}`, template: 'NONE', clientId: client.id, contractValue: '20000000', contractType: 'ITEM_RATE', currency: 'INR', taxRate: '0.18', retentionPct: '0.05', startDate: day(-60), plannedCompletionDate: day(300), status: 'ACTIVE' });
   const P = `/projects/${project.id}`;
-  for (const k of ['cc', 'pm', 'pd', 'qs', 'proc', 'se', 'se2', 'fin', 'ap', 'bill', 'qa'] as Who[]) await A.post(`${P}/members`, { userId: users[k].id });
+  for (const k of ['cc', 'pm', 'pd', 'qs', 'proc', 'procm', 'se', 'se2', 'fin', 'ap', 'bill', 'qa'] as Who[]) await A.post(`${P}/members`, { userId: users[k].id });
   const material = await A.post(`${P}/r/costCodes`, { code: 'MAT-01', name: 'Materials', category: 'MATERIAL' });
   const subcon = await A.post(`${P}/r/costCodes`, { code: 'SUB-01', name: 'Subcontract works', category: 'SUBCONTRACT' });
   const other = await A.post(`${P}/r/costCodes`, { code: 'OH-01', name: 'Overheads', category: 'OVERHEAD' });
@@ -106,6 +107,9 @@ export async function setupWorld(opts: { matchCheck?: 'ENFORCE' | 'WARN' } = {})
   return { tag, org, users, c, P, project, supplier, sub, client, cement, store, cc: { material, subcon, other } };
 }
 export type World = Awaited<ReturnType<typeof setupWorld>>;
+
+/** Default PO workflow: procurement manager → QS validation → management. */
+export const PO_CHAIN: Who[] = ['procm', 'qs', 'pd'];
 
 /** Approves the pending request for an entity through each listed approver in turn. */
 export async function approveAll(w: World, entityId: string, approvers: Who[], comment = 'ok') {
@@ -139,7 +143,6 @@ export async function approvedPo(w: World, opts: { qty: string; rate: string; ta
   const full = await c.proc.ok.get(`${P}/r/purchaseOrders/${po.id}`);
   await c.proc.ok.patch(`${P}/r/purchaseOrders/${po.id}`, { orderDate: day(0), lines: full.lines.map((l: any) => ({ materialId: l.materialId, description: l.description, qty: l.qty, unit: l.unit, rate: opts.rate, discountPct: '0', taxRate: opts.taxRate ?? '0.18', costCodeId: l.costCodeId, prLineId: l.prLineId })) });
   await c.proc.ok.post(`${P}/r/purchaseOrders/${po.id}/submit`);
-  const net = Number(opts.qty) * Number(opts.rate);
-  await approveAll(w, po.id, net >= 10_000_000 ? ['pm', 'cc', 'pd'] : net >= 1_000_000 ? ['pm', 'cc'] : ['pm']);
+  await approveAll(w, po.id, PO_CHAIN);
   return c.proc.ok.get(`${P}/r/purchaseOrders/${po.id}`);
 }

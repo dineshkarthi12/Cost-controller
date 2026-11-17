@@ -33,7 +33,7 @@ describe('daily progress report for WhatsApp', () => {
     expect(t).toMatch(/\*Labour\*\n1 masons · 0 helpers · cost ₹1,\d00/);
     expect(t).toMatch(/Output 120\.0% of norm · profit/);
     expect(t).toContain('• Wall putty 2nd coat: 300 Sq.ft (120%)');
-    expect(t).toMatch(/Material requisitions \(MR\) created: 1/);
+    expect(t).toMatch(/MRs created: 1/);
     expect(t).toMatch(/\*Waiting for approval\*: \d+/);
   });
 

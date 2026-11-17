@@ -120,7 +120,7 @@ export function InvoiceNewPage() {
       <Card>
         {!poId && !nonPo ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Purchase order" help="Approved or partially received POs">
+            <Field label="PO" help="Approved or partially received POs">
               <RefSelect source="purchaseOrders" value={poId} onChange={setPoId} params={{ status: 'APPROVED,PARTIALLY_RECEIVED,RECEIVED' }} />
             </Field>
             <div className="flex items-end">

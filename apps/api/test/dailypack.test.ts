@@ -34,7 +34,7 @@ describe('end-of-day pack', () => {
     const types = r.docs.filter((d: any) => d.projectId === w.project.id).map((d: any) => d.entityType);
     expect(types).toEqual(['siteDiary', 'dailyLabourReport', 'materialRequisition', 'purchaseOrder']); // pack order
     expect(r.contacts).toMatchObject([{ name: 'Gowtham', phone: '+91 89407 42959' }]);
-    expect(r.text).toContain(`*${w.project.name}*: Site Diary / DPR, Daily labour report, Material Requisition, Purchase Order`.replace('Site Diary / DPR', 'Site diary / DPR'));
+    expect(r.text).toContain(`*${w.project.name}*: Site Diary / DPR, Daily labour report, MR, PO`.replace('Site Diary / DPR', 'Site diary / DPR'));
     expect(r.text).toMatch(/All documents \(PDF\): http.*\/api\/public\/daily-pack\/[\w-]+\.[\w-]+/);
   });
 

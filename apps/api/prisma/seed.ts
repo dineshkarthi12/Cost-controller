@@ -226,6 +226,7 @@ async function main() {
     { key: 'priya.natarajan', name: 'Priya Natarajan', designation: 'Material & Procurement Coordinator', department: 'Cost Control', roles: ['PROCUREMENT_OFFICER', 'STOREKEEPER'], employeeId: 'TRG-1003', skills: ['Procurement', 'Inventory'], responsibilities: 'MR/PR, PO follow-up, GRN, material inspection, stock & consumption, supplier reconciliation' },
     { key: 'suresh.babu', name: 'Suresh Babu', designation: 'Manpower & Daily Reporting Coordinator', department: 'Cost Control', roles: ['HR_COORDINATOR', 'SITE_SUPERVISOR'], employeeId: 'TRG-1004', skills: ['MPR', 'Attendance', 'DPR'], responsibilities: 'MPR, attendance, labour cost, daily site diary, DPR, manpower evidence' },
     { key: 'meena.ramesh', name: 'Meena Ramesh', designation: 'Billing & Commercial Coordinator', department: 'Cost Control', roles: ['BILLING_ENGINEER', 'SUBCONTRACTOR_MANAGER', 'COST_CONTROLLER', 'FINANCE_OFFICER'], employeeId: 'TRG-1005', approvalLimit: L(10), skills: ['RA bills', 'Receivables'], responsibilities: 'Contractor bills, client bills, invoices, retention, payment tracking, cash flow & receivables' },
+    { key: 'sanjay.menon', name: 'Sanjay Menon', designation: 'Procurement Manager', department: 'Procurement', roles: ['PROCUREMENT_MANAGER'], employeeId: 'TRG-1007', skills: ['Vendor management', 'Purchasing'], responsibilities: 'Reviews and approves purchase orders before QS validation and management approval' },
     { key: 'rajesh.iyer', name: 'Rajesh Iyer', designation: 'Project Manager', department: 'Projects', roles: ['PROJECT_MANAGER'], employeeId: 'TRG-2001' },
     { key: 'vikram.shah', name: 'Vikram Shah', designation: 'Project Director', department: 'Management', roles: ['PROJECT_DIRECTOR'], employeeId: 'TRG-2002' },
     { key: 'karthik.s', name: 'Karthik Subramanian', designation: 'Site Engineer', department: 'Site', roles: ['SITE_ENGINEER'], employeeId: 'TRG-3001' },
@@ -439,6 +440,8 @@ async function main() {
   // ───────── Subcontracts ─────────
   const M = await as('meena.ramesh');
   const chain3 = ['rajesh.iyer', 'dinesh.kumar', 'vikram.shah'];
+  // PO: procurement manager → QS validation → management.
+  const poChain = ['sanjay.menon', 'arun.prakash', 'vikram.shah'];
   const subDefs: Array<[string, string, string, string, Array<[string, number, number]>, string, string]> = [
     ['WO-EXC', 'SC-KMR', 'Excavation, shoring & PCC', '02-100', [['B-101', 18000, 320], ['B-102', 900, 4800]], '0', '0'],
     ['WO-RCC', 'SC-BHT', 'RCC frame labour (labour-only)', '03-100', [['B-201', 4200, 3200], ['B-301', 9500, 3800]], CR(0.4), '0.08'],
@@ -518,7 +521,7 @@ async function main() {
     await PR.patch(`${P}/r/purchaseOrders/${po.id}`, { orderDate: d(o.offset + 3), deliveryDate: d(o.offset + 20), paymentTerms: '30 days from invoice', deliveryAddress: 'Riverside Heights, Gate 2' });
     await PR.post(`${P}/r/purchaseOrders/${po.id}/submit`);
     if (o.approvePo === false) return { mr, pr, po };
-    await approve(po.id, chain3);
+    await approve(po.id, poChain);
     const full = await PR.get(`${P}/r/purchaseOrders/${po.id}`);
     for (const [rq, rej, off] of o.receive ?? []) {
       const grn = await PR.post(`${P}/r/grns`, { poId: po.id, storeId: stores.main.id, receivedDate: d(off), deliveryNoteNo: `DN-${Math.abs(off)}`, vehicleNo: 'TN 09 AB 1234', inspectionStatus: 'PASSED', lines: [{ poLineId: full.lines[0].id, receivedQty: String(rq), acceptedQty: String(rq - rej), rejectedQty: String(rej), rejectionReason: rej ? 'Damaged in transit' : undefined, batchNo: `LOT-${Math.abs(off)}` }] });
@@ -537,7 +540,9 @@ async function main() {
   const cement = await procure({ mat: 'CEM-OPC53', qty: 40000, rate: 380, supplier: 'SP-ULT', code: '03-200', offset: -260, receive: [[15000, 0, -240], [15200, 200, -150]], invoice: [[15000, 380, -235], [10000, 380, -140]] });
   await procure({ mat: 'RMC-M30', qty: 9000, rate: 5200, supplier: 'SP-BLD', code: '03-200', offset: -200, receive: [[3000, 0, -170], [2500, 0, -60]], invoice: [[3000, 5200, -165], [2000, 5200, -55]] });
   await procure({ mat: 'TIL-VT600', qty: 20000, rate: 720, supplier: 'SP-CTY', code: '05-100', offset: -20, receive: [], invoice: [] });
-  await procure({ mat: 'BLK-AAC', qty: 60000, rate: 68, supplier: 'SC-BHT', code: '03-400', offset: -10, approvePo: false });
+  // Approved by the procurement manager, now with QS for validation.
+  const withQs = await procure({ mat: 'BLK-AAC', qty: 60000, rate: 68, supplier: 'SC-BHT', code: '03-400', offset: -10, approvePo: false });
+  if (withQs.po) await approve(withQs.po.id, ['sanjay.menon']);
   await procure({ mat: 'ELE-CND25', qty: 15000, rate: 38, supplier: 'SP-CTY', code: '04-100', offset: -6, prOnly: true });
   await procure({ mat: 'AGG-20', qty: 300, rate: 1450, supplier: 'SP-BLD', code: '03-200', offset: -2, mrOnly: true });
   // Exception invoice: billed above received quantity and above PO rate → three-way match exception, pending.

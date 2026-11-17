@@ -77,7 +77,7 @@ export const supplierInvoices: ResourceDef = {
     { name: 'invoiceNo', label: 'Supplier invoice no.', type: 'text', required: true, list: true },
     { name: 'invoiceDate', label: 'Invoice date', type: 'date', required: true, list: true, sortable: true },
     { name: 'dueDate', label: 'Due date', type: 'date', list: true, sortable: true },
-    { name: 'poId', label: 'Purchase order', type: 'ref', ref: 'purchaseOrders', list: true, filter: true, createOnly: true },
+    { name: 'poId', label: 'PO', type: 'ref', ref: 'purchaseOrders', list: true, filter: true, createOnly: true },
     { name: 'costCodeId', label: 'Default cost code', type: 'ref', ref: 'costCodes' },
     { name: 'description', label: 'Description', type: 'textarea', span: 3 },
     { name: 'subtotal', label: 'Net (excl. tax)', type: 'money', readOnly: true, list: true },

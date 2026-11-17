@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Ban, Download, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
-import { RESOURCES, humanize, type FieldDef, type ResourceDef } from '@toprock/shared';
+import { RESOURCES, humanize, lowerLabel, type FieldDef, type ResourceDef } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
 import { formatDate, formatMoney, formatQty } from '../../lib/format';
@@ -23,7 +23,6 @@ export function resourcePath(def: ResourceDef, projectId: string, id?: string) {
 }
 
 /** Lower-cases a label for use mid-sentence, keeping acronyms such as ITP, NCR or RFI. */
-const lowerLabel = (s: string) => s.split(' ').map((w) => (/^[A-Z]{2,}s?$/.test(w) ? w : w.toLowerCase())).join(' ');
 
 export function renderValue(f: FieldDef, rec: Rec, currency = 'INR'): ReactNode {
   const v = rec[f.name];
@@ -135,7 +134,7 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
               </Button>
               {canCreate && (
                 <Button icon={<Plus className="h-4 w-4" />} onClick={() => navigate(`${basePath}/new`)}>
-                  {createLabel ?? `New ${def.label.toLowerCase()}`}
+                  {createLabel ?? `New ${lowerLabel(def.label)}`}
                 </Button>
               )}
             </>
@@ -158,12 +157,12 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
           {filterFields.map((f) =>
             f.type === 'ref' ? (
               <div key={f.name} className="w-48">
-                <RefSelect source={f.ref!} value={state.filters[f.name] || null} placeholder={`All ${f.label.toLowerCase()}`} label={f.label} onChange={(v) => update({ [f.name]: v ?? '' })} />
+                <RefSelect source={f.ref!} value={state.filters[f.name] || null} placeholder={`All ${lowerLabel(f.label)}`} label={f.label} onChange={(v) => update({ [f.name]: v ?? '' })} />
               </div>
             ) : f.type === 'boolean' ? (
               <Select key={f.name} className="w-40" aria-label={f.label} options={[{ value: 'true', label: `${f.label}: yes` }, { value: 'false', label: `${f.label}: no` }]} placeholder={`${f.label}: any`} value={state.filters[f.name]} onChange={(e) => update({ [f.name]: e.target.value })} />
             ) : (
-              <Select key={f.name} className="w-44" aria-label={f.label} options={(f.name === 'status' ? (statusOptions ?? def.statusOptions ?? def.manualStatuses ?? (def.workflow ? ['DRAFT', 'SUBMITTED', 'RETURNED', 'APPROVED', 'REJECTED', 'CANCELLED'] : f.options ?? [])) : (f.options ?? f.suggestions?.map((x) => ({ value: x, label: x })) ?? [])) as Array<string | { value: string; label: string }>} placeholder={`All ${f.label.toLowerCase()}`} value={state.filters[f.name]} onChange={(e) => update({ [f.name]: e.target.value })} />
+              <Select key={f.name} className="w-44" aria-label={f.label} options={(f.name === 'status' ? (statusOptions ?? def.statusOptions ?? def.manualStatuses ?? (def.workflow ? ['DRAFT', 'SUBMITTED', 'RETURNED', 'APPROVED', 'REJECTED', 'CANCELLED'] : f.options ?? [])) : (f.options ?? f.suggestions?.map((x) => ({ value: x, label: x })) ?? [])) as Array<string | { value: string; label: string }>} placeholder={`All ${lowerLabel(f.label)}`} value={state.filters[f.name]} onChange={(e) => update({ [f.name]: e.target.value })} />
             ),
           )}
           <Select
@@ -193,12 +192,12 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
           sort={{ field: state.sort, dir: state.dir }}
           onSort={(field) => update({ sort: field, dir: state.sort === field && state.dir === 'asc' ? 'desc' : 'asc' })}
           pagination={q.data ? { page: q.data.page, pageSize: q.data.pageSize, total: q.data.total, onPage: (p) => update({ page: p }) } : undefined}
-          empty={{ title: `No ${lowerLabel(def.plural)} found`, description: state.q || Object.values(state.filters).some(Boolean) ? 'Try clearing the filters.' : canCreate ? `Create the first ${def.label.toLowerCase()}${def.projectScoped ? ' for this project' : ''}.` : undefined, action: canCreate ? <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => navigate(`${basePath}/new`)}>New {def.label.toLowerCase()}</Button> : undefined }}
+          empty={{ title: `No ${lowerLabel(def.plural)} found`, description: state.q || Object.values(state.filters).some(Boolean) ? 'Try clearing the filters.' : canCreate ? `Create the first ${lowerLabel(def.label)}${def.projectScoped ? ' for this project' : ''}.` : undefined, action: canCreate ? <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => navigate(`${basePath}/new`)}>New {lowerLabel(def.label)}</Button> : undefined }}
           mobileCard={(r) => (
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-navy-800">{renderValue(titleField, r, project?.currency)}</p>
-                <p className="mt-0.5 truncate text-xs text-muted">{listFields.slice(1, 3).map((f) => (f.type === 'ref' ? r._labels?.[f.name] : f.type === 'date' ? formatDate(String(r[f.name] ?? '')) : f.type === 'boolean' ? (r[f.name] ? f.label : `Not ${f.label.toLowerCase()}`) : r[f.name] ? humanize(String(r[f.name])) : null)).filter(Boolean).join(' · ')}</p>
+                <p className="mt-0.5 truncate text-xs text-muted">{listFields.slice(1, 3).map((f) => (f.type === 'ref' ? r._labels?.[f.name] : f.type === 'date' ? formatDate(String(r[f.name] ?? '')) : f.type === 'boolean' ? (r[f.name] ? f.label : `Not ${lowerLabel(f.label)}`) : r[f.name] ? humanize(String(r[f.name])) : null)).filter(Boolean).join(' · ')}</p>
               </div>
               <div className="shrink-0 text-right text-sm">{'status' in r ? <StatusBadge status={String(r.status)} /> : null}</div>
             </div>
@@ -351,7 +350,7 @@ export function ResourceDetail({ resourceKey, basePath, breadcrumbs }: { resourc
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title={confirm === 'submit' ? 'Submit for approval?' : confirm === 'cancel' ? `Cancel this ${def.label.toLowerCase()}?` : `Delete this ${def.label.toLowerCase()}?`}
+        title={confirm === 'submit' ? 'Submit for approval?' : confirm === 'cancel' ? `Cancel this ${lowerLabel(def.label)}?` : `Delete this ${lowerLabel(def.label)}?`}
         message={confirm === 'submit' ? 'The document will be locked and routed to the approvers configured for this document type and amount.' : confirm === 'cancel' ? 'Cancelled documents stay in the register for audit and cannot be reopened.' : 'This permanently removes the draft record.'}
         requireReason={confirm === 'cancel'}
         tone={confirm === 'submit' ? 'primary' : 'danger'}
@@ -407,7 +406,7 @@ export function ResourceCreate({ resourceKey, basePath, initial: initialProp, ti
   if (!can(`${def.area}.manage`)) return <Page><PermissionDenied /></Page>;
   return (
     <Page className="max-w-5xl">
-      <PageHeader breadcrumbs={[{ label: def.plural, to: basePath }, { label: 'New' }]} title={title ?? `New ${def.label.toLowerCase()}`} />
+      <PageHeader breadcrumbs={[{ label: def.plural, to: basePath }, { label: 'New' }]} title={title ?? `New ${lowerLabel(def.label)}`} />
       <Card>
         <ResourceForm
           def={def}

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Router, type Request } from 'express';
-import { RESOURCES, buildResourceSchemas, DEFAULT_EDITABLE, type FieldDef, type ResourceDef } from '@toprock/shared';
+import { RESOURCES, buildResourceSchemas, lowerLabel, DEFAULT_EDITABLE, type FieldDef, type ResourceDef } from '@toprock/shared';
 import { prisma, transaction, type Db, type Tx } from '../lib/prisma.js';
 import { conflict, forbidden, notFound, validationError } from '../lib/errors.js';
 import { toDateOnly } from '../lib/dates.js';
@@ -219,7 +219,7 @@ export async function updateResource(ctx: AccessContext, def: ResourceDef, scope
       throw conflict('This record was changed by someone else. Reload to see the latest version.');
     }
     const editable = editableStatuses(def);
-    if (editable && existing.status && !editable.includes(existing.status)) throw conflict(`A ${def.label.toLowerCase()} in status ${existing.status} cannot be edited`);
+    if (editable && existing.status && !editable.includes(existing.status)) throw conflict(`A ${lowerLabel(def.label)} in status ${existing.status} cannot be edited`);
     const data = convertRow(def.fields, parsed.data) as Record<string, any>;
     if ('status' in data) {
       if (!def.manualStatuses) delete data.status;

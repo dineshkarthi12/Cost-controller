@@ -15,6 +15,7 @@ import { BudgetPage, CashFlowPage, ForecastPage, LedgerPage } from './features/f
 import { InvoiceNewPage, PaymentNewPage, PayablesOverview } from './features/finance/PayablesPages';
 import { MonthEndPage, PeriodDetailPage } from './features/finance/MonthEndPage';
 import { GrnNewPage, RfqDetailPage, RfqListPage } from './features/procurement/ProcurementPages';
+import { PoValidationPage } from './features/procurement/PoValidation';
 import { InventoryPage } from './features/stock/InventoryPage';
 import { ClientBillDetail, ClientBillingPage, ContractorBillDetail, ContractorBillsPage, SubcontractSummary } from './features/commercial/BillingPages';
 import { AttendancePage, EquipmentUtilisation, ProgressPage, SchedulePage, VerificationQueuePage } from './features/site/SitePages';
@@ -72,11 +73,11 @@ const MODULE_TABS: Record<string, TabDef[]> = {
     T('Suppliers & parties', '/materials/parties', 'parties', { listProps: { actions: <ImportButton kind="SUPPLIERS" /> } }),
     T('Supplier rating', '/materials/supplier-rating', undefined, { element: <SupplierRatingPage /> }),
   ],
-  mr: [T('Material requisitions', '/procurement/mr', 'mrs')],
-  pr: [T('Purchase requisitions', '/procurement/pr', 'prs')],
-  po: [T('Purchase orders', '/procurement/po', 'purchaseOrders', { listProps: { statusOptions: ['DRAFT', 'SUBMITTED', 'RETURNED', 'APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED', 'REJECTED'] } })],
-  grn: [T('Goods receipts', '/procurement/grn', 'grns', { createElement: <GrnNewPage /> })],
-  mir: [T('Material inspections', '/procurement/mir', 'mirs')],
+  mr: [T('MR', '/procurement/mr', 'mrs')],
+  pr: [T('PR', '/procurement/pr', 'prs')],
+  po: [T('PO', '/procurement/po', 'purchaseOrders', { listProps: { statusOptions: ['DRAFT', 'SUBMITTED', 'RETURNED', 'APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED', 'REJECTED'] } })],
+  grn: [T('GRN', '/procurement/grn', 'grns', { createElement: <GrnNewPage /> })],
+  mir: [T('MIR', '/procurement/mir', 'mirs')],
   issues: [T('Issues & movements', '/stock/issues', 'materialIssues')],
   inventory: [T('Stock & reconciliation', '/stock', undefined, { element: <InventoryPage /> }), T('Physical counts', '/stock/counts', 'stockCounts')],
   expenses: [T('Expenses', '/expenses', 'expenses')],
@@ -138,6 +139,7 @@ const router = createBrowserRouter([
           { path: '/team', element: <TeamPage /> },
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/evidence', element: <EvidencePage /> },
+          { path: '/po-validation', element: <PoValidationPage /> },
           { path: '/procurement/rfq', element: <RfqListPage /> },
           { path: '/procurement/rfq/:id', element: <RfqDetailPage /> },
           { path: '/subcontractor-bills/:id', element: <ContractorBillDetail /> },
