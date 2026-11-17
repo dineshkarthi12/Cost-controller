@@ -11,6 +11,7 @@ import { Badge, Button, ConfirmDialog, DescriptionList, Dialog, Field, Input, St
 import { RefSelect } from '../../components/forms/RefSelect';
 import type { ExtensionContext, Rec } from './ResourceViews';
 import { MatchCheckBanner } from '../../components/record/MatchCheck';
+import { PoValidationBanner, PoValidationPanel } from '../procurement/PoValidation';
 
 export interface Extension {
   actions?: (ctx: ExtensionContext) => ReactNode;
@@ -935,12 +936,14 @@ export const EXTENSIONS: Record<string, Extension> = {
   purchaseOrders: {
     actions: (ctx) => <PoActions ctx={ctx} />,
     panels: (ctx) => [
+      { value: 'validation', label: 'QS validation', render: () => <PoValidationPanel projectId={ctx.projectId} poId={String(ctx.record.id)} onChanged={ctx.refetch} /> },
       { value: 'recon', label: 'Receipts & invoices', render: () => <PoReconciliation ctx={ctx} /> },
       { value: 'budget', label: 'Budget check', render: () => <BudgetCheckPanel record={ctx.record} /> },
       { value: 'amendments', label: 'Amendments', render: () => <PoRevisions ctx={ctx} /> },
     ],
     banner: (ctx) => (
       <>
+        <PoValidationBanner projectId={ctx.projectId} poId={String(ctx.record.id)} onChanged={ctx.refetch} />
         {['DRAFT', 'SUBMITTED', 'RETURNED'].includes(String(ctx.record.status)) && <Notice>A PO becomes a commitment only when approved. Issuing a PO is not cost.</Notice>}
         <MatchCheckBanner docType="PO" entityId={String(ctx.record.id)} />
       </>

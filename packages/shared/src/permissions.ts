@@ -55,6 +55,7 @@ export const SPECIAL_PERMISSIONS = {
   'import.manage': 'Run data imports',
   'workreport.submit': 'Write a daily work report (office QS / estimation team)',
   'workreport.review': 'Review the team’s daily work reports',
+  'po.validate': 'Validate purchase orders against the approved MR / PR quantities (QS validation step)',
 } as const;
 
 export type Permission = `${PermissionArea}.${PermissionAction}` | keyof typeof SPECIAL_PERMISSIONS;
@@ -132,7 +133,7 @@ export const DEFAULT_ROLES: RoleTemplate[] = [
     code: 'QUANTITY_SURVEYOR',
     name: 'Quantity Surveyor',
     description: 'BOQ, takeoff, measurements, bills and variations',
-    permissions: [...allView(), ...manage('boq', 'measurement', 'subbill', 'clientbill', 'variation', 'task', 'evidence'), ...approve('measurement'), 'report.export', 'import.manage', 'workreport.submit'],
+    permissions: [...allView(), ...manage('boq', 'measurement', 'subbill', 'clientbill', 'variation', 'task', 'evidence'), ...approve('measurement'), 'po.validate', 'report.export', 'import.manage', 'workreport.submit'],
   },
   {
     code: 'ESTIMATOR',
@@ -180,6 +181,12 @@ export const DEFAULT_ROLES: RoleTemplate[] = [
     name: 'Procurement Officer',
     description: 'PR, RFQ, quotations and purchase orders',
     permissions: [...view('project', 'task', 'material', 'receiving', 'stock', 'costcode', 'budget', 'report', 'payable'), ...manage('procurement', 'requisition', 'material', 'task'), 'report.export'],
+  },
+  {
+    code: 'PROCUREMENT_MANAGER',
+    name: 'Procurement Manager',
+    description: 'Leads purchasing: reviews and approves POs before QS validation and management approval',
+    permissions: [...view('project', 'task', 'material', 'receiving', 'stock', 'costcode', 'budget', 'boq', 'report', 'payable'), ...manage('procurement', 'requisition', 'material', 'task'), ...approve('procurement', 'requisition'), 'report.export'],
   },
   {
     code: 'SUBCONTRACTOR_MANAGER',

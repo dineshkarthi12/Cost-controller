@@ -8,6 +8,7 @@ import { notify } from './notifications.js';
 import { setRegisterStatus } from './register.js';
 import type { DocHandler, WorkflowEntity } from './handlers/types.js';
 import { assertMatchApprovable } from './matchCheck.js';
+import { assertQsValidatable } from './poLineCheck.js';
 
 const handlers = new Map<string, DocHandler>();
 
@@ -25,7 +26,13 @@ export function allHandlers() {
   return [...handlers.values()];
 }
 
-interface ResolvedStep {
+/** The step of the PO workflow where the QS checks the PO against the approved MR / PR quantities. */
+export const QS_ROLE = 'QUANTITY_SURVEYOR';
+export function isQsValidationStep(docType: string, step: { approverRoleCode: string | null } | undefined) {
+  return docType === 'PO' && step?.approverRoleCode === QS_ROLE;
+}
+
+export interface ResolvedStep {
   stepNo: number;
   name: string;
   approverRoleCode: string | null;
@@ -99,7 +106,7 @@ export async function eligibility(db: Db, ctx: AccessContext, req: ApprovalReque
   const h = getHandler(req.docType);
   const step = currentStep(req);
   const approvers = await stepApprovers(db, ctx.orgId, req.projectId, step);
-  const hasPerm = can(ctx, `${h.area}.approve`, req.projectId);
+  const hasPerm = can(ctx, `${h.area}.approve`, req.projectId) || (isQsValidationStep(req.docType, step) && can(ctx, 'po.validate', req.projectId));
   if (approvers.includes(ctx.user.id)) {
     if (!hasPerm) return { ok: false, reason: `Missing permission ${h.area}.approve` };
     return { ok: true };
@@ -203,6 +210,8 @@ export async function decide(ctx: AccessContext, requestId: string, decision: De
     const e = await loadEntity(tx, h, req.entityId);
     // MR / PR / PO: compare with the BOM, source document, quotation and budget before anyone approves.
     if (decision === 'APPROVE') {
+      // QS validation step of a PO: lines beyond the approved MR / PR quantity need a reason.
+      if (isQsValidationStep(req.docType, step)) await assertQsValidatable(tx, e.id, comment);
       const match = await assertMatchApprovable(tx, ctx.orgId, req.docType, e.id, comment);
       if (match && match.status !== 'MATCH')
         await audit(tx, ctx, { action: 'MATCH_CHECK_OVERRIDE', entityType: h.model, entityId: e.id, projectId: e.projectId, summary: `${req.title} approved at ${step.name} with differences: ${match.summary}`, reason: comment, after: { status: match.status, mode: match.mode, attachments: match.attachments, counts: match.counts } });

@@ -15,6 +15,7 @@ import { BudgetPage, CashFlowPage, ForecastPage, LedgerPage } from './features/f
 import { InvoiceNewPage, PaymentNewPage, PayablesOverview } from './features/finance/PayablesPages';
 import { MonthEndPage, PeriodDetailPage } from './features/finance/MonthEndPage';
 import { GrnNewPage, RfqDetailPage, RfqListPage } from './features/procurement/ProcurementPages';
+import { PoValidationPage } from './features/procurement/PoValidation';
 import { InventoryPage } from './features/stock/InventoryPage';
 import { ClientBillDetail, ClientBillingPage, ContractorBillDetail, ContractorBillsPage, SubcontractSummary } from './features/commercial/BillingPages';
 import { AttendancePage, EquipmentUtilisation, ProgressPage, SchedulePage, VerificationQueuePage } from './features/site/SitePages';
@@ -138,6 +139,7 @@ const router = createBrowserRouter([
           { path: '/team', element: <TeamPage /> },
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/evidence', element: <EvidencePage /> },
+          { path: '/po-validation', element: <PoValidationPage /> },
           { path: '/procurement/rfq', element: <RfqListPage /> },
           { path: '/procurement/rfq/:id', element: <RfqDetailPage /> },
           { path: '/subcontractor-bills/:id', element: <ContractorBillDetail /> },

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { app, approveAll, day, PASSWORD, prisma, setupWorld, type World } from './helpers.js';
+import { app, approveAll, day, PO_CHAIN, PASSWORD, prisma, setupWorld, type World } from './helpers.js';
 
 /**
  * Purchase match check (ENFORCE, the production default): MR / PR / PO lines are compared with the BOM,
@@ -36,8 +36,8 @@ async function mr(materialId: string, qty: string, unit = 'BAG') {
   return m;
 }
 
-async function inboxRow(entityId: string) {
-  const inbox: any[] = await w.c.pm.ok.get('/approvals/inbox');
+async function inboxRow(entityId: string, who: 'pm' | 'procm' = 'pm') {
+  const inbox: any[] = await w.c[who].ok.get('/approvals/inbox');
   return inbox.find((x) => x.entityId === entityId);
 }
 
@@ -163,8 +163,8 @@ describe('purchase match check', () => {
 
     await setLine('40', '1500');
     await w.c.proc.ok.post(`${w.P}/r/purchaseOrders/${po.id}/submit`);
-    expect((await inboxRow(po.id)).match.status).toBe('MATCH');
-    await approveAll(w, po.id, ['pm'], '');
+    expect((await inboxRow(po.id, 'procm')).match.status).toBe('MATCH');
+    await approveAll(w, po.id, PO_CHAIN, '');
     expect((await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: po.id } })).status).toBe('APPROVED');
   });
 

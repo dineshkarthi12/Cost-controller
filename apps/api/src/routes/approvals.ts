@@ -9,6 +9,7 @@ import { accessibleProjectIds, assertProjectAccess } from '../services/access.js
 import { decide, eligibility, getHandler, loadEntity, requestHistory, withdraw } from '../services/workflow.js';
 import { audit } from '../services/audit.js';
 import { isMatchDocType, matchCheck } from '../services/matchCheck.js';
+import { poValidationQueue } from '../services/poValidation.js';
 
 /** Short match-check result for an inbox row (MR / PR / PO only). */
 async function matchSummary(orgId: string, docType: string, entityId: string) {
@@ -92,6 +93,12 @@ approvalsRouter.get('/history', async (req, res) => {
   const e = await loadEntity(prisma, h, entityId);
   await assertProjectAccess(prisma, ctx, e.projectId);
   res.json(await requestHistory(prisma, docType, entityId));
+});
+
+/** PO validation queue: POs at the QS validation step (?scope=all: every pending PO with its step). */
+approvalsRouter.get('/po-validation', async (req, res) => {
+  const ctx = ctxOf(req);
+  res.json(await poValidationQueue(prisma, ctx, req.query.scope === 'all' ? 'all' : 'qs'));
 });
 
 approvalsRouter.get('/:id', async (req, res) => {

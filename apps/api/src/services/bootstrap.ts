@@ -16,6 +16,16 @@ interface StepSpec {
   required?: number;
 }
 
+/** Name of the QS validation step of the PO workflow. */
+export const QS_VALIDATION_STEP = 'QS validation';
+
+/** The PO chain before the QS validation step was introduced; organisations still on it are moved to the new default. */
+const PREVIOUS_PO_WORKFLOW: StepSpec[] = [
+  { name: 'Project manager approval', role: 'PROJECT_MANAGER', min: undefined },
+  { name: 'Cost control review', role: 'COST_CONTROL_LEAD', min: String(10 * 100_000) },
+  { name: 'Project director approval', role: 'PROJECT_DIRECTOR', min: String(10_000_000) },
+];
+
 /** Default approval chains (configurable in Settings → Workflows). */
 export const DEFAULT_WORKFLOWS: Record<string, StepSpec[]> = {
   ESTIMATE: [
@@ -29,10 +39,11 @@ export const DEFAULT_WORKFLOWS: Record<string, StepSpec[]> = {
     { name: 'Project manager approval', role: 'PROJECT_MANAGER', sla: 24 },
     { name: 'Cost control budget check', role: 'COST_CONTROL_LEAD', min: L(5), sla: 24 },
   ],
+  // Raised by procurement → procurement manager → QS validates each line against the approved MR / PR → management.
   PO: [
-    { name: 'Project manager approval', role: 'PROJECT_MANAGER', sla: 24, esc: 'PROJECT_DIRECTOR' },
-    { name: 'Cost control review', role: 'COST_CONTROL_LEAD', min: L(10), sla: 24 },
-    { name: 'Project director approval', role: 'PROJECT_DIRECTOR', min: CR(1), sla: 48 },
+    { name: 'Procurement manager approval', role: 'PROCUREMENT_MANAGER', sla: 24, esc: 'PROJECT_DIRECTOR' },
+    { name: QS_VALIDATION_STEP, role: 'QUANTITY_SURVEYOR', sla: 24, esc: 'COST_CONTROL_LEAD' },
+    { name: 'Management approval', role: 'PROJECT_DIRECTOR', sla: 48 },
   ],
   PO_AMENDMENT: [
     { name: 'Project manager approval', role: 'PROJECT_MANAGER' },
@@ -141,6 +152,26 @@ export async function bootstrapOrganisation(db: Db, args: { code: string; name: 
       },
     });
   }
+  await upgradePoWorkflow(db, org.id);
   await ensureStandardNorms(db, org.id);
   return org;
+}
+
+const stepSpec = (steps: StepSpec[], i: number, db: { name: string; approverRoleCode: string | null; minAmount: unknown }) => {
+  const s = steps[i];
+  const min = db.minAmount === null ? undefined : String(Number(db.minAmount));
+  return s && s.name === db.name && s.role === db.approverRoleCode && (s.min === undefined ? min === undefined || min === '0' : min === String(Number(s.min)));
+};
+
+/**
+ * Moves an organisation whose PO workflow is still the previous default (PM → cost control ≥ 10 L → director ≥ 1 Cr)
+ * to the current default (procurement manager → QS validation → management, for every PO). A workflow an
+ * administrator changed is left alone. Requests already pending keep the steps they were submitted with.
+ */
+export async function upgradePoWorkflow(db: Db, orgId: string) {
+  const def = await db.workflowDefinition.findFirst({ where: { orgId, projectId: null, docType: 'PO' }, include: { steps: { orderBy: { stepNo: 'asc' } } } });
+  if (!def || def.steps.length !== PREVIOUS_PO_WORKFLOW.length || !def.steps.every((s, i) => stepSpec(PREVIOUS_PO_WORKFLOW, i, s))) return false;
+  await db.workflowStep.deleteMany({ where: { definitionId: def.id } });
+  await db.workflowStep.createMany({ data: DEFAULT_WORKFLOWS.PO.map((s, i) => ({ definitionId: def.id, stepNo: i + 1, name: s.name, approverRoleCode: s.role, minAmount: s.min ?? null, maxAmount: s.max ?? null, slaHours: s.sla ?? 48, escalateToRoleCode: s.esc ?? null, requiredApprovals: s.required ?? 1 })) });
+  return true;
 }
