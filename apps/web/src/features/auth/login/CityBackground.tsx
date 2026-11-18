@@ -3,7 +3,7 @@
  *  - intro: the city is drawn as a blueprint, then rises into the finished image column by column
  *    (content sliding up behind a glowing front), callouts and height labels fading in as it passes;
  *  - then: teal tower and orange building glow, lit windows twinkle, a light sweeps the ground plan,
- *    the image zooms very slowly and follows the pointer a little.
+ *    and the image follows the pointer very slightly.
  * Everything runs on requestAnimationFrame; with reduced motion the finished image is shown, still.
  */
 import { useEffect, useRef } from 'react';
@@ -105,8 +105,8 @@ export function CityBackground({ reducedMotion }: { reducedMotion: boolean }) {
         if (stage.current && !reducedMotion) {
           pointer.x += (pointer.tx - pointer.x) * 0.05;
           pointer.y += (pointer.ty - pointer.y) * 0.05;
-          const z = 1 + 0.035 * (0.5 - 0.5 * Math.cos((t / 40) * Math.PI * 2));
-          stage.current.style.transform = `translate(${-pointer.x * 7}px, ${-pointer.y * 5}px) scale(${z})`;
+          // Small pointer parallax only: the artwork has to stay under the cards it was made for.
+          stage.current.style.transform = `translate(${-pointer.x * 2}px, ${-pointer.y * 1.5}px)`;
         }
 
         if (t < introEnd) {

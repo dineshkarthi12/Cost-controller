@@ -50,9 +50,9 @@ export function LoginScreen(p: LoginScreenProps) {
             TOPROCK GLOBAL · <span>Cost Control &amp; Estimation</span>
           </p>
           <h2 className="login-title">
-            Every project. Every quantity.
+            Plan it. Build it.
             <br />
-            Every rupee.
+            Control it.
             <span className="login-title-accent">Measured. Estimated. Controlled.</span>
           </h2>
           <p className="login-desc">From BOQ and quantity takeoff to budgets, procurement and actual costs — complete construction cost visibility in one place.</p>
