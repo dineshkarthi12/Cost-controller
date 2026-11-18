@@ -1,23 +1,11 @@
 /**
- * TOPROCK GLOBAL login page: marketing copy on the left, the sign-in card on the right, and a real-time 3D
- * architectural city behind both. The 3D scene is code-split and loaded after the form, so signing in is
- * never held up by it; without WebGL (or with reduced motion) the page still works, with a static or
- * still city.
+ * TOPROCK GLOBAL login page: marketing copy on the left, the sign-in card on the right, and the animated
+ * city artwork behind both (see CityBackground). The form never waits for the background.
  */
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { CityBackground } from './CityBackground';
 import './login.css';
-
-const CityScene = lazy(() => import('./CityScene'));
-
-function hasWebGL() {
-  try {
-    const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl'));
-  } catch {
-    return false;
-  }
-}
 
 function useMedia(query: string) {
   const [match, setMatch] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches);
@@ -46,20 +34,15 @@ export interface LoginScreenProps {
 export function LoginScreen(p: LoginScreenProps) {
   const reducedMotion = useMedia('(prefers-reduced-motion: reduce)');
   const desktop = useMedia('(min-width: 1024px)');
-  const [webgl] = useState(() => typeof window !== 'undefined' && hasWebGL());
   const submit = (e: FormEvent) => {
     e.preventDefault();
     p.onSubmit();
   };
   return (
     <div className="login-root">
-      {webgl && (
-        <div className="login-scene">
-          <Suspense fallback={null}>
-            <CityScene reducedMotion={reducedMotion} showLabels={desktop} />
-          </Suspense>
-        </div>
-      )}
+      <div className="login-scene">
+        <CityBackground reducedMotion={reducedMotion} />
+      </div>
       <div className="login-shade" />
       <div className={desktop ? undefined : 'login-wrap-mobile'}>
         <section className="login-hero" aria-label="TOPROCK GLOBAL Cost Control">
