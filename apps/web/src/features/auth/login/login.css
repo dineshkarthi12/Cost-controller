@@ -1,5 +1,11 @@
-/* TOPROCK login: HTML layer over the real-time 3D city (positions taken from the 16:9 reference design). */
+/*
+ * TOPROCK login: HTML over the city artwork (1672 × 941). On desktop the artwork spans the full width and
+ * --u is one artwork pixel, so the headline, feature cards and sign-in card sit exactly where the artwork
+ * expects them on any screen shape. A taller screen shows more sky above; a wider one crops the bottom.
+ */
 .login-root {
+  --u: calc(100vw / 1672);
+  --top: max(0px, calc(100vh - 100vw * 941 / 1672));
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -14,16 +20,15 @@
   z-index: 0;
   isolation: isolate;
 }
-/* The artwork is 16:9; it always covers the screen, like background-size: cover. */
 .city-stage {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: max(100vw, calc(100vh * 1672 / 941));
+  left: 0;
+  top: var(--top);
+  width: 100vw;
   aspect-ratio: 1672 / 941;
-  translate: -50% -50%;
-  transform-origin: 46% 52%;
   will-change: transform;
+  -webkit-mask: linear-gradient(180deg, transparent 0, #000 4%);
+  mask: linear-gradient(180deg, transparent 0, #000 4%);
 }
 .city-layer {
   position: absolute;
@@ -64,13 +69,13 @@ img.city-layer {
 .login-hero {
   position: absolute;
   z-index: 2;
-  left: 3.85vw;
-  top: 12.4vh;
-  width: 42vw;
+  left: calc(65 * var(--u));
+  top: calc(var(--top) + 116 * var(--u));
+  width: calc(720 * var(--u));
   pointer-events: none;
 }
 .login-kicker {
-  font-size: clamp(11px, 0.92vw, 16px);
+  font-size: max(10px, calc(15.5 * var(--u)));
   letter-spacing: 0.2em;
   font-weight: 600;
   text-transform: uppercase;
@@ -80,15 +85,16 @@ img.city-layer {
   color: #9fd2ff;
 }
 .login-title {
-  margin-top: 2.2vh;
-  font-size: clamp(26px, 2.4vw, 46px);
-  line-height: 1.13;
+  margin-top: calc(14 * var(--u));
+  font-size: max(22px, calc(39.5 * var(--u)));
+  line-height: 1.12;
   font-weight: 700;
   letter-spacing: -0.012em;
   color: #fff;
 }
 .login-title-accent {
   display: block;
+  white-space: nowrap;
   margin-top: 0.12em;
   background: linear-gradient(90deg, #4fe0d6 0%, #36c9cf 55%, #5ac8f0 100%);
   -webkit-background-clip: text;
@@ -96,86 +102,103 @@ img.city-layer {
   color: transparent;
 }
 .login-desc {
-  margin-top: 1.1vh;
-  max-width: 30vw;
-  font-size: clamp(13px, 1.06vw, 19px);
-  line-height: 1.42;
+  margin-top: calc(10 * var(--u));
+  max-width: calc(488 * var(--u));
+  font-size: max(12px, calc(17.5 * var(--u)));
+  line-height: 1.34;
   color: #c8d5ea;
 }
+/* Feature cards sit exactly on the cards of the artwork (404–488 px down, 61 / 282 / 482 px across). */
 .login-features {
+  position: absolute;
+  left: calc(-4 * var(--u));
+  top: calc(288 * var(--u));
   display: flex;
-  gap: 1.25vw;
-  margin-top: 2.5vh;
+  gap: calc(10 * var(--u));
 }
 .login-feature {
-  padding: 1.15vh 1.25vw 1.25vh;
-  border-radius: 16px;
-  background: rgba(10, 32, 71, 0.55);
-  border: 1px solid rgba(140, 178, 232, 0.38);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px -14px rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(84 * var(--u));
+  padding: calc(8 * var(--u)) calc(20 * var(--u));
+  border-radius: calc(16 * var(--u));
+  background: linear-gradient(180deg, #13305f 0%, #0c2249 100%);
+  border: 1px solid rgba(140, 178, 232, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 30px -14px rgba(0, 0, 0, 0.6);
+}
+.login-feature:nth-child(1) {
+  width: calc(211 * var(--u));
+}
+.login-feature:nth-child(2) {
+  width: calc(190 * var(--u));
+}
+.login-feature:nth-child(3) {
+  width: calc(198 * var(--u));
 }
 .login-feature b {
   display: block;
-  font-size: clamp(15px, 1.22vw, 22px);
+  font-size: max(13px, calc(20.5 * var(--u)));
   font-weight: 650;
   color: #fff;
 }
 .login-feature small {
   display: block;
   margin-top: 0.25em;
-  font-size: clamp(11px, 0.86vw, 15px);
+  font-size: max(10px, calc(14 * var(--u)));
   color: #c2cfe6;
 }
 
+/* Sign-in card: covers the card area of the artwork (1180–1612 px across, from 169 px down). */
 .login-card {
   position: absolute;
   z-index: 3;
-  right: 3.9vw;
-  top: 18.7vh;
-  width: clamp(360px, 25.2vw, 470px);
-  padding: clamp(22px, 1.95vw, 36px) clamp(24px, 2.05vw, 38px);
-  border-radius: 24px;
+  right: calc(60 * var(--u));
+  top: calc(var(--top) + 169 * var(--u));
+  width: max(360px, calc(432 * var(--u)));
+  min-height: calc(548 * var(--u));
+  padding: max(22px, calc(34 * var(--u))) max(24px, calc(35 * var(--u)));
+  border-radius: max(18px, calc(24 * var(--u)));
   color: #16213a;
   background: rgba(255, 255, 255, 0.975);
   box-shadow: 0 30px 80px -24px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 .login-logo {
   display: block;
-  width: clamp(120px, 8.6vw, 160px);
+  width: max(120px, calc(140 * var(--u)));
   height: auto;
   margin: 0 auto;
 }
 .login-card h1 {
-  margin-top: clamp(14px, 2.1vh, 26px);
-  font-size: clamp(21px, 1.5vw, 27px);
+  margin-top: max(14px, calc(26 * var(--u)));
+  font-size: max(21px, calc(26 * var(--u)));
   font-weight: 650;
   letter-spacing: -0.01em;
 }
 .login-card .login-sub {
   margin-top: 2px;
-  font-size: clamp(13px, 0.9vw, 16px);
+  font-size: max(13px, calc(15.5 * var(--u)));
   color: #5b6475;
 }
 .login-field {
-  margin-top: clamp(12px, 1.7vh, 20px);
+  margin-top: max(12px, calc(20 * var(--u)));
 }
 .login-field label {
   display: block;
   margin-bottom: 6px;
-  font-size: clamp(12.5px, 0.86vw, 15px);
+  font-size: max(12.5px, calc(14.5 * var(--u)));
   font-weight: 600;
   color: #22304b;
 }
 .login-field input {
   width: 100%;
-  height: clamp(42px, 4.7vh, 50px);
-  padding: 0 14px;
-  border-radius: 10px;
+  height: max(42px, calc(46 * var(--u)));
+  padding: 0 max(12px, calc(14 * var(--u)));
+  border-radius: max(9px, calc(10 * var(--u)));
   border: 1px solid #d5dce8;
   background: #fff;
   font: inherit;
-  font-size: clamp(14px, 0.92vw, 16px);
+  font-size: max(14px, calc(15.5 * var(--u)));
   color: #16213a;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
@@ -189,8 +212,8 @@ img.city-layer {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: clamp(12px, 1.7vh, 18px);
-  font-size: clamp(12.5px, 0.86vw, 15px);
+  margin-top: max(12px, calc(17 * var(--u)));
+  font-size: max(12.5px, calc(14.5 * var(--u)));
 }
 .login-row label {
   display: flex;
@@ -217,12 +240,12 @@ img.city-layer {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  height: clamp(44px, 5vh, 52px);
-  margin-top: clamp(16px, 2.3vh, 24px);
+  height: max(44px, calc(48 * var(--u)));
+  margin-top: max(16px, calc(24 * var(--u)));
   border: 0;
   border-radius: 10px;
   font: inherit;
-  font-size: clamp(15px, 0.98vw, 17px);
+  font-size: max(15px, calc(16.5 * var(--u)));
   font-weight: 600;
   color: #fff;
   background: linear-gradient(135deg, #1f5fbf 0%, #123f8f 55%, #0b2a6b 100%);
@@ -249,9 +272,9 @@ img.city-layer {
   font-size: 13.5px;
 }
 .login-foot {
-  margin-top: clamp(14px, 2.1vh, 22px);
+  margin-top: max(14px, calc(22 * var(--u)));
   text-align: center;
-  font-size: clamp(12px, 0.8vw, 14px);
+  font-size: max(12px, calc(13.5 * var(--u)));
   color: #7a8498;
 }
 
@@ -259,6 +282,19 @@ img.city-layer {
 @media (max-width: 1023px) {
   .login-root {
     overflow-y: auto;
+  }
+  .city-stage {
+    left: 50%;
+    top: 50%;
+    width: max(100vw, calc(100vh * 1672 / 941));
+    translate: -44% -50%;
+    -webkit-mask: none;
+    mask: none;
+  }
+  .login-card {
+    min-height: 0;
+    padding: 24px;
+    border-radius: 20px;
   }
   .login-hero {
     position: relative;
@@ -276,6 +312,9 @@ img.city-layer {
     margin-top: 10px;
     font-size: 20px;
     line-height: 1.2;
+  }
+  .login-title-accent {
+    white-space: normal;
   }
   .login-desc,
   .login-features {
