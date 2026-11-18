@@ -81,6 +81,32 @@ async function approve(entityId: string, approvers: string[], comment = 'Approve
   }
 }
 
+/**
+ * Demo data seeded before the QS validation step: adds the procurement manager to Riverside Heights and moves
+ * POs still pending on the old chain onto procurement → QS → management, approved by the procurement manager
+ * so they wait with QS (as on the PO validation page). Never stops the deployment: problems are only logged.
+ */
+async function upgradeDemoPoFlow(orgId: string, projectId: string) {
+  try {
+    const pm = await createUser(orgId, { key: 'sanjay.menon', name: 'Sanjay Menon', designation: 'Procurement Manager', department: 'Procurement', roles: ['PROCUREMENT_MANAGER'], employeeId: 'TRG-1007', skills: ['Vendor management', 'Purchasing'], responsibilities: 'Reviews and approves purchase orders before QS validation and management approval' });
+    await prisma.projectMember.upsert({ where: { projectId_userId: { projectId, userId: pm.id } }, create: { projectId, userId: pm.id, projectRole: 'Procurement Manager' }, update: {} });
+    const def = await prisma.workflowDefinition.findFirst({ where: { orgId, projectId: null, docType: 'PO', isActive: true }, include: { steps: { orderBy: { stepNo: 'asc' } } } });
+    if (!def?.steps.some((s) => s.approverRoleCode === 'QUANTITY_SURVEYOR')) return;
+    const steps = def.steps.map((s) => ({ stepNo: s.stepNo, name: s.name, approverRoleCode: s.approverRoleCode, approverUserId: s.approverUserId, requiredApprovals: s.requiredApprovals, slaHours: s.slaHours, escalateToRoleCode: s.escalateToRoleCode }));
+    const pending = await prisma.approvalRequest.findMany({ where: { orgId, projectId, docType: 'PO', status: 'PENDING' } });
+    let moved = 0;
+    for (const r of pending) {
+      if ((r.steps as Array<{ approverRoleCode?: string | null }>).some((s) => s.approverRoleCode === 'QUANTITY_SURVEYOR')) continue;
+      await prisma.approvalRequest.update({ where: { id: r.id }, data: { definitionId: def.id, steps: steps as never, currentStepNo: steps[0].stepNo, stepStartedAt: new Date(), escalatedAt: null } });
+      await approve(r.entityId, ['sanjay.menon'], 'Approved by procurement');
+      moved++;
+    }
+    if (moved) console.log(`✔ ${moved} pending demo PO(s) moved to procurement → QS → management (now with QS)`);
+  } catch (e) {
+    console.warn(`⚠ Demo PO validation upgrade skipped: ${(e as Error).message}`);
+  }
+}
+
 async function createUser(orgId: string, u: { key: string; email?: string; name: string; designation: string; department: string; roles: string[]; employeeId: string; approvalLimit?: string | null; skills?: string[]; responsibilities?: string }) {
   const roles = await prisma.role.findMany({ where: { orgId, code: { in: u.roles } } });
   const email = u.email ?? `${u.key}@${DOMAIN}`;
@@ -213,6 +239,7 @@ async function main() {
     // Demo databases seeded before the BOM existed: add it, so the purchase match check has something to check.
     const rh = await prisma.project.findFirst({ where: { orgId: org.id, code: 'RH', isDemo: true }, select: { id: true } });
     if (rh && !(await prisma.bomItem.count({ where: { projectId: rh.id } })) && (await seedRiversideBom(org.id, rh.id))) console.log('✔ Riverside Heights BOM added to the existing demo data');
+    if (rh) await upgradeDemoPoFlow(org.id, rh.id);
     const removed = await removeGeneratedDemoPhotos(org.id);
     if (removed) console.log(`✔ ${removed} generated demo site photo(s) removed; uploaded photos kept`);
     console.log('Demo data already present — skipping. Run `npm run db:reset` to rebuild.');

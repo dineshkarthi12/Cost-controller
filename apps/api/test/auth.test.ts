@@ -31,6 +31,15 @@ describe('authentication', () => {
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Lax/i);
     expect(JSON.stringify(r.body)).not.toMatch(/passwordHash|scrypt/);
+    expect(cookie).toMatch(/Max-Age=/i); // "keep me signed in" is the default
+  });
+
+  it('without "keep me signed in" the cookie ends when the browser closes', async () => {
+    const r = await request(app).post('/api/auth/login').set('X-Requested-With', 'toprock').send({ email: w.users.pm.email, password: PASSWORD, remember: false });
+    expect(r.status).toBe(200);
+    const cookie = String(r.headers['set-cookie']);
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).not.toMatch(/Max-Age=|Expires=/i);
   });
 
   it('locks the account after 5 failed attempts, even for the right password', async () => {

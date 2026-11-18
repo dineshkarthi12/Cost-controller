@@ -18,8 +18,9 @@ export const authRouter = Router();
 
 const limiter = rateLimit({ windowMs: 15 * 60_000, limit: config.relaxedLimits ? 10_000 : 20, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many attempts. Try again in a few minutes.' } } });
 
-function cookieOpts(maxAgeMs: number) {
-  return { httpOnly: true, secure: config.cookieSecure, sameSite: 'lax' as const, path: '/', maxAge: maxAgeMs };
+/** Without "keep me signed in" the cookie lasts until the browser closes (the session itself still expires on time). */
+function cookieOpts(maxAgeMs: number, remember = true) {
+  return { httpOnly: true, secure: config.cookieSecure, sameSite: 'lax' as const, path: '/', ...(remember ? { maxAge: maxAgeMs } : {}) };
 }
 
 async function startSession(userId: string, ip: string | undefined, ua: string | undefined, mfaPending: boolean) {
@@ -32,7 +33,7 @@ async function startSession(userId: string, ip: string | undefined, ua: string |
 const MAX_FAILED = 5;
 
 authRouter.post('/login', limiter, async (req, res) => {
-  const { email, password } = parseBody(z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200) }), req.body);
+  const { email, password, remember } = parseBody(z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200), remember: z.boolean().default(true) }), req.body);
   const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
   const generic = unauthorized('Invalid email or password');
   if (!user || user.status !== 'ACTIVE') {
@@ -49,7 +50,7 @@ authRouter.post('/login', limiter, async (req, res) => {
   }
   await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
   const { token, ttl } = await startSession(user.id, req.ip, req.get('user-agent'), user.mfaEnabled);
-  res.cookie(config.cookieName, token, cookieOpts(ttl));
+  res.cookie(config.cookieName, token, cookieOpts(ttl, remember));
   if (user.mfaEnabled) return res.json({ mfaRequired: true });
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await audit(prisma, { orgId: user.orgId, ip: req.ip, userAgent: req.get('user-agent') }, { action: 'LOGIN', entityType: 'user', entityId: user.id, summary: `${user.email} signed in` });
@@ -57,7 +58,7 @@ authRouter.post('/login', limiter, async (req, res) => {
 });
 
 authRouter.post('/mfa/verify', limiter, async (req, res) => {
-  const { code } = parseBody(z.object({ code: z.string().regex(/^\d{6}$/) }), req.body);
+  const { code, remember } = parseBody(z.object({ code: z.string().regex(/^\d{6}$/), remember: z.boolean().default(true) }), req.body);
   const token = req.cookies?.[config.cookieName];
   if (!token) throw unauthorized();
   const session = await prisma.session.findUnique({ where: { tokenHash: sha256(token) }, include: { user: true } });
@@ -65,7 +66,7 @@ authRouter.post('/mfa/verify', limiter, async (req, res) => {
   if (!verifyTotp(session.user.mfaSecret, code)) throw unauthorized('Invalid verification code');
   await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
   const fresh = await startSession(session.userId, req.ip, req.get('user-agent'), false);
-  res.cookie(config.cookieName, fresh.token, cookieOpts(fresh.ttl));
+  res.cookie(config.cookieName, fresh.token, cookieOpts(fresh.ttl, remember));
   await prisma.user.update({ where: { id: session.userId }, data: { lastLoginAt: new Date() } });
   await audit(prisma, { orgId: session.user.orgId, ip: req.ip }, { action: 'LOGIN', entityType: 'user', entityId: session.userId, summary: `${session.user.email} signed in (MFA)` });
   res.json({ ok: true });
@@ -188,7 +189,7 @@ authRouter.post('/mfa/setup', requireAuth, async (req, res) => {
 
 authRouter.post('/mfa/enable', requireAuth, async (req, res) => {
   const ctx = ctxOf(req);
-  const { code } = parseBody(z.object({ code: z.string().regex(/^\d{6}$/) }), req.body);
+  const { code, remember } = parseBody(z.object({ code: z.string().regex(/^\d{6}$/), remember: z.boolean().default(true) }), req.body);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: ctx.user.id } });
   if (!user.mfaSecret || !verifyTotp(user.mfaSecret, code)) throw validationError('Invalid verification code');
   await prisma.user.update({ where: { id: user.id }, data: { mfaEnabled: true } });
