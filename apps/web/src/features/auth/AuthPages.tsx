@@ -1,13 +1,14 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { KeyRound, LogIn, ShieldCheck } from 'lucide-react';
+import { KeyRound, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime } from '../../lib/format';
 import { Button, Card, Field, Input, Badge } from '../../components/ui';
 import { Page, PageHeader } from '../../components/layout/AppShell';
+import { LoginScreen } from './login/LoginScreen';
 
 function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -38,52 +39,46 @@ function ErrorText({ error }: { error: unknown }) {
   );
 }
 
+const REMEMBER_KEY = 'toprock.keepSignedIn';
+
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(true);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [params] = useSearchParams();
   const m = useMutation({
-    mutationFn: () => api.post<{ mfaRequired: boolean }>('/auth/login', { email, password }),
+    mutationFn: () => api.post<{ mfaRequired: boolean }>('/auth/login', { email, password, remember }),
     onSuccess: async (r) => {
-      if (r.mfaRequired) return navigate('/mfa');
+      if (r.mfaRequired) {
+        try {
+          sessionStorage.setItem(REMEMBER_KEY, remember ? '1' : '0');
+        } catch {
+          /* storage unavailable: the MFA step keeps the default */
+        }
+        return navigate('/mfa');
+      }
       await qc.invalidateQueries({ queryKey: ['me'] });
       navigate(params.get('next') ?? '/');
     },
   });
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    m.mutate();
-  };
-  return (
-    <AuthLayout title="Sign in" subtitle="Use your TOPROCK GLOBAL work account.">
-      <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field label="Email" htmlFor="email" required>
-          <Input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-        </Field>
-        <Field label="Password" htmlFor="password" required>
-          <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </Field>
-        <ErrorText error={m.error} />
-        <Button type="submit" size="lg" className="w-full" loading={m.isPending} icon={<LogIn className="h-4 w-4" />}>
-          Sign in
-        </Button>
-        <p className="text-center text-sm">
-          <Link to="/forgot-password" className="text-brand-600 hover:underline">
-            Forgot password?
-          </Link>
-        </p>
-      </form>
-    </AuthLayout>
-  );
+  return <LoginScreen email={email} password={password} remember={remember} onEmail={setEmail} onPassword={setPassword} onRemember={setRemember} onSubmit={() => m.mutate()} pending={m.isPending} error={m.error} />;
+}
+
+function keepSignedIn() {
+  try {
+    return sessionStorage.getItem(REMEMBER_KEY) !== '0';
+  } catch {
+    return true;
+  }
 }
 
 export function MfaPage() {
   const [code, setCode] = useState('');
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const m = useMutation({ mutationFn: () => api.post('/auth/mfa/verify', { code }), onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['me'] }); navigate('/'); } });
+  const m = useMutation({ mutationFn: () => api.post('/auth/mfa/verify', { code, remember: keepSignedIn() }), onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['me'] }); navigate('/'); } });
   return (
     <AuthLayout title="Two-step verification" subtitle="Enter the 6-digit code from your authenticator app.">
       <form onSubmit={(e) => { e.preventDefault(); m.mutate(); }} className="space-y-4">
