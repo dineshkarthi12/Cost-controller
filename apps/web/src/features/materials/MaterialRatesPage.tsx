@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Search } from 'lucide-react';
+import { Search, Wand2 } from 'lucide-react';
+import { MATERIAL_RATE_BASIS } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDate, formatMoney } from '../../lib/format';
-import { Card, EmptyState, ErrorState, Input, LoadingBlock, PermissionDenied, Select, cx } from '../../components/ui';
+import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, LoadingBlock, PermissionDenied, Select, cx } from '../../components/ui';
+import { PresetRatesDownload } from './MaterialPresets';
 import { PageHeader } from '../../components/layout/AppShell';
 
 interface Row {
@@ -16,6 +18,8 @@ interface Row {
   unit: string;
   isActive: boolean;
   standardRate: string | null;
+  /** Indicative rate of the preset this material came from (same code or name and unit), if any. */
+  presetRate: string | null;
   lastPurchaseRate: string | null;
   avgPurchaseRate: string | null;
   lastPurchaseDate: string | null;
@@ -30,13 +34,26 @@ const m = (v: string | null) => (v === null ? '—' : formatMoney(v));
 /** Every material's rates in one table. Changing a standard rate re-prices the BOM lines that follow it, in every project. */
 export function MaterialRatesPage() {
   const { can } = useAuth();
+  const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
-  const [show, setShow] = useState<'all' | 'bom' | 'noRate' | 'changed'>('all');
+  const [show, setShow] = useState<'all' | 'bom' | 'noRate' | 'changed' | 'preset'>('all');
+  const [confirmFill, setConfirmFill] = useState(false);
   const q = useQuery({ queryKey: ['p', 'material-rates'], queryFn: () => api.get<Row[]>('/material-rates') });
   const rows = q.data ?? [];
   const categories = useMemo(() => [...new Set(rows.map((r) => r.category))], [rows]);
   const manage = can('material.manage');
+  const fillable = rows.filter((r) => r.standardRate === null && r.presetRate !== null);
+  const fill = useMutation({
+    mutationFn: () => api.post<{ updated: number; repriced: { lines: number; projects: number } }>('/material-presets/fill-rates', {}),
+    onSuccess: (r) => {
+      toast.success(`${r.updated} rate${r.updated === 1 ? '' : 's'} filled from the preset list${r.repriced.lines ? `. ${r.repriced.lines} BOM line${r.repriced.lines === 1 ? '' : 's'} re-priced` : ''}`);
+      setConfirmFill(false);
+      void qc.invalidateQueries({ queryKey: ['p'] });
+      void qc.invalidateQueries({ queryKey: ['material-presets'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   if (!can('material.view')) return <PermissionDenied />;
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = rows.filter((r) => {
@@ -46,6 +63,7 @@ export function MaterialRatesPage() {
     if (show === 'bom') return r.bomLines > 0;
     if (show === 'noRate') return r.standardRate === null;
     if (show === 'changed') return r.lastPurchaseRate !== null && Number(r.lastPurchaseRate) !== Number(r.standardRate);
+    if (show === 'preset') return r.presetRate !== null && Number(r.presetRate) !== Number(r.standardRate);
     return true;
   });
 
@@ -54,6 +72,25 @@ export function MaterialRatesPage() {
       <PageHeader
         title="Material rates"
         subtitle="One place for every material's rate. Change a standard rate here and BOM lines priced from it are updated in every project at once (rates typed on a BOM line are kept). Approved purchase orders update the last and average purchase rates."
+        actions={
+          <div className="flex flex-wrap gap-2 sm:justify-end">
+            <PresetRatesDownload />
+            {manage && fillable.length > 0 && (
+              <Button variant="outline" icon={<Wand2 className="h-4 w-4" />} onClick={() => setConfirmFill(true)}>
+                Fill {fillable.length} blank rate{fillable.length === 1 ? '' : 's'}
+              </Button>
+            )}
+          </div>
+        }
+      />
+      <ConfirmDialog
+        open={confirmFill}
+        onOpenChange={setConfirmFill}
+        title="Fill blank rates from the preset list"
+        message={`${fillable.length} material${fillable.length === 1 ? ' has' : 's have'} no standard rate but came from the preset list. They will get the list's indicative rate. Rates already entered are not changed. ${MATERIAL_RATE_BASIS}`}
+        confirmLabel={`Fill ${fillable.length} rate${fillable.length === 1 ? '' : 's'}`}
+        onConfirm={() => fill.mutate()}
+        loading={fill.isPending}
       />
       {q.isLoading ? (
         <LoadingBlock rows={6} />
@@ -79,13 +116,14 @@ export function MaterialRatesPage() {
                 { value: 'bom', label: 'Used in a BOM' },
                 { value: 'noRate', label: 'Without a standard rate' },
                 { value: 'changed', label: 'Last PO rate differs' },
+                { value: 'preset', label: 'Differs from preset list rate' },
               ]}
               value={show}
               onChange={(e) => setShow(e.target.value as typeof show)}
             />
           </div>
           <p className="text-xs text-muted">
-            Showing {shown.length} of {rows.length} materials. {manage ? 'Type a new standard rate and press Enter (or leave the box) to save.' : 'Only users who manage materials can change rates.'}
+            Showing {shown.length} of {rows.length} materials. {manage ? 'Type a new standard rate and press Enter (or leave the box) to save.' : 'Only users who manage materials can change rates.'} “List” is the indicative rate from the preset list: {MATERIAL_RATE_BASIS}
           </p>
           <Card bodyClassName="p-0">
             <div className="overflow-x-auto">
@@ -161,6 +199,7 @@ function RateCell({ row }: { row: Row }) {
     if (!same) save.mutate(t === '' ? null : t);
   };
   const differs = row.lastPurchaseRate !== null && Number(row.lastPurchaseRate) !== Number(row.standardRate);
+  const presetDiffers = row.presetRate !== null && Number(row.presetRate) !== Number(row.standardRate);
   return (
     <div className="flex flex-col items-end gap-1">
       <Input
@@ -187,6 +226,23 @@ function RateCell({ row }: { row: Row }) {
           Use last PO {formatMoney(row.lastPurchaseRate!)}
         </button>
       )}
+      {row.presetRate !== null &&
+        (presetDiffers ? (
+          <button
+            type="button"
+            className="text-[11px] font-medium text-brand-600 hover:underline"
+            title="Indicative rate from the preset list"
+            onClick={() => {
+              const rate = String(Number(row.presetRate));
+              setV(rate);
+              save.mutate(rate);
+            }}
+          >
+            Use list {formatMoney(row.presetRate)}
+          </button>
+        ) : (
+          <span className="text-[11px] text-muted">= list rate</span>
+        ))}
     </div>
   );
 }

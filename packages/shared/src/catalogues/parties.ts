@@ -1,4 +1,4 @@
-import { MATERIAL_CATEGORIES } from './materials.js';
+import { MATERIAL_CATEGORIES, MATERIAL_TRADES } from './materials.js';
 
 /**
  * Supplier and subcontractor helpers for the "Suppliers & parties" form.
@@ -41,7 +41,7 @@ export const SUBCONTRACT_TRADES: readonly string[] = [
   'Solar',
 ];
 
-export const SUPPLY_OPTIONS: readonly string[] = [...new Set([...MATERIAL_CATEGORIES, ...SERVICE_CATEGORIES, ...SUBCONTRACT_TRADES])];
+export const SUPPLY_OPTIONS: readonly string[] = [...new Set([...MATERIAL_TRADES, ...MATERIAL_CATEGORIES, ...SERVICE_CATEGORIES, ...SUBCONTRACT_TRADES])];
 
 export interface PartyPreset {
   code: string;
@@ -138,7 +138,7 @@ export const PARTY_PRESETS: readonly PartyPreset[] = [
     ['RAK', 'RAK Ceramics India'],
     ['VARMORA', 'Varmora Granito'],
   ]),
-  ...b(['Paint & Finishes'], [
+  ...b(['Paint'], [
     ['ASIANPAINTS', 'Asian Paints'],
     ['BERGER', 'Berger Paints'],
     ['NEROLAC', 'Kansai Nerolac Paints'],
@@ -174,20 +174,24 @@ export const PARTY_PRESETS: readonly PartyPreset[] = [
     ['HAFELE', 'Häfele India'],
     ['OZONE', 'Ozone Overseas'],
   ]),
-  ...b(['Plumbing & Sanitary'], [
+  ...b(['Plumbing', 'Plumbing – Pipes', 'Plumbing – Fittings'], [
     ['SUPREME', 'Supreme Industries'],
     ['ASHIRVAD', 'Ashirvad Pipes'],
     ['ASTRAL', 'Astral Pipes'],
     ['FINOLEXIND', 'Finolex Industries (pipes)'],
     ['PRINCE', 'Prince Pipes and Fittings'],
     ['APOLLOPIPES', 'Apollo Pipes'],
-    ['SINTEX', 'Sintex (water tanks)'],
+  ]),
+  ...b(['Plumbing', 'Sanitaryware', 'CP Fittings & Bath Accessories'], [
     ['JAQUAR', 'Jaquar'],
     ['HINDWARE', 'Hindware'],
     ['PARRYWARE', 'Parryware'],
     ['CERA', 'Cera Sanitaryware'],
     ['KOHLER', 'Kohler India'],
     ['GROHE', 'Grohe India'],
+  ]),
+  ...b(['Plumbing', 'Plumbing – Tanks, Pumps & Drainage'], [
+    ['SINTEX', 'Sintex (water tanks)'],
     ['KIRLOSKAR', 'Kirloskar Brothers (pumps)'],
     ['CRI', 'CRI Pumps'],
     ['GRUNDFOS', 'Grundfos Pumps India'],

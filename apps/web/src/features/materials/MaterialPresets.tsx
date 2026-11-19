@@ -1,16 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ListChecks, Search } from 'lucide-react';
-import type { MaterialPreset } from '@toprock/shared';
+import { Download, ListChecks, Search } from 'lucide-react';
+import { MATERIAL_RATE_BASIS, type MaterialPreset } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { formatMoney } from '../../lib/format';
 import { Badge, Button, Dialog, Input, LoadingBlock, Select, cx } from '../../components/ui';
 
-type Row = MaterialPreset & { exists: boolean };
+type Row = MaterialPreset & { exists: boolean; currentRate: string | null };
 interface Picked {
   standardRate: string;
 }
+
+const rateText = (v: number | string) => String(Number(v));
 
 /** Materials page button: pick common materials from a ready-made list instead of typing each one. */
 export function MaterialPresetButton() {
@@ -27,24 +30,40 @@ export function MaterialPresetButton() {
   );
 }
 
+/** Link that downloads the whole preset list with its indicative rates (and the organisation's own rates) as Excel. */
+export function PresetRatesDownload({ className }: { className?: string }) {
+  return (
+    <a
+      className={cx('inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-white px-3.5 text-sm font-medium text-ink hover:bg-slate-50', className)}
+      href={api.url('/material-presets/export')}
+      download
+    >
+      <Download className="h-4 w-4" /> Rate list (Excel)
+    </a>
+  );
+}
+
 export function MaterialPresetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['material-presets'], queryFn: () => api.get<Row[]>('/material-presets') });
   const [search, setSearch] = useState('');
+  const [trade, setTrade] = useState('');
   const [category, setCategory] = useState('');
   const [picked, setPicked] = useState<Record<string, Picked>>({});
 
   const rows = q.data ?? [];
-  const categories = useMemo(() => [...new Set(rows.map((r) => r.category))], [rows]);
+  const trades = useMemo(() => [...new Set(rows.map((r) => r.trade))], [rows]);
+  const categories = useMemo(() => [...new Set(rows.filter((r) => !trade || r.trade === trade).map((r) => r.category))], [rows, trade]);
   const visible = useMemo(() => {
     // Every typed word must appear somewhere, so "tmt 12" finds "TMT Bar Fe500D 12 mm".
     const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return rows.filter((r) => {
+      if (trade && r.trade !== trade) return false;
       if (category && r.category !== category) return false;
-      const text = `${r.name} ${r.code} ${r.category} ${r.specification ?? ''}`.toLowerCase();
+      const text = `${r.name} ${r.code} ${r.category} ${r.trade} ${r.specification ?? ''}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
-  }, [rows, search, category]);
+  }, [rows, search, trade, category]);
   const groups = useMemo(() => {
     const g = new Map<string, Row[]>();
     for (const r of visible) g.set(r.category, [...(g.get(r.category) ?? []), r]);
@@ -52,10 +71,11 @@ export function MaterialPresetDialog({ open, onOpenChange }: { open: boolean; on
   }, [visible]);
   const count = Object.keys(picked).length;
 
+  // A ticked material starts with the list's indicative rate, which can be changed before adding.
   const toggle = (r: Row, on: boolean) =>
     setPicked((p) => {
       const n = { ...p };
-      if (on) n[r.code] = n[r.code] ?? { standardRate: '' };
+      if (on) n[r.code] = n[r.code] ?? { standardRate: rateText(r.rate) };
       else delete n[r.code];
       return n;
     });
@@ -83,7 +103,7 @@ export function MaterialPresetDialog({ open, onOpenChange }: { open: boolean; on
       onOpenChange={onOpenChange}
       size="xl"
       title="Add materials from the preset list"
-      description="Tick the materials you use. Code, category, unit and specification are filled for you; the standard rate is optional and can be added later. Materials not in this list can still be added with “New”."
+      description="Tick the materials you use. Code, category, unit and specification are filled for you, and the indicative rate is offered as the standard rate: change it to your own rate here, or later on the Rates tab. Materials not in this list can still be added with “New”."
       footer={
         <>
           <span className="mr-auto self-center text-sm text-muted">{count ? `${count} selected` : 'Nothing selected'}</span>
@@ -99,18 +119,35 @@ export function MaterialPresetDialog({ open, onOpenChange }: { open: boolean; on
       <div className="mb-3 flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-          <Input aria-label="Search the preset list" className="pl-9" placeholder="Search: cement, TMT 12, M-Sand…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input aria-label="Search the preset list" className="pl-9" placeholder="Search: cement, TMT 12, CPVC 20, MCB…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
+        <Select
+          aria-label="Trade"
+          className="sm:w-48"
+          options={trades.map((t) => ({ value: t, label: t }))}
+          placeholder="All trades"
+          value={trade}
+          onChange={(e) => {
+            setTrade(e.target.value);
+            setCategory('');
+          }}
+        />
         <Select aria-label="Category" className="sm:w-60" options={categories.map((c) => ({ value: c, label: c }))} placeholder="All categories" value={category} onChange={(e) => setCategory(e.target.value)} />
       </div>
-      {!q.isLoading && visibleAddable.length > 0 && (
+      <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{MATERIAL_RATE_BASIS}</p>
+      {!q.isLoading && rows.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
           <span className="text-muted">
-            Showing {visible.length} of {rows.length} materials · {rows.length - rows.filter((r) => !r.exists).length} already added
+            Showing {visible.length} of {rows.length} materials · {rows.filter((r) => r.exists).length} already added
           </span>
-          <Button size="sm" variant="secondary" onClick={() => toggleGroup(visibleAddable, !allVisibleOn)}>
-            {allVisibleOn ? 'Clear selection' : `Select all ${visibleAddable.length} shown`}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <PresetRatesDownload className="h-8 px-3 text-xs" />
+            {visibleAddable.length > 0 && (
+              <Button size="sm" variant="secondary" onClick={() => toggleGroup(visibleAddable, !allVisibleOn)}>
+                {allVisibleOn ? 'Clear selection' : `Select all ${visibleAddable.length} shown`}
+              </Button>
+            )}
+          </div>
         </div>
       )}
       {q.isLoading ? (
@@ -148,21 +185,26 @@ export function MaterialPresetDialog({ open, onOpenChange }: { open: boolean; on
                           </span>
                         </label>
                         {r.exists ? (
-                          <Badge tone="success">Already added</Badge>
+                          <span className="flex items-center gap-2 text-xs text-muted">
+                            {r.currentRate !== null ? `Your rate ${formatMoney(r.currentRate)}` : 'No rate yet'}
+                            <Badge tone="success">Already added</Badge>
+                          </span>
+                        ) : sel ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs text-muted">Rate ₹ / {r.unit}</span>
+                            <Input
+                              aria-label={`Standard rate for ${r.name}`}
+                              className="num w-28"
+                              inputMode="decimal"
+                              placeholder="optional"
+                              value={sel.standardRate}
+                              onChange={(e) => setPicked((p) => ({ ...p, [r.code]: { standardRate: e.target.value.replace(/[^\d.]/g, '') } }))}
+                            />
+                          </div>
                         ) : (
-                          sel && (
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs text-muted">Rate ₹ / {r.unit}</span>
-                              <Input
-                                aria-label={`Standard rate for ${r.name}`}
-                                className="num w-28"
-                                inputMode="decimal"
-                                placeholder="optional"
-                                value={sel.standardRate}
-                                onChange={(e) => setPicked((p) => ({ ...p, [r.code]: { standardRate: e.target.value.replace(/[^\d.]/g, '') } }))}
-                              />
-                            </div>
-                          )
+                          <span className="text-xs whitespace-nowrap text-muted" title="Indicative rate">
+                            {formatMoney(r.rate)} / {r.unit}
+                          </span>
                         )}
                       </li>
                     );

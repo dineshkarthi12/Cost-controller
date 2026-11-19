@@ -7,6 +7,7 @@ import { ctxOf } from '../middleware/auth.js';
 import { assertCan } from '../services/access.js';
 import { audit } from '../services/audit.js';
 import { repriceBomForMaterials } from '../services/materialRates.js';
+import { presetFor } from './materialPresets.js';
 
 /** One place for material rates: every material with its standard, last and average purchase rates and where it is used. */
 export const materialRatesRouter = Router();
@@ -33,7 +34,8 @@ materialRatesRouter.get('/', async (req, res) => {
   res.json(
     materials.map((m) => {
       const u = use.get(m.id);
-      return { ...m, bomLines: u?.lines ?? 0, bomLinesFollowing: u?.following ?? 0, projects: u ? [...u.projects].sort() : [] };
+      const preset = presetFor(m);
+      return { ...m, presetRate: preset ? String(preset.rate) : null, bomLines: u?.lines ?? 0, bomLinesFollowing: u?.following ?? 0, projects: u ? [...u.projects].sort() : [] };
     }),
   );
 });
