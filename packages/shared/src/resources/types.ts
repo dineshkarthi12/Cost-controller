@@ -109,6 +109,14 @@ export interface ResourceDef {
    * from the suggestions), the form fills the item's other fields that are still empty.
    */
   autofill?: { from: string; items: readonly object[] };
+  /**
+   * "Same as last time" on the New form: the form can start from the latest record (only the user's own
+   * when `mine`). `fields` are copied as they were, lines included; `from` fills a field from another field of
+   * that record (the first one with a value, e.g. today's activities from yesterday's next-day plan); date fields in
+   * `today` start at today and those in `shift` move forward by the days since that record. Nothing is saved until
+   * the user saves the form.
+   */
+  copyLatest?: { fields: string[]; from?: Record<string, string[]>; today?: string[]; shift?: string[]; mine?: boolean; sortField?: string };
 }
 
 export const DEFAULT_EDITABLE = ['DRAFT', 'RETURNED'] as const;

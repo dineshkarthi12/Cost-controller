@@ -5,6 +5,7 @@ import { LoadingBlock, PermissionDenied } from './components/ui';
 import { moduleRoutes, type TabDef } from './features/modules';
 import { AcceptInvitationPage, AccountPage, ForgotPasswordPage, LoginPage, MfaPage, ResetPasswordPage } from './features/auth/AuthPages';
 import { DashboardPage } from './features/dashboard/DashboardPage';
+import { TodayPage } from './features/today/TodayPage';
 import { ProjectDetailPage, ProjectsPage } from './features/projects/ProjectsPage';
 import { ApprovalsPage } from './features/approvals/ApprovalsPage';
 import { TasksPage } from './features/tasks/TasksPage';
@@ -129,6 +130,7 @@ const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/', element: <DashboardPage /> },
+          { path: '/today', element: <TodayPage /> },
           { path: '/account', element: <AccountPage /> },
           { path: '/projects', element: <ProjectsPage /> },
           { path: '/projects/:id', element: <ProjectDetailPage /> },

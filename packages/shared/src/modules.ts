@@ -40,6 +40,7 @@ const m = (group: string, key: string, label: string, path: string, icon: string
 });
 
 export const MODULES: ModuleDef[] = [
+  { ...m('Overview', 'today', 'Today', '/today', 'Sunrise', null, 'What you have to do today: approvals, site reports, deliveries, verifications, drafts, tasks and low stock', false), navLabel: 'Today' },
   m('Overview', 'dashboard', 'Dashboard', '/', 'LayoutDashboard', 'project.view', 'Executive cost control overview', true),
   m('Overview', 'projects', 'Projects', '/projects', 'Building2', 'project.view', 'Project register, setup and team', false),
   m('Overview', 'approvals', 'Approvals & Workflow', '/approvals', 'BadgeCheck', null, 'Approval inbox, history and workflow rules', false),

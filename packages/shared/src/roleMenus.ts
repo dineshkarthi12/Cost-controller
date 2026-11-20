@@ -2,11 +2,11 @@ import { MODULES } from './modules.js';
 
 /**
  * Sidebar menu of each default role: the modules of that person's daily work, in addition to
- * Approvals, Tasks and Notifications, which everyone gets. 'ALL' shows every module the role may open.
+ * Today, Approvals, Tasks and Notifications, which everyone gets. 'ALL' shows every module the role may open.
  * This only shapes the menu: permissions still decide what can be opened (a page reached by a link
  * or search still works when the role may view it). Administrators can change each role's menu.
  */
-export const MENU_FOR_EVERYONE = ['approvals', 'tasks', 'notifications'] as const;
+export const MENU_FOR_EVERYONE = ['today', 'approvals', 'tasks', 'notifications'] as const;
 
 export const DEFAULT_ROLE_MENUS: Record<string, readonly string[] | 'ALL'> = {
   SUPER_ADMIN: 'ALL',

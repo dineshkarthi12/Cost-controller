@@ -2,7 +2,7 @@
  * Reads a photo of a handwritten daily labour sheet (site name, date, workers grouped by
  * activity, and in the evening the work done) into a draft the user reviews before saving.
  *
- * Uses the Claude API and is only available when ANTHROPIC_API_KEY is set. Nothing is saved
+ * Uses the Anthropic API and is only available when ANTHROPIC_API_KEY is set. Nothing is saved
  * here: the result fills the form, and every name and quantity is checked by a person.
  */
 import Anthropic from '@anthropic-ai/sdk';
@@ -86,7 +86,8 @@ export function labourSheetAiConfigured(): boolean {
 }
 
 let client: Anthropic | null = null;
-function create(params: Anthropic.Beta.MessageCreateParamsNonStreaming) {
+/** The Anthropic API call shared by the photo readers (labour sheets, delivery challans); tests replace it. */
+export function aiCreate(params: Anthropic.Beta.MessageCreateParamsNonStreaming) {
   if (createOverride) return createOverride(params);
   client ??= new Anthropic({ timeout: 55_000, maxRetries: 1 });
   return client.beta.messages.create(params);
@@ -104,7 +105,7 @@ export async function extractLabourSheet(
   const ask = context.stage === 'evening' ? 'This is the evening sheet: include the result column.' : 'This is the morning sheet: there may be no result column yet.';
   let msg: Anthropic.Beta.BetaMessage;
   try {
-    msg = await create({
+    msg = await aiCreate({
       model: LABOUR_SHEET_MODEL,
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],

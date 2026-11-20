@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Camera, ClipboardList, Download, FileSpreadsheet, HardHat, IndianRupee, Pencil, Plus, Sunrise, Sunset, Trash2, TrendingUp, Users } from 'lucide-react';
+import { Camera, ClipboardList, Copy, Download, FileSpreadsheet, HardHat, IndianRupee, Pencil, Plus, Sunrise, Sunset, Trash2, TrendingUp, Users } from 'lucide-react';
 import { defaultCrewSplit, gangProductivity, GANG_PROGRESS, LABOUR_UNITS, summariseProductivity, type GangProgress, type LabourNormInput, type ProductivityResult } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
@@ -116,6 +116,11 @@ function emptyDraft(): Draft {
 function fromGang(g: Gang): Draft {
   return { key: newKey(), work: g.work, workersText: g.workers.join(', '), masons: String(Number(g.masons)), helpers: String(Number(g.helpers)), crewTouched: true, normId: g.normId, norm: g.norm, doneQty: g.doneQty ? String(Number(g.doneQty)) : '', unit: g.unit ?? '', showSecond: !!(g.doneQty2 || g.normId2), normId2: g.normId2, norm2: g.norm2, doneQty2: g.doneQty2 ? String(Number(g.doneQty2)) : '', unit2: g.unit2 ?? '', progress: g.progress, outcome: g.outcome ?? '' };
 }
+/** A gang of an earlier report as this morning's plan: same work, workers and crew, without the evening results. */
+function plannedFrom(g: Gang): Draft {
+  return { ...fromGang(g), doneQty: '', doneQty2: '', progress: 'PLANNED', outcome: '' };
+}
+const daysBefore = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 function withNames(d: Draft, workersText: string): Draft {
   if (d.crewTouched) return { ...d, workersText };
   const crew = defaultCrewSplit(splitNames(workersText).length);
@@ -504,6 +509,14 @@ function ExcelButtons({ reader, date }: { reader: ReturnType<typeof useExcelRead
 function NoReport({ date, manage, aiConfigured, projectId, onStart, onExcel }: { date: string; manage: boolean; aiConfigured: boolean; projectId: string; onStart: (d: Draft[], photo?: File, notes?: string[]) => void; onExcel: (d: Draft[], stage: 'morning' | 'evening', notes: string[]) => void }) {
   const excel = useExcelReader(projectId, date, onExcel);
   const reader = usePhotoReader(projectId, 'morning', (ex, photo) => onStart(ex.gangs.map((g) => withNames({ ...emptyDraft(), work: g.work }, g.workers.join(', '))), photo, ex.unreadable));
+  // The latest report of the previous 30 days, to start today with the same gangs ("same as yesterday").
+  const prev = useQuery({ queryKey: ['p', 'dlr-prev', projectId, date], queryFn: () => api.get<ListResponse>(`/projects/${projectId}/labour-reports`, { from: daysBefore(date, 30), to: daysBefore(date, 1) }), enabled: manage });
+  const prevId = prev.data?.items[0]?.id;
+  const copy = useMutation({
+    mutationFn: () => api.get<Report>(`/projects/${projectId}/labour-reports/${prevId}`),
+    onSuccess: (r) => onStart(r.gangs.length ? r.gangs.map(plannedFrom) : [emptyDraft()], undefined, [`Started from the report of ${formatDate(r.date)}: same work, workers and crew. Change what is different today, then save.`]),
+    onError: (e: Error) => toast.error(e.message),
+  });
   return (
     <Card>
       <EmptyState
@@ -513,6 +526,11 @@ function NoReport({ date, manage, aiConfigured, projectId, onStart, onExcel }: {
         action={
           manage ? (
             <div className="flex flex-wrap items-center justify-center gap-2">
+              {prevId && (
+                <Button variant="success" icon={<Copy className="h-4 w-4" />} loading={copy.isPending} onClick={() => copy.mutate()}>
+                  Same as {formatDate(prev.data!.items[0].date, { day: '2-digit', month: 'short' })}
+                </Button>
+              )}
               <ExcelButtons reader={excel} date={date} />
               <PhotoButton aiConfigured={aiConfigured} reader={reader} label="Read sheet photo" />
               <Button icon={<Pencil className="h-4 w-4" />} onClick={() => onStart([emptyDraft()])}>
@@ -713,6 +731,7 @@ function ReportEditor({ projectId, date, report, stage, initial, photo, notes, f
             {!!notes?.length && <span className="mt-1 block text-xs">{notes.join(' · ')}</span>}
           </div>
         )}
+        {!photo && !fromExcel && !!notes?.length && <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notes.join(' · ')}</div>}
       </Card>
 
       <datalist id="dlr-worker-names">{(names.data ?? []).map((n) => <option key={n} value={n} />)}</datalist>

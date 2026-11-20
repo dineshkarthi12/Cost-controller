@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Popover from '@radix-ui/react-popover';
-import { Bell, Camera, ChevronDown, ChevronsLeft, ChevronsRight, Home, ListTodo, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, User, WifiOff, X } from 'lucide-react';
+import { Bell, Camera, ChevronDown, ChevronsLeft, ChevronsRight, Home, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, Sunrise, User, WifiOff, X } from 'lucide-react';
 import { MODULES, MODULE_GROUPS, type ModuleDef } from '@toprock/shared';
 import { useAuth } from '../../lib/auth';
 import { api, type Paged } from '../../lib/api';
@@ -300,7 +300,7 @@ function MobileBottomNav({ onMore }: { onMore: () => void }) {
   return (
     <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 flex items-end border-t border-line bg-white/95 backdrop-blur lg:hidden" aria-label="Quick navigation">
       {item('/', 'Home', <Home className="h-5 w-5" />)}
-      {item('/tasks', 'Tasks', <ListTodo className="h-5 w-5" />)}
+      {item('/today', 'Today', <Sunrise className="h-5 w-5" />)}
       {can('evidence.manage') ? (
         <NavLink to="/evidence?capture=1" className="-mt-5 flex flex-1 flex-col items-center gap-0.5 pb-2 text-[11px] font-medium text-navy-800" aria-label="Capture site photo">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg ring-4 ring-white">

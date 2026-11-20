@@ -2,11 +2,11 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Ban, Download, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
+import { Ban, Copy, Download, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
 import { RESOURCES, humanize, lowerLabel, type FieldDef, type ResourceDef } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
-import { formatDate, formatMoney, formatQty } from '../../lib/format';
+import { formatDate, formatMoney, formatQty, todayIso } from '../../lib/format';
 import { Badge, Button, Card, ConfirmDialog, DescriptionList, ErrorState, Input, LoadingBlock, PermissionDenied, Select, StatusBadge, TabPanel, Tabs, cx } from '../../components/ui';
 import { DataTable, downloadCsv, FilterBar, type Column } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
@@ -395,24 +395,92 @@ export function LinesTable({ field, rows, currency }: { field: FieldDef; rows: R
   );
 }
 
+const DAY = 86_400_000;
+const isoPlus = (iso: string, days: number) => new Date(Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+
+/** Values for a New form copied from an earlier record (see ResourceDef.copyLatest). */
+export function copyValues(def: ResourceDef, rec: Rec, today = todayIso()): Record<string, unknown> {
+  const cl = def.copyLatest!;
+  const out: Record<string, unknown> = {};
+  const has = (v: unknown) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
+  for (const name of cl.fields) {
+    const f = def.fields.find((x) => x.name === name);
+    if (!f || !has(rec[name])) continue;
+    if (f.type === 'lines' && Array.isArray(rec[name])) {
+      const keep = (f.lines ?? []).filter((lf) => !lf.readOnly).map((lf) => lf.name);
+      out[name] = (rec[name] as Array<Record<string, unknown>>).map((l) => ({ ...Object.fromEntries(keep.filter((k) => k in l).map((k) => [k, l[k]])), _labels: l._labels }));
+    } else out[name] = rec[name];
+  }
+  for (const [target, sources] of Object.entries(cl.from ?? {})) {
+    const v = sources.map((k) => rec[k]).find(has);
+    if (v !== undefined) out[target] = v;
+  }
+  for (const name of cl.today ?? []) out[name] = today;
+  // Move dates by the days since the record was made, never before today (e.g. "required by" 7 days after the request).
+  const made = String(rec[cl.sortField ?? 'createdAt'] ?? rec.createdAt ?? '').slice(0, 10);
+  const gap = made ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${made}T00:00:00Z`)) / DAY) : 0;
+  for (const name of cl.shift ?? []) {
+    const v = rec[name];
+    if (typeof v !== 'string' || !v) continue;
+    const moved = isoPlus(v, gap);
+    out[name] = moved < today ? today : moved;
+  }
+  return out;
+}
+
 export function ResourceCreate({ resourceKey, basePath, initial: initialProp, title }: { resourceKey: string; basePath: string; initial?: Record<string, unknown>; title?: string }) {
   const def = RESOURCES[resourceKey];
   const projectId = useProjectId();
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [params] = useSearchParams();
-  const initial = useMemo(() => ({ ...Object.fromEntries([...params.entries()].filter(([k]) => def.fields.some((f) => f.name === k))), ...initialProp }), [params, def, initialProp]);
-  if (!can(`${def.area}.manage`)) return <Page><PermissionDenied /></Page>;
+  const [copied, setCopied] = useState<{ values: Record<string, unknown>; from: string } | null>(null);
+  const initial = useMemo(() => ({ ...Object.fromEntries([...params.entries()].filter(([k]) => def.fields.some((f) => f.name === k))), ...initialProp, ...copied?.values }), [params, def, initialProp, copied]);
+  const cl = def.copyLatest;
+  const manage = can(`${def.area}.manage`);
+  // The latest records, newest first; with `mine`, the first one this user made.
+  const latest = useQuery({
+    queryKey: ['p', 'latest', def.key, projectId],
+    queryFn: () => api.get<Paged<Rec>>(resourcePath(def, projectId), { sort: cl!.sortField ?? 'createdAt', dir: 'desc', pageSize: 25 }),
+    enabled: !!cl && manage,
+  });
+  const source = latest.data?.items.find((r) => !cl?.mine || !def.creatorField || r[def.creatorField] === me?.user.id);
+  const copy = useMutation({
+    mutationFn: () => api.get<Rec>(resourcePath(def, projectId, source!.id)),
+    onSuccess: (rec) => setCopied({ values: copyValues(def, rec), from: `${String(rec.number ?? lowerLabel(def.label))} of ${formatDate(String(rec[cl!.sortField ?? 'createdAt'] ?? rec.createdAt))}` }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+  if (!manage) return <Page><PermissionDenied /></Page>;
+  const sourceDate = source ? formatDate(String(source[cl!.sortField ?? 'createdAt'] ?? source.createdAt), { day: '2-digit', month: 'short' }) : '';
   return (
     <Page className="max-w-5xl">
-      <PageHeader breadcrumbs={[{ label: def.plural, to: basePath }, { label: 'New' }]} title={title ?? `New ${lowerLabel(def.label)}`} />
+      <PageHeader
+        breadcrumbs={[{ label: def.plural, to: basePath }, { label: 'New' }]}
+        title={title ?? `New ${lowerLabel(def.label)}`}
+        actions={
+          source && !copied ? (
+            <Button variant="success" icon={<Copy className="h-4 w-4" />} loading={copy.isPending} onClick={() => copy.mutate()}>
+              Same as {String(source.number ?? 'last')} ({sourceDate})
+            </Button>
+          ) : undefined
+        }
+      />
+      {copied && (
+        <p className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          Started from {copied.from}. Change what is different today, then save.{' '}
+          <button type="button" className="font-medium underline" onClick={() => setCopied(null)}>
+            Start empty instead
+          </button>
+        </p>
+      )}
       <Card>
         <ResourceForm
+          key={copied ? `copy:${copied.from}` : 'new'}
           def={def}
           mode="create"
           initial={initial}
-          draftKey={`${projectId}:${def.key}:new`}
+          draftKey={copied ? undefined : `${projectId}:${def.key}:new`}
           onCancel={() => navigate(basePath)}
           onSubmit={async (body) => {
             const rec = await api.post<Rec>(resourcePath(def, projectId), body);

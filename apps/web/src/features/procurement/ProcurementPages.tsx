@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Award, Plus, Trophy } from 'lucide-react';
+import { Award, Camera, Plus, Trophy } from 'lucide-react';
 import { RESOURCES } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
 import { formatDate, formatMoney, formatQty, todayIso } from '../../lib/format';
+import { shrinkImage } from '../../lib/images';
 import { Badge, Button, Card, Checkbox, Dialog, ErrorState, Field, Input, LoadingBlock, PermissionDenied, Select, StatusBadge, Textarea, cx } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
@@ -215,7 +216,25 @@ interface OpenLine {
   pendingQty: string;
 }
 
-/** GRN entry: choose an open PO; lines default to the pending quantity, fully accepted. */
+interface ChallanItem {
+  description: string;
+  qty: number | null;
+  unit: string | null;
+}
+interface ChallanResult {
+  challan: { supplier: string | null; challanNo: string | null; date: string | null; vehicleNo: string | null; poNumber: string | null; items: ChallanItem[]; unreadable: string[] };
+  po: { id: string; number: string; supplier: string } | null;
+  candidates: Array<{ id: string; number: string; supplier: string; matchedItems: number }>;
+  lines: Array<{ poLineId: string; label: string; qty: string | null; pendingQty: string; challanText: string; note?: string }>;
+  unmatched: ChallanItem[];
+  notes: string[];
+}
+const itemText = (i: ChallanItem) => `${i.description}${i.qty !== null ? ` — ${i.qty} ${i.unit ?? ''}`.trimEnd() : ''}`;
+
+/**
+ * GRN entry: choose an open PO; lines default to the pending quantity, fully accepted.
+ * Or photograph the supplier's delivery challan: the PO is found and the lines are filled with the challan quantities.
+ */
 export function GrnNewPage() {
   const projectId = useProjectId();
   const navigate = useNavigate();
@@ -223,32 +242,95 @@ export function GrnNewPage() {
   const { can } = useAuth();
   const [params] = useSearchParams();
   const [poId, setPoId] = useState<string | null>(params.get('poId'));
+  const [read, setRead] = useState<{ result: ChallanResult; photo: File } | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const reader = useQuery({ queryKey: ['p', 'challan-reader', projectId], queryFn: () => api.get<{ configured: boolean }>(`/projects/${projectId}/procurement/grn/challan-reader`) });
   const lines = useQuery({ queryKey: ['p', 'po-open', poId], queryFn: () => api.get<OpenLine[]>(`/projects/${projectId}/procurement/po/${poId}/open-lines`), enabled: !!poId });
   const stores = useQuery({ queryKey: ['p', 'lookup-stores', projectId], queryFn: () => api.get<Array<{ value: string }>>(`/projects/${projectId}/lookups/stores`) });
+
+  const readPhoto = useMutation({
+    mutationFn: async (file: File) => {
+      const small = await shrinkImage(file, 4.5 * 1024 * 1024);
+      const f = new FormData();
+      f.append('photo', small);
+      if (poId) f.append('poId', poId);
+      return { result: await api.upload<ChallanResult>(`/projects/${projectId}/procurement/grn/read-challan`, f), photo: small };
+    },
+    onSuccess: (r) => {
+      if (!r.result.challan.items.length) toast.error('No goods lines could be read from this photo. Try a clearer photo, or fill the GRN by hand.');
+      else toast.success(r.result.po ? `Matched to ${r.result.po.number}. Check every quantity against what arrived.` : 'Challan read. Choose the PO it belongs to.');
+      setRead(r);
+      if (r.result.po) setPoId(r.result.po.id);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const rematch = useMutation({
+    mutationFn: (id: string) => api.post<ChallanResult>(`/projects/${projectId}/procurement/grn/match-challan`, { challan: read!.result.challan, poId: id }),
+    onSuccess: (result) => {
+      setRead((r) => (r ? { ...r, result } : r));
+      setPoId(result.po?.id ?? null);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const fromChallan = read && read.result.po && read.result.po.id === poId ? read.result : null;
+
   const initial = useMemo(() => {
     if (!lines.data) return null;
     const open = lines.data.filter((l) => Number(l.pendingQty) > 0);
-    return {
-      poId,
-      receivedDate: todayIso(),
-      storeId: stores.data?.[0]?.value ?? '',
-      inspectionStatus: 'NOT_REQUIRED',
-      lines: open.map((l) => ({ poLineId: l.id, receivedQty: l.pendingQty, acceptedQty: l.pendingQty, rejectedQty: '0', _labels: { poLineId: `#${l.lineNo} ${l.description} (${formatQty(l.qty)} ${l.unit})` } })),
-    };
-  }, [lines.data, poId, stores.data]);
+    const label = (l: OpenLine) => `#${l.lineNo} ${l.description} (${formatQty(l.qty)} ${l.unit})`;
+    const base = { poId, receivedDate: todayIso(), storeId: stores.data?.[0]?.value ?? '', inspectionStatus: 'NOT_REQUIRED' };
+    if (fromChallan) {
+      const c = fromChallan.challan;
+      return {
+        ...base,
+        deliveryNoteNo: c.challanNo ?? '',
+        vehicleNo: c.vehicleNo ?? '',
+        remarks: fromChallan.unmatched.length ? `On the challan but not on this PO: ${fromChallan.unmatched.map(itemText).join('; ')}` : '',
+        lines: fromChallan.lines.map((l) => ({ poLineId: l.poLineId, receivedQty: l.qty ?? '', acceptedQty: l.qty ?? '', rejectedQty: '0', _labels: { poLineId: open.find((o) => o.id === l.poLineId) ? label(open.find((o) => o.id === l.poLineId)!) : l.label } })),
+      };
+    }
+    return { ...base, lines: open.map((l) => ({ poLineId: l.id, receivedQty: l.pendingQty, acceptedQty: l.pendingQty, rejectedQty: '0', _labels: { poLineId: label(l) } })) };
+  }, [lines.data, poId, stores.data, fromChallan]);
   if (!can('receiving.manage')) return <Page><PermissionDenied /></Page>;
+  const configured = reader.data?.configured ?? false;
   return (
     <Page className="max-w-5xl">
-      <PageHeader breadcrumbs={[{ label: 'GRN', to: '/procurement/grn' }, { label: 'New' }]} title="Record GRN" subtitle="Accepted + rejected must equal received. Approval posts accepted quantities to stock at the PO rate." />
+      <PageHeader
+        breadcrumbs={[{ label: 'GRN', to: '/procurement/grn' }, { label: 'New' }]}
+        title="Record GRN"
+        subtitle="Accepted + rejected must equal received. Approval posts accepted quantities to stock at the PO rate."
+        actions={
+          <>
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              aria-label="Delivery challan photo"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) readPhoto.mutate(f);
+              }}
+            />
+            <Button variant="success" icon={<Camera className="h-4 w-4" />} loading={readPhoto.isPending} disabled={!configured} title={configured ? undefined : 'Needs an Anthropic API key set by the administrator'} onClick={() => photoInput.current?.click()}>
+              {readPhoto.isPending ? 'Reading the challan…' : 'Read challan photo'}
+            </Button>
+          </>
+        }
+      />
+      {!configured && reader.isSuccess && <p className="-mt-3 mb-3 text-xs text-muted">Challan photo reading is switched off: the administrator needs to add an Anthropic API key (ANTHROPIC_API_KEY). Filling the GRN by hand works without it.</p>}
+      {read && <ChallanPanel result={read.result} poId={poId} onChoosePo={(id) => rematch.mutate(id)} choosing={rematch.isPending} />}
       <Card>
         <Field label="PO" required className="mb-4 max-w-md">
-          <RefSelect source="purchaseOrders" value={poId} onChange={setPoId} params={{ status: 'APPROVED,PARTIALLY_RECEIVED' }} />
+          <RefSelect source="purchaseOrders" value={poId} onChange={(id) => (read && id ? rematch.mutate(id) : setPoId(id))} params={{ status: 'APPROVED,PARTIALLY_RECEIVED' }} />
         </Field>
         {poId && (!initial ? <LoadingBlock rows={3} /> : initial.lines.length === 0 ? (
-          <p className="text-sm text-muted">Everything on this PO has been received.</p>
+          <p className="text-sm text-muted">{fromChallan ? 'None of the challan items match a pending line of this PO. Choose another PO, or remove the photo and fill the GRN by hand.' : 'Everything on this PO has been received.'}</p>
         ) : (
           <ResourceForm
-            key={poId}
+            key={`${poId}:${fromChallan ? 'challan' : 'po'}`}
             def={RESOURCES.grns}
             mode="create"
             initial={initial}
@@ -258,6 +340,14 @@ export function GrnNewPage() {
             onCancel={() => navigate('/procurement/grn')}
             onSubmit={async (body) => {
               const rec = await api.post<Rec>(`/projects/${projectId}/r/grns`, { ...body, poId });
+              if (fromChallan && read) {
+                const f = new FormData();
+                f.append('entityType', 'grn');
+                f.append('entityId', rec.id);
+                f.append('label', `Delivery challan ${fromChallan.challan.challanNo ?? ''}.jpg`.replace(' .jpg', '.jpg'));
+                f.append('files', read.photo);
+                await api.upload(`/projects/${projectId}/attachments`, f).catch(() => toast.warning('The GRN was saved, but the challan photo could not be stored (file storage may not be set up).'));
+              }
               toast.success(`GRN ${String(rec.number)} saved`);
               void qc.invalidateQueries({ queryKey: ['p'] });
               navigate(`/procurement/grn/${rec.id}`, { replace: true });
@@ -266,5 +356,56 @@ export function GrnNewPage() {
         ))}
       </Card>
     </Page>
+  );
+}
+
+/** What was read from the challan, how it matched the PO, and what needs checking. */
+function ChallanPanel({ result, poId, onChoosePo, choosing }: { result: ChallanResult; poId: string | null; onChoosePo: (id: string) => void; choosing: boolean }) {
+  const c = result.challan;
+  const matched = result.po && result.po.id === poId;
+  const facts = [c.supplier && `Supplier: ${c.supplier}`, c.challanNo && `Challan: ${c.challanNo}`, c.date && `Dated ${formatDate(c.date)}`, c.vehicleNo && `Vehicle: ${c.vehicleNo}`, c.poNumber && `PO ref: ${c.poNumber}`].filter(Boolean);
+  return (
+    <Card className="mb-4">
+      <div className="space-y-2 text-sm">
+        <p className="font-medium text-ink">
+          Read from the challan photo{matched ? ` · matched to ${result.po!.number} (${result.po!.supplier})` : ''}
+        </p>
+        {!!facts.length && <p className="text-muted">{facts.join(' · ')}</p>}
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Photos can be misread. Count what actually arrived and correct the quantities before saving; reject damaged goods in the Rejected column.</p>
+        {result.notes.map((n) => (
+          <p key={n} className="text-xs text-amber-800">{n}</p>
+        ))}
+        {matched &&
+          result.lines
+            .filter((l) => l.note)
+            .map((l) => (
+              <p key={l.poLineId} className="text-xs text-amber-800">
+                {l.challanText}: {l.note}
+              </p>
+            ))}
+        {!!result.unmatched.length && (
+          <div className="text-xs">
+            <p className="font-medium text-ink">{matched ? 'On the challan but not matched to this PO' : 'Items on the challan'}:</p>
+            <ul className="list-disc pl-5 text-muted">
+              {result.unmatched.map((i, k) => (
+                <li key={k}>{itemText(i)}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {!!c.unreadable.length && <p className="text-xs text-muted">Could not read: {c.unreadable.join('; ')}</p>}
+        {!matched && result.candidates.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="text-xs text-muted">Which PO is it?</span>
+            {result.candidates.map((p) => (
+              <Button key={p.id} size="sm" variant="outline" disabled={choosing} onClick={() => onChoosePo(p.id)}>
+                {p.number} · {p.supplier}
+                {p.matchedItems ? ` · ${p.matchedItems} item${p.matchedItems === 1 ? '' : 's'} match` : ''}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }

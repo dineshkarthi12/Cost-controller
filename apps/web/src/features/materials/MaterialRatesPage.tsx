@@ -8,6 +8,7 @@ import { useAuth } from '../../lib/auth';
 import { formatDate, formatMoney } from '../../lib/format';
 import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, LoadingBlock, PermissionDenied, Select, cx } from '../../components/ui';
 import { PresetRatesDownload } from './MaterialPresets';
+import { RateUploadButton } from './RateUploadDialog';
 import { PageHeader } from '../../components/layout/AppShell';
 
 interface Row {
@@ -75,6 +76,7 @@ export function MaterialRatesPage() {
         actions={
           <div className="flex flex-wrap gap-2 sm:justify-end">
             <PresetRatesDownload />
+            {manage && <RateUploadButton />}
             {manage && fillable.length > 0 && (
               <Button variant="outline" icon={<Wand2 className="h-4 w-4" />} onClick={() => setConfirmFill(true)}>
                 Fill {fillable.length} blank rate{fillable.length === 1 ? '' : 's'}

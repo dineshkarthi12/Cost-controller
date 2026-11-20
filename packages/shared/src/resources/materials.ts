@@ -114,6 +114,7 @@ export const mrs: ResourceDef = {
   titleField: 'number',
   workflow: true,
   creatorField: 'requestedById',
+  copyLatest: { fields: ['department', 'priority', 'deliveryLocation', 'costCodeId', 'justification', 'lines'], shift: ['requiredBy'], mine: true, sortField: 'createdAt' },
   defaultSort: { field: 'createdAt', dir: 'desc' },
   searchFields: ['number', 'justification', 'department'],
   fields: [

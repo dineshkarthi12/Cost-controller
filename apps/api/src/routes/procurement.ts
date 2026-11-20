@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import multer from 'multer';
 import { z } from 'zod';
 import { D, formatMoney, money, priceDocument, sum, zDate, zDecimal, RESOURCES, humanize } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
@@ -19,6 +20,8 @@ import { renderPdf } from '../services/pdf.js';
 import { assertRefsInScope } from '../services/lookups.js';
 import { isMatchDocType, matchCheck } from '../services/matchCheck.js';
 import { poValidationDetail } from '../services/poValidation.js';
+import { challanReaderConfigured, challanSchema, extractChallan, matchChallan } from '../services/challanAi.js';
+import { MAX_SHEET_IMAGE_BYTES, SHEET_IMAGE_TYPES, type SheetImageType } from '../services/labourSheetAi.js';
 
 export const procurementRouter = Router({ mergeParams: true });
 
@@ -414,4 +417,37 @@ procurementRouter.get('/match-check/:docType/:id', async (req, res) => {
   const exists = docType === 'MR' ? await prisma.materialRequisition.count({ where }) : docType === 'PR' ? await prisma.purchaseRequisition.count({ where }) : await prisma.purchaseOrder.count({ where });
   if (!exists) throw notFound(docType);
   res.json(await matchCheck(prisma, ctx.orgId, docType, param(req, 'id')));
+});
+
+/* ------------------------------------------------------------------ Delivery challan photo → GRN */
+
+const challanUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_SHEET_IMAGE_BYTES, files: 1 } });
+
+procurementRouter.get('/grn/challan-reader', (req, res) => {
+  assertCan(ctxOf(req), 'receiving.view', param(req, 'projectId'));
+  res.json({ configured: challanReaderConfigured() });
+});
+
+/** Reads a challan photo and matches it to an open PO. Saves nothing: the result fills the GRN form. */
+procurementRouter.post('/grn/read-challan', challanUpload.single('photo'), async (req, res) => {
+  const ctx = ctxOf(req);
+  const projectId = param(req, 'projectId');
+  assertCan(ctx, 'receiving.manage', projectId);
+  const file = req.file;
+  if (!file) throw validationError('Choose a photo of the delivery challan');
+  if (!SHEET_IMAGE_TYPES.includes(file.mimetype as SheetImageType)) throw validationError('Upload a JPG, PNG or WEBP photo');
+  const poId = typeof req.body?.poId === 'string' && req.body.poId ? req.body.poId : null;
+  const challan = await extractChallan(file.buffer, file.mimetype as SheetImageType);
+  const match = await matchChallan(prisma, projectId, challan, poId);
+  await audit(prisma, ctx, { action: 'CHALLAN_READ', entityType: 'grn', entityId: null, projectId, summary: `Delivery challan photo read${challan.challanNo ? ` (${challan.challanNo})` : ''}: ${challan.items.length} item(s)${match.po ? `, matched to ${match.po.number}` : ''}` });
+  res.json({ challan, ...match });
+});
+
+/** Matches an already read challan to the PO the user chose (no second photo reading). */
+procurementRouter.post('/grn/match-challan', async (req, res) => {
+  const ctx = ctxOf(req);
+  const projectId = param(req, 'projectId');
+  assertCan(ctx, 'receiving.manage', projectId);
+  const { challan, poId } = parseBody(z.object({ challan: challanSchema, poId: z.string().min(1) }), req.body);
+  res.json({ challan, ...(await matchChallan(prisma, projectId, challan, poId)) });
 });

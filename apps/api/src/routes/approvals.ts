@@ -46,11 +46,9 @@ async function enrich(rows: Awaited<ReturnType<typeof prisma.approvalRequest.fin
   });
 }
 
-/** Pending requests the current user can act on (directly or by delegation). */
-approvalsRouter.get('/inbox', async (req, res) => {
-  const ctx = ctxOf(req);
+/** Pending requests the user can act on (directly or by delegation), oldest first, with names and links. */
+export async function myPendingApprovals(ctx: Parameters<typeof eligibility>[1], projectId?: string) {
   const ids = await accessibleProjectIds(prisma, ctx);
-  const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
   const pending = await prisma.approvalRequest.findMany({ where: { orgId: ctx.orgId, status: 'PENDING', projectId: projectId ? { in: ids.includes(projectId) ? [projectId] : [] } : { in: ids } }, orderBy: { submittedAt: 'asc' } });
   const mine = [];
   for (const r of pending) {
@@ -64,7 +62,14 @@ approvalsRouter.get('/inbox', async (req, res) => {
     const already = await prisma.approvalAction.findFirst({ where: { requestId: r.id, stepNo: r.currentStepNo, actorId: ctx.user.id, action: 'APPROVE' } });
     if (!already) mine.push({ ...r, onBehalfOf: e.onBehalfOf ?? null, selfSubmitted: r.submittedById === ctx.user.id });
   }
-  const rows = await enrich(mine as never);
+  return enrich(mine as never);
+}
+
+/** Pending requests the current user can act on (directly or by delegation). */
+approvalsRouter.get('/inbox', async (req, res) => {
+  const ctx = ctxOf(req);
+  const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
+  const rows = await myPendingApprovals(ctx, projectId);
   res.json(await Promise.all(rows.map(async (r) => ({ ...r, match: await matchSummary(ctx.orgId, r.docType, r.entityId) }))));
 });
 

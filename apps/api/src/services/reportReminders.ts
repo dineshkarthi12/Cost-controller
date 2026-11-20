@@ -26,6 +26,22 @@ export function localNow(tz: string, now = new Date()) {
 /** Days before today in which a project counts as using the daily labour report. */
 const LABOUR_REPORT_IN_USE_DAYS = 14;
 
+/** Today's site reports not yet entered for a project: site diary, manpower report and (when in use) the daily labour report. */
+export async function missingDailyReports(projectId: string, day: Date) {
+  const since = new Date(day.getTime() - LABOUR_REPORT_IN_USE_DAYS * 86_400_000);
+  const [diary, mpr, labourToday, labourInUse] = await Promise.all([
+    prisma.siteDiary.count({ where: { projectId, date: day } }),
+    prisma.manpowerReport.count({ where: { projectId, date: day } }),
+    prisma.dailyLabourReport.findFirst({ where: { projectId, date: day }, select: { status: true } }),
+    prisma.dailyLabourReport.count({ where: { projectId, date: { gte: since, lt: day } } }),
+  ]);
+  const missing: Array<{ key: 'diary' | 'mpr' | 'labour'; what: string; link: string; area: 'diary' | 'manpower' }> = [];
+  if (!diary) missing.push({ key: 'diary', what: 'site diary (DPR)', link: '/site-diary/new', area: 'diary' });
+  if (!mpr) missing.push({ key: 'mpr', what: 'manpower report (MPR)', link: '/manpower/new', area: 'manpower' });
+  if (labourInUse && (!labourToday || labourToday.status === 'PLANNED')) missing.push({ key: 'labour', what: labourToday ? 'evening measurement of the daily labour report' : 'daily labour report', link: '/manpower/daily', area: 'manpower' });
+  return missing;
+}
+
 export async function reportReminders(now = new Date()) {
   const out: Array<{ org: string; date: string; projects: number; siteReminders: number; workReportReminders: number }> = [];
   for (const org of await prisma.organisation.findMany({ select: { id: true, code: true, timezone: true } })) {
@@ -42,17 +58,7 @@ export async function reportReminders(now = new Date()) {
       if (p.workWeek[weekday] === '0') continue;
       if (await prisma.projectHoliday.count({ where: { projectId: p.id, date: day } })) continue;
       projectsChecked++;
-      const since = new Date(day.getTime() - LABOUR_REPORT_IN_USE_DAYS * 86_400_000);
-      const [diary, mpr, labourToday, labourInUse] = await Promise.all([
-        prisma.siteDiary.count({ where: { projectId: p.id, date: day } }),
-        prisma.manpowerReport.count({ where: { projectId: p.id, date: day } }),
-        prisma.dailyLabourReport.findFirst({ where: { projectId: p.id, date: day }, select: { status: true } }),
-        prisma.dailyLabourReport.count({ where: { projectId: p.id, date: { gte: since, lt: day } } }),
-      ]);
-      const missing: Array<{ what: string; link: string }> = [];
-      if (!diary) missing.push({ what: 'site diary (DPR)', link: '/site-diary/new' });
-      if (!mpr) missing.push({ what: 'manpower report (MPR)', link: '/manpower/new' });
-      if (labourInUse && (!labourToday || labourToday.status === 'PLANNED')) missing.push({ what: labourToday ? 'evening measurement of the daily labour report' : 'daily labour report', link: '/manpower/daily' });
+      const missing = await missingDailyReports(p.id, day);
       if (!missing.length) continue;
       const engineers = await usersWithRole(prisma, org.id, p.id, 'SITE_ENGINEER');
       if (!engineers.length) continue;

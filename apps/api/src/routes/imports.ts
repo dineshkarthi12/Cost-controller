@@ -126,7 +126,7 @@ export function readRoles(text: string): string[] {
   return [...out];
 }
 
-async function readTable(file: Express.Multer.File): Promise<string[][]> {
+export async function readTable(file: Express.Multer.File): Promise<string[][]> {
   const type = detectAllowedType(file.buffer, file.mimetype, file.originalname);
   const wb = new ExcelJS.Workbook();
   if (type === 'text/csv' || type === 'text/plain') {
