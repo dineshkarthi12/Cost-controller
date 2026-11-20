@@ -63,3 +63,16 @@ describe('Today page', () => {
     expect(typeof t.open).toBe('number');
   });
 });
+
+describe('Today in the menu of an organisation set up earlier', () => {
+  it('is shown even when the organisation saved its visible modules before the page existed', async () => {
+    const org = await prisma.organisation.findUniqueOrThrow({ where: { id: w.org.id } });
+    const s = org.settings as any;
+    await prisma.organisation.update({ where: { id: org.id }, data: { settings: { ...s, visibleModules: (s.visibleModules ?? []).filter((k: string) => k !== 'today'), modulesOffered: ['workreports', 'dailypack', 'tenders', 'ratelibrary', 'estimate', 'povalidation'] } } });
+    for (const who of ['admin', 'se', 'proc'] as const) {
+      const me = await w.c[who].ok.get('/auth/me');
+      expect(me.visibleModules).toContain('today');
+      if (me.menuModules) expect(me.menuModules).toContain('today');
+    }
+  });
+});

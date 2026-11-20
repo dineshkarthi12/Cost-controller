@@ -108,7 +108,7 @@ export const MODULES: ModuleDef[] = [
 
 /** Compact names keep the navigation narrow; pages still show the full `label`. */
 /** Modules added after organisations were created: shown unless an administrator has hidden them. */
-export const MODULES_ADDED_LATER = ['workreports', 'dailypack', 'tenders', 'ratelibrary', 'estimate', 'povalidation'];
+export const MODULES_ADDED_LATER = ['workreports', 'dailypack', 'tenders', 'ratelibrary', 'estimate', 'povalidation', 'today'];
 
 const NAV_LABELS: Record<string, string> = {
   approvals: 'Approvals',
