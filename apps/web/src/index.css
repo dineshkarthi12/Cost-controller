@@ -45,6 +45,33 @@
   .num {
     @apply tabular-nums text-right;
   }
+
+  /* ───────── Aurora glass (dashboard) ───────── */
+  .aurora-bg {
+    background:
+      radial-gradient(620px 420px at 8% 4%, #cfe0ff 0, transparent 70%),
+      radial-gradient(560px 420px at 94% 2%, #ffe0d2 0, transparent 70%),
+      radial-gradient(760px 560px at 72% 60%, #d4f3e6 0, transparent 70%),
+      radial-gradient(640px 520px at 12% 70%, #e7e0ff 0, transparent 70%),
+      #f5f6f8;
+  }
+  .glass {
+    @apply border border-white/90 bg-white/65 backdrop-blur-xl;
+    box-shadow: 0 10px 30px -12px rgba(30, 41, 80, 0.18);
+  }
+  .glass-hero {
+    background: linear-gradient(125deg, #0f2a5f 0%, #2a5bd7 45%, #6a4fe0 75%, #1baf9a 120%);
+    box-shadow: 0 16px 36px -16px rgba(42, 91, 215, 0.6);
+  }
+  .glass-tint-danger {
+    background: linear-gradient(160deg, rgba(255, 226, 226, 0.88), rgba(255, 255, 255, 0.6));
+  }
+  .glass-tint-success {
+    background: linear-gradient(160deg, rgba(214, 245, 230, 0.88), rgba(255, 255, 255, 0.6));
+  }
+  .glass-tint-warning {
+    background: linear-gradient(160deg, rgba(255, 240, 210, 0.88), rgba(255, 255, 255, 0.6));
+  }
 }
 
 .safe-bottom {
