@@ -2,11 +2,11 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Ban, Copy, Download, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
+import { Ban, Copy, Download, Pencil, Plus, Search, Send, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { RESOURCES, humanize, lowerLabel, type FieldDef, type ResourceDef } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
-import { formatDate, formatMoney, formatQty, todayIso } from '../../lib/format';
+import { formatDate, formatMoney, formatMoneyShort, formatQty, todayIso } from '../../lib/format';
 import { Badge, Button, Card, ConfirmDialog, DescriptionList, ErrorState, Input, LoadingBlock, PermissionDenied, Select, StatusBadge, TabPanel, Tabs, cx } from '../../components/ui';
 import { DataTable, downloadCsv, FilterBar, type Column } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
@@ -24,12 +24,13 @@ export function resourcePath(def: ResourceDef, projectId: string, id?: string) {
 
 /** Lower-cases a label for use mid-sentence, keeping acronyms such as ITP, NCR or RFI. */
 
-export function renderValue(f: FieldDef, rec: Rec, currency = 'INR'): ReactNode {
+/** `list` mode is for table cells: whole-rupee money and quiet statuses. */
+export function renderValue(f: FieldDef, rec: Rec, currency = 'INR', mode?: 'list'): ReactNode {
   const v = rec[f.name];
   if (v === null || v === undefined || v === '') return <span className="text-slate-400">—</span>;
   switch (f.type) {
     case 'money':
-      return <span className="tabular-nums">{formatMoney(String(v), currency)}</span>;
+      return mode === 'list' ? <span className="tabular-nums" title={formatMoney(String(v), currency)}>{formatMoneyShort(String(v), currency)}</span> : <span className="tabular-nums">{formatMoney(String(v), currency)}</span>;
     case 'decimal':
       return <span className="tabular-nums">{formatQty(String(v), 3)}</span>;
     case 'percent':
@@ -41,8 +42,12 @@ export function renderValue(f: FieldDef, rec: Rec, currency = 'INR'): ReactNode 
       return formatDate(String(v));
     case 'boolean':
       return v ? 'Yes' : 'No';
-    case 'ref':
-      return rec._labels?.[f.name] ?? <span className="text-slate-400">{String(v).slice(0, 8)}…</span>;
+    case 'ref': {
+      const label = rec._labels?.[f.name];
+      if (!label) return <span className="text-slate-400">{String(v).slice(0, 8)}…</span>;
+      // In tables a cost code reads as its code ("01-100"); the name is in the cell tooltip.
+      return mode === 'list' && f.ref === 'costCodes' ? label.split(' — ')[0] : label;
+    }
     case 'tags':
       return (
         <span className="flex flex-wrap gap-1">
@@ -53,7 +58,7 @@ export function renderValue(f: FieldDef, rec: Rec, currency = 'INR'): ReactNode 
       );
     case 'select':
     case 'text':
-      if (f.name === 'status' || f.name === 'result' || f.name === 'priority' || f.name === 'severity') return <StatusBadge status={String(v)} />;
+      if (['status', 'result', 'priority', 'severity', 'paymentStatus'].includes(f.name)) return <StatusBadge status={String(v)} quiet={mode === 'list'} />;
       return f.type === 'select' ? humanize(String(v)) : String(v);
     default:
       return String(v);
@@ -92,19 +97,44 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
   const { state, update } = useListState(def);
   const [viewParams, setViewParams] = useSearchParams();
   const [search, setSearch] = useState(state.q);
+  const [showFilters, setShowFilters] = useState(false);
   const params = { page: state.page, pageSize: state.pageSize, sort: state.sort, dir: state.dir, q: state.q, from: state.from, to: state.to, ...Object.fromEntries(Object.entries(state.filters).filter(([, v]) => v)), ...fixedFilters };
   const q = useQuery({ queryKey: ['p', 'list', resourceKey, projectId, params], queryFn: () => api.get<Paged<Rec>>(resourcePath(def, projectId), params), enabled: !def.projectScoped || !!projectId, placeholderData: (prev) => prev });
   const listFields = def.fields.filter((f) => f.list);
+  const isLongText = (f: FieldDef) => (f.type === 'text' || f.type === 'textarea' || f.type === 'ref' || f.type === 'select') && !['status', 'result', 'priority', 'severity', 'paymentStatus'].includes(f.name);
   const columns: Column<Rec>[] = listFields.map((f, i) => ({
     key: f.name,
     header: f.label,
     sortable: !!(f.sortable || f.list) && f.type !== 'ref' && f.type !== 'tags',
     align: ['money', 'decimal', 'int', 'percent'].includes(f.type) ? 'right' : 'left',
     hideOnMobile: i > 3,
-    cell: (r) => (i === 0 ? <span className="font-medium text-navy-800">{renderValue(f, r, project?.currency)}</span> : renderValue(f, r, project?.currency)),
+    truncate: i > 0 && isLongText(f),
+    title: i > 0 && isLongText(f) ? (r) => (f.type === 'ref' ? (r._labels?.[f.name] ?? undefined) : r[f.name] ? String(f.type === 'select' ? humanize(String(r[f.name])) : r[f.name]) : undefined) : undefined,
+    cell: (r) => (i === 0 ? <span className="font-semibold text-brand-600">{renderValue(f, r, project?.currency, 'list')}</span> : renderValue(f, r, project?.currency, 'list')),
   }));
+  const items = q.data?.items;
+  const moneyFields = listFields.filter((f) => f.type === 'money');
+  const totalsFooter =
+    items && items.length > 1 && moneyFields.length ? (
+      <tr>
+        {listFields.map((f, i) => (
+          <td key={f.name} className={cx(f.type === 'money' && 'text-right', i > 3 && 'hidden md:table-cell', i === 0 && 'left-0 z-20')}>
+            {i === 0
+              ? (q.data?.total ?? 0) > items.length
+                ? `Page total · ${items.length}`
+                : `Total · ${items.length}`
+              : f.type === 'money'
+                ? formatMoneyShort(items.reduce((a, r) => a + (Number(r[f.name]) || 0), 0), project?.currency)
+                : null}
+          </td>
+        ))}
+      </tr>
+    ) : undefined;
   const filterFields = def.fields.filter((f) => (f.filter || f.name === 'status') && !(fixedFilters && f.name in fixedFilters));
   const dateField = def.fields.find((f) => f.name === def.defaultSort?.field && f.type === 'date') ?? def.fields.find((f) => f.type === 'date' && f.list);
+  const statusField = filterFields.find((f) => f.name === 'status');
+  const statusOpts = (statusOptions ?? def.statusOptions ?? def.manualStatuses ?? (def.workflow ? ['DRAFT', 'SUBMITTED', 'RETURNED', 'APPROVED', 'REJECTED', 'CANCELLED'] : statusField?.options ?? [])) as ReadonlyArray<string | { value: string; label: string }>;
+  const activeFilters = Object.entries(state.filters).filter(([k, v]) => v && k !== 'status').length + (state.from || state.to ? 1 : 0);
   const canCreate = can(`${def.area}.manage`);
   if (!can(`${def.area}.view`)) return <PermissionDenied />;
   const titleField = listFields[0];
@@ -143,42 +173,60 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
       )}
       {showAlt ? altView!.element : (
       <Card bodyClassName="p-0">
+        {statusField && (
+          <div className="flex gap-1 overflow-x-auto border-b border-line px-3" role="tablist" aria-label="Status views">
+            {['', ...statusOpts.map((o) => (typeof o === 'string' ? o : o.value))].map((v) => {
+              const on = (state.filters.status ?? '') === v;
+              const label = v === '' ? 'All' : (statusOpts.find((o) => (typeof o === 'string' ? o : o.value) === v) as string | { label: string } | undefined);
+              return (
+                <button
+                  key={v || 'all'}
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => update({ status: v })}
+                  className={cx('-mb-px whitespace-nowrap border-b-2 px-2.5 py-2.5 text-[13px] transition', on ? 'border-navy-800 font-semibold text-ink' : 'border-transparent text-muted hover:text-ink')}
+                >
+                  {typeof label === 'string' ? (v === '' ? label : humanize(label)) : label?.label}
+                  {on && q.data && <span className="ml-1.5 text-[11.5px] font-medium text-muted">{q.data.total.toLocaleString('en-IN')}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <FilterBar>
           <form
-            className="relative min-w-[200px] flex-1"
+            className="relative min-w-[180px] flex-1 sm:max-w-xs"
             onSubmit={(e) => {
               e.preventDefault();
               update({ q: search });
             }}
           >
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} onBlur={() => search !== state.q && update({ q: search })} placeholder={`Search ${lowerLabel(def.plural)}…`} className="pl-9" aria-label="Search" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} onBlur={() => search !== state.q && update({ q: search })} placeholder={`Search ${lowerLabel(def.plural)}…`} className="h-9 py-1.5 pl-9" aria-label="Search" />
           </form>
-          {filterFields.map((f) =>
+          <Button variant="outline" size="sm" className="sm:hidden" icon={<SlidersHorizontal className="h-4 w-4" />} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
+            Filters{activeFilters ? ` · ${activeFilters}` : ''}
+          </Button>
+          <div className={cx('flex w-full flex-wrap items-center gap-2 sm:contents', !showFilters && 'max-sm:hidden')}>
+          {filterFields.filter((f) => f.name !== 'status' || !statusField).map((f) =>
             f.type === 'ref' ? (
-              <div key={f.name} className="w-48">
+              <div key={f.name} className="w-full sm:w-48">
                 <RefSelect source={f.ref!} value={state.filters[f.name] || null} placeholder={`All ${lowerLabel(f.label)}`} label={f.label} onChange={(v) => update({ [f.name]: v ?? '' })} />
               </div>
             ) : f.type === 'boolean' ? (
-              <Select key={f.name} className="w-40" aria-label={f.label} options={[{ value: 'true', label: `${f.label}: yes` }, { value: 'false', label: `${f.label}: no` }]} placeholder={`${f.label}: any`} value={state.filters[f.name]} onChange={(e) => update({ [f.name]: e.target.value })} />
+              <Select key={f.name} className="h-9 py-1.5 text-[13px] max-sm:w-full sm:w-40" aria-label={f.label} options={[{ value: 'true', label: `${f.label}: yes` }, { value: 'false', label: `${f.label}: no` }]} placeholder={`${f.label}: any`} value={state.filters[f.name]} onChange={(e) => update({ [f.name]: e.target.value })} />
             ) : (
-              <Select key={f.name} className="w-44" aria-label={f.label} options={(f.name === 'status' ? (statusOptions ?? def.statusOptions ?? def.manualStatuses ?? (def.workflow ? ['DRAFT', 'SUBMITTED', 'RETURNED', 'APPROVED', 'REJECTED', 'CANCELLED'] : f.options ?? [])) : (f.options ?? f.suggestions?.map((x) => ({ value: x, label: x })) ?? [])) as Array<string | { value: string; label: string }>} placeholder={`All ${lowerLabel(f.label)}`} value={state.filters[f.name]} onChange={(e) => update({ [f.name]: e.target.value })} />
+              <Select key={f.name} className="h-9 py-1.5 text-[13px] max-sm:w-full sm:w-44" aria-label={f.label} options={(f.name === 'status' ? statusOpts : (f.options ?? f.suggestions?.map((x) => ({ value: x, label: x })) ?? [])) as Array<string | { value: string; label: string }>} placeholder={`All ${lowerLabel(f.label)}`} value={state.filters[f.name]} onChange={(e) => update({ [f.name]: e.target.value })} />
             ),
           )}
-          <Select
-            className="w-32"
-            aria-label="Rows per page"
-            options={[...new Set([25, 50, 100, 500, def.pageSize ?? 25])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: `${n} per page` })).concat([{ value: '1000', label: 'Show all' }])}
-            value={String(state.pageSize)}
-            onChange={(e) => update({ size: e.target.value === String(def.pageSize ?? 25) ? undefined : e.target.value })}
-          />
           {dateField && (
-            <div className="flex items-center gap-1">
-              <Input type="date" className="w-36" aria-label="From date" value={state.from} onChange={(e) => update({ from: e.target.value })} />
+            <div className="flex items-center gap-1 max-sm:w-full">
+              <Input type="date" className="h-9 py-1.5 text-[13px] max-sm:flex-1 sm:w-36" aria-label="From date" value={state.from} onChange={(e) => update({ from: e.target.value })} />
               <span className="text-xs text-muted">to</span>
-              <Input type="date" className="w-36" aria-label="To date" value={state.to} onChange={(e) => update({ to: e.target.value })} />
+              <Input type="date" className="h-9 py-1.5 text-[13px] max-sm:flex-1 sm:w-36" aria-label="To date" value={state.to} onChange={(e) => update({ to: e.target.value })} />
             </div>
           )}
+          </div>
         </FilterBar>
         <DataTable
           caption={def.plural}
@@ -191,7 +239,16 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
           onRowClick={(r) => navigate(`${basePath}/${r.id}`)}
           sort={{ field: state.sort, dir: state.dir }}
           onSort={(field) => update({ sort: field, dir: state.sort === field && state.dir === 'asc' ? 'desc' : 'asc' })}
-          pagination={q.data ? { page: q.data.page, pageSize: q.data.pageSize, total: q.data.total, onPage: (p) => update({ page: p }) } : undefined}
+          footer={totalsFooter}
+          pagination={q.data ? { page: q.data.page, pageSize: q.data.pageSize, total: q.data.total, onPage: (p) => update({ page: p }), extra: (
+            <Select
+              className="h-8 w-auto py-1 pr-8 text-xs"
+              aria-label="Rows per page"
+              options={[...new Set([25, 50, 100, 500, def.pageSize ?? 25])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: `${n} / page` })).concat([{ value: '1000', label: 'Show all' }])}
+              value={String(state.pageSize)}
+              onChange={(e) => update({ size: e.target.value === String(def.pageSize ?? 25) ? undefined : e.target.value })}
+            />
+          ) } : undefined}
           empty={{ title: `No ${lowerLabel(def.plural)} found`, description: state.q || Object.values(state.filters).some(Boolean) ? 'Try clearing the filters.' : canCreate ? `Create the first ${lowerLabel(def.label)}${def.projectScoped ? ' for this project' : ''}.` : undefined, action: canCreate ? <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => navigate(`${basePath}/new`)}>New {lowerLabel(def.label)}</Button> : undefined }}
           mobileCard={(r) => (
             <div className="flex items-start justify-between gap-3">
@@ -199,7 +256,10 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
                 <p className="truncate text-sm font-semibold text-navy-800">{renderValue(titleField, r, project?.currency)}</p>
                 <p className="mt-0.5 truncate text-xs text-muted">{listFields.slice(1, 3).map((f) => (f.type === 'ref' ? r._labels?.[f.name] : f.type === 'date' ? formatDate(String(r[f.name] ?? '')) : f.type === 'boolean' ? (r[f.name] ? f.label : `Not ${lowerLabel(f.label)}`) : r[f.name] ? humanize(String(r[f.name])) : null)).filter(Boolean).join(' · ')}</p>
               </div>
-              <div className="shrink-0 text-right text-sm">{'status' in r ? <StatusBadge status={String(r.status)} /> : null}</div>
+              <div className="shrink-0 text-right text-sm">
+                {moneyFields[0] && r[moneyFields[0].name] != null && <p className="mb-0.5 font-semibold tabular-nums">{formatMoneyShort(String(r[moneyFields[0].name]), project?.currency)}</p>}
+                {'status' in r ? <StatusBadge status={String(r.status)} quiet /> : null}
+              </div>
             </div>
           )}
         />

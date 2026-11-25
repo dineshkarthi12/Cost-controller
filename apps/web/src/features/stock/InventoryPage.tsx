@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import { api, type Paged } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
-import { formatDate, formatMoney, formatQty, humanize, todayIso } from '../../lib/format';
+import { formatDate, formatMoney, formatQty, humanize, todayIso, formatMoneyShort } from '../../lib/format';
 import { Badge, Button, Card, Dialog, Field, Input, PermissionDenied, Select, TabPanel, Tabs, Textarea, cx } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
@@ -99,7 +99,7 @@ export function InventoryPage() {
                 { key: 'cat', header: 'Category', cell: (r) => r.category, hideOnMobile: true },
                 { key: 'qty', header: 'Balance', align: 'right', cell: (r) => <span className={cx(r.belowReorder && 'font-semibold text-amber-700')}>{formatQty(r.qty, 3)} {r.unit} {r.belowReorder && <AlertTriangle className="inline h-3.5 w-3.5" aria-label="Below reorder level" />}</span> },
                 { key: 'avg', header: 'Avg cost', align: 'right', cell: (r) => (r.avgCost ? formatMoney(r.avgCost, cur) : '—'), hideOnMobile: true },
-                { key: 'v', header: 'Value', align: 'right', cell: (r) => formatMoney(r.value, cur) },
+                { key: 'v', header: 'Value', align: 'right', cell: (r) => formatMoneyShort(r.value, cur) },
               ]}
             />
           </TabPanel>
@@ -120,7 +120,7 @@ export function InventoryPage() {
                 { key: 's', header: 'Store', cell: (r) => r.store, hideOnMobile: true },
                 { key: 'q', header: 'Qty', align: 'right', cell: (r) => `${formatQty(r.qty, 3)} ${r.material.unit}` },
                 { key: 'c', header: 'Unit cost', align: 'right', cell: (r) => formatMoney(r.unitCost, cur), hideOnMobile: true },
-                { key: 'v', header: 'Value', align: 'right', cell: (r) => formatMoney(r.value, cur) },
+                { key: 'v', header: 'Value', align: 'right', cell: (r) => formatMoneyShort(r.value, cur) },
                 { key: 'ref', header: 'Reference', cell: (r) => <span className="text-xs">{r.refNumber}{r.batchNo ? ` · lot ${r.batchNo}` : ''}<br /><span className="text-muted">{r.reason}</span></span>, hideOnMobile: true },
               ]}
               pagination={ledger.data ? { page, pageSize: ledger.data.pageSize, total: ledger.data.total, onPage: setPage } : undefined}

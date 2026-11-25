@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, CircleDashed, CornerUpLeft, Clock, XCircle } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { formatDate, formatDateTime, formatMoney, formatQty } from '../../lib/format';
+import { formatDate, formatDateTime, formatMoney, formatQty, formatMoneyShort } from '../../lib/format';
 import { Badge, Button, Card, LoadingBlock, ErrorState, StatusBadge, TabPanel, Tabs, Textarea, cx } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { Page, PageHeader } from '../../components/layout/AppShell';
@@ -147,7 +147,7 @@ export function PoValidationPage() {
                 { key: 'date', header: 'Date', cell: (r) => <span className="whitespace-nowrap">{formatDate(r.orderDate)}</span> },
                 { key: 'vendor', header: 'Vendor', cell: (r) => r.supplierName },
                 { key: 'project', header: 'Project', cell: (r) => <span className="font-mono text-xs" title={r.project.name}>{r.project.code}</span> },
-                { key: 'total', header: 'Total', align: 'right', cell: (r) => <span className="tabular-nums">{formatMoney(r.total)}</span> },
+                { key: 'total', header: 'Total', align: 'right', cell: (r) => <span className="tabular-nums">{formatMoneyShort(r.total)}</span> },
                 { key: 'deliver', header: 'Deliver to', hideOnMobile: true, cell: (r) => <span className="line-clamp-1 max-w-[14rem] text-xs" title={r.deliveryAddress ?? ''}>{r.deliveryAddress || '—'}</span> },
                 { key: 'received', header: 'Received', align: 'right', hideOnMobile: true, cell: (r) => <span className="tabular-nums">{Number(r.receivedPct).toLocaleString('en-IN')}%</span> },
                 { key: 'lines', header: 'Line check', cell: (r) => <LineCheckBadge counts={r.counts} attention={r.attention} lineCount={r.lineCount} /> },

@@ -30,6 +30,28 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-500;
   }
+
+  /*
+   * One table style for every screen ("calm table"): sentence-case grey headers on a light band,
+   * numbers that never wrap, a soft row hover. Tables can still override any of this with utilities.
+   */
+  #main table thead th {
+    background-color: #f8fafc;
+    color: var(--color-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+  }
+  #main table th.text-right,
+  #main table td.text-right {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  #main table tbody tr:hover > td {
+    background-color: #f4f8fe;
+  }
 }
 
 @layer components {

@@ -7,7 +7,7 @@ import { Boxes, Calculator, Lock, Pencil, Save, TriangleAlert } from 'lucide-rea
 import type { CostPosition } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
-import { formatDate, formatMoney, formatMoneyCompact, formatPct, humanize } from '../../lib/format';
+import { formatDate, formatMoney, formatMoneyShort, formatMoneyCompact, formatPct, humanize } from '../../lib/format';
 import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorState, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, StatusBadge, Textarea, cx } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
@@ -35,7 +35,10 @@ interface BudgetResp {
   revisions: Array<{ id: string; number: string; type: string; title: string; totalDelta: string; status: string; createdAt: string }>;
 }
 
-const money = (v: string, c?: string) => <span className="tabular-nums">{formatMoney(v, c)}</span>;
+const money = (v: string, c?: string) => <span className="tabular-nums" title={formatMoney(v, c)}>{formatMoneyShort(v, c)}</span>;
+/** Budget sheets read in lakh (₹ L) so every column has the same scale; the full amount is in the tooltip. */
+const inLakh = (v: string, c?: string) => (c && c !== 'INR' ? formatMoneyShort(v, c) : (Number(v) / 1e5).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const lakh = (v: string, c?: string) => <span className="tabular-nums" title={formatMoney(v, c)}>{inLakh(v, c)}</span>;
 
 /** What the project earns (BOQ value, else contract value) against the original budget: the expected margin. Live while editing. */
 function MarginStrip({ boqValue, contractValue, budget, currency, editing }: { boqValue: string; contractValue: string; budget: string; currency: string; editing: boolean }) {
@@ -241,7 +244,7 @@ export function BudgetPage() {
         <KpiCard label="Pending (unapproved)" value={formatMoneyCompact(t.pending, cur)} sub={`VO exposure ${formatMoneyCompact(t.pendingVariationExposure, cur)}`} tone="warning" hint="Submitted costs awaiting approval and pending variations — excluded from actual cost and budget." />
       </div>
       <MarginStrip boqValue={q.data.boqValue} contractValue={q.data.contractValue} budget={editing ? String(draftTotal) : t.originalBudget} currency={cur} editing={editing} />
-      <Card bodyClassName="p-0" title="Cost codes" subtitle={editing ? `Editing original budget — total ${formatMoney(String(draftTotal), cur)}` : 'Click a cost code to see its ledger entries.'}>
+      <Card bodyClassName="p-0" title="Cost codes" subtitle={editing ? `Editing original budget — total ${formatMoney(String(draftTotal), cur)}` : `Amounts in ${cur === 'INR' ? '₹ lakh' : cur} · click a cost code to see its ledger entries.`}>
         <DataTable
           rows={q.data.rows}
           rowKey={(r) => r.costCodeId}
@@ -258,29 +261,29 @@ export function BudgetPage() {
                 editing ? (
                   <Input className="num h-8 w-36" inputMode="decimal" aria-label={`Original budget ${r.code}`} value={draft[r.costCodeId]?.originalAmount ?? ''} onChange={(e) => setDraft({ ...draft, [r.costCodeId]: { ...draft[r.costCodeId], originalAmount: e.target.value } })} />
                 ) : (
-                  money(r.position.originalBudget, cur)
+                  lakh(r.position.originalBudget, cur)
                 ),
             },
-            { key: 'cont', header: 'Contingency', align: 'right', hideOnMobile: true, cell: (r) => (editing ? <Input className="num h-8 w-28" inputMode="decimal" aria-label={`Contingency ${r.code}`} value={draft[r.costCodeId]?.contingencyAmount ?? ''} onChange={(e) => setDraft({ ...draft, [r.costCodeId]: { ...draft[r.costCodeId], contingencyAmount: e.target.value } })} /> : money(r.position.contingency, cur)) },
-            { key: 'bac', header: 'Approved', align: 'right', cell: (r) => money(r.position.approvedBudget, cur) },
-            { key: 'inc', header: 'Incurred', align: 'right', cell: (r) => money(r.position.incurred, cur) },
-            { key: 'com', header: 'Committed', align: 'right', hideOnMobile: true, cell: (r) => money(r.position.openCommitments, cur) },
-            { key: 'rem', header: 'Remaining', align: 'right', cell: (r) => <span className={cx(Number(r.position.remainingBudget) < 0 && 'font-semibold text-red-600')}>{money(r.position.remainingBudget, cur)}</span> },
+            { key: 'cont', header: 'Contingency', align: 'right', hideOnMobile: true, cell: (r) => (editing ? <Input className="num h-8 w-28" inputMode="decimal" aria-label={`Contingency ${r.code}`} value={draft[r.costCodeId]?.contingencyAmount ?? ''} onChange={(e) => setDraft({ ...draft, [r.costCodeId]: { ...draft[r.costCodeId], contingencyAmount: e.target.value } })} /> : lakh(r.position.contingency, cur)) },
+            { key: 'bac', header: 'Approved', align: 'right', cell: (r) => lakh(r.position.approvedBudget, cur) },
+            { key: 'inc', header: 'Incurred', align: 'right', cell: (r) => lakh(r.position.incurred, cur) },
+            { key: 'com', header: 'Committed', align: 'right', hideOnMobile: true, cell: (r) => lakh(r.position.openCommitments, cur) },
+            { key: 'rem', header: 'Remaining', align: 'right', cell: (r) => <span className={cx(Number(r.position.remainingBudget) < 0 && 'font-semibold text-red-600')}>{lakh(r.position.remainingBudget, cur)}</span> },
             { key: 'used', header: 'Consumed', align: 'right', hideOnMobile: true, cell: (r) => formatPct(Number(r.position.approvedBudget) ? (Number(r.position.incurred) + Number(r.position.openCommitments)) / Number(r.position.approvedBudget) : null) },
-            { key: 'eac', header: 'EAC', align: 'right', hideOnMobile: true, cell: (r) => money(r.position.eac, cur) },
+            { key: 'eac', header: 'EAC', align: 'right', hideOnMobile: true, cell: (r) => lakh(r.position.eac, cur) },
             { key: 'alert', header: 'Alert', cell: (r) => <StatusBadge status={r.position.alert} /> },
           ]}
           footer={
             <tr className="bg-slate-50 font-semibold">
               <td className="px-3 py-2" colSpan={2}>Total</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatMoney(editing ? String(draftTotal) : t.originalBudget, cur)}</td>
-              <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{formatMoney(t.contingency, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatMoney(t.approvedBudget, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatMoney(t.incurred, cur)}</td>
-              <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{formatMoney(t.openCommitments, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatMoney(t.remainingBudget, cur)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{inLakh(editing ? String(draftTotal) : t.originalBudget, cur)}</td>
+              <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{inLakh(t.contingency, cur)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{inLakh(t.approvedBudget, cur)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{inLakh(t.incurred, cur)}</td>
+              <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{inLakh(t.openCommitments, cur)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{inLakh(t.remainingBudget, cur)}</td>
               <td className="hidden px-3 py-2 md:table-cell" />
-              <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{formatMoney(t.eac, cur)}</td>
+              <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{inLakh(t.eac, cur)}</td>
               <td className="px-3 py-2"><StatusBadge status={t.alert} /></td>
             </tr>
           }
@@ -343,7 +346,7 @@ export function ForecastPage() {
       </div>
       {evm.notes.length > 0 && <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{evm.notes.join(' ')}</p>}
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card bodyClassName="p-0" title="Forecast by cost code" className="lg:col-span-2" subtitle="Click a row to update its forecast (assumptions are required for manual forecasts).">
+        <Card bodyClassName="p-0" title="Forecast by cost code" className="lg:col-span-2" subtitle={`Amounts in ${cur === 'INR' ? '₹ lakh' : cur} · click a row to update its forecast (assumptions are required for manual forecasts).`}>
           <DataTable
             rows={q.data.rows}
             rowKey={(r) => r.costCodeId}
@@ -351,12 +354,12 @@ export function ForecastPage() {
             onRowClick={can('forecast.manage') ? (r) => setEdit({ row: r, method: r.position.forecastMethod, etc: r.position.uncommittedEtc, assumptions: r.forecastAssumptions ?? '' }) : undefined}
             columns={[
               { key: 'code', header: 'Cost code', cell: (r) => <span><span className="block font-medium">{r.code}</span><span className="text-xs text-muted">{r.name}</span></span> },
-              { key: 'bac', header: 'BAC', align: 'right', cell: (r) => money(r.position.approvedBudget, cur) },
-              { key: 'inc', header: 'Incurred', align: 'right', hideOnMobile: true, cell: (r) => money(r.position.incurred, cur) },
-              { key: 'com', header: 'Committed', align: 'right', hideOnMobile: true, cell: (r) => money(r.position.openCommitments, cur) },
-              { key: 'unc', header: 'Uncommitted ETC', align: 'right', cell: (r) => money(r.position.uncommittedEtc, cur) },
-              { key: 'eac', header: 'EAC', align: 'right', cell: (r) => money(r.position.eac, cur) },
-              { key: 'cv', header: 'Variance', align: 'right', cell: (r) => <span className={cx(Number(r.position.costVariance) < 0 && 'font-semibold text-red-600')}>{money(r.position.costVariance, cur)}</span> },
+              { key: 'bac', header: 'BAC', align: 'right', cell: (r) => lakh(r.position.approvedBudget, cur) },
+              { key: 'inc', header: 'Incurred', align: 'right', hideOnMobile: true, cell: (r) => lakh(r.position.incurred, cur) },
+              { key: 'com', header: 'Committed', align: 'right', hideOnMobile: true, cell: (r) => lakh(r.position.openCommitments, cur) },
+              { key: 'unc', header: 'Uncommitted ETC', align: 'right', cell: (r) => lakh(r.position.uncommittedEtc, cur) },
+              { key: 'eac', header: 'EAC', align: 'right', cell: (r) => lakh(r.position.eac, cur) },
+              { key: 'cv', header: 'Variance', align: 'right', cell: (r) => <span className={cx(Number(r.position.costVariance) < 0 && 'font-semibold text-red-600')}>{lakh(r.position.costVariance, cur)}</span> },
               { key: 'm', header: 'Method', cell: (r) => <span title={r.forecastAssumptions ?? undefined}><Badge tone={r.position.forecastMethod === 'MANUAL' ? 'primary' : 'neutral'}>{r.position.forecastMethod === 'MANUAL' ? 'Manual' : 'Remaining budget'}</Badge>{r.forecastPeriod && <span className="ml-1 text-xs text-muted">{r.forecastPeriod}</span>}</span> },
             ]}
           />
@@ -533,7 +536,7 @@ export function LedgerPage() {
             { key: 'kind', header: 'Kind', cell: (r) => <Badge tone={r.kind === 'ACTUAL' ? 'success' : r.kind === 'ACCRUAL' ? 'info' : 'neutral'}>{humanize(r.kind)}</Badge> },
             { key: 'src', header: 'Source', cell: (r) => `${humanize(r.sourceType)} ${r.sourceNumber ?? ''}` },
             { key: 'desc', header: 'Description', hideOnMobile: true, cell: (r) => <span className="text-muted">{r.description}</span> },
-            { key: 'amount', header: 'Amount', align: 'right', cell: (r) => <span className={cx(Number(r.amount) < 0 && 'text-red-600')}>{formatMoney(r.amount, cur)}</span> },
+            { key: 'amount', header: 'Amount', align: 'right', cell: (r) => <span className={cx(Number(r.amount) < 0 && 'text-red-600')}>{formatMoneyShort(r.amount, cur)}</span> },
           ]}
           pagination={q.data ? { page, pageSize: q.data.pageSize, total: q.data.total, onPage: setPage } : undefined}
         />

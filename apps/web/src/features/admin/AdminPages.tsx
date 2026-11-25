@@ -5,7 +5,7 @@ import { KeyRound, Mail, Pencil, Plug, Plus, RotateCcw, Save, ShieldCheck, Trash
 import { DEFAULT_DOC_TYPES, MENU_FOR_EVERYONE, MODULES, MODULE_GROUPS, PERMISSION_AREAS, SPECIAL_PERMISSIONS } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { formatDateTime, formatMoney, humanize } from '../../lib/format';
+import { formatDateTime, formatMoney, humanize, formatMoneyShort } from '../../lib/format';
 import { Badge, Button, Card, Checkbox, ConfirmDialog, Dialog, ErrorState, Field, Input, LoadingBlock, PermissionDenied, Select, StatusBadge, TabPanel, Tabs, Textarea, cx } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { Page, PageHeader } from '../../components/layout/AppShell';
@@ -114,7 +114,7 @@ function UsersTab() {
             { key: 'n', header: 'User', cell: (u) => <span><span className="block font-medium">{u.name}</span><span className="text-xs text-muted">{u.email}{u.designation ? ` · ${u.designation}` : ''}</span></span> },
             { key: 'r', header: 'Organisation roles', cell: (u) => <span className="flex flex-wrap gap-1">{u.roles.filter((r) => !r.projectId).map((r) => <Badge key={r.role.code} tone="info">{r.role.name}</Badge>)}</span> },
             { key: 'p', header: 'Projects', cell: (u) => u.memberships.map((m) => m.project.code).join(', ') || '—', hideOnMobile: true },
-            { key: 'l', header: 'Approval limit', align: 'right', cell: (u) => (u.approvalLimit ? formatMoney(u.approvalLimit) : <span className="text-muted">Unlimited</span>), hideOnMobile: true },
+            { key: 'l', header: 'Approval limit', align: 'right', cell: (u) => (u.approvalLimit ? formatMoneyShort(u.approvalLimit) : <span className="text-muted">Unlimited</span>), hideOnMobile: true },
             { key: 'm', header: 'MFA', cell: (u) => (u.mfaEnabled ? <ShieldCheck className="h-4 w-4 text-emerald-600" aria-label="MFA on" /> : <span className="text-xs text-muted">Off</span>), hideOnMobile: true },
             { key: 'last', header: 'Last login', cell: (u) => formatDateTime(u.lastLoginAt), hideOnMobile: true },
             { key: 's', header: 'Status', cell: (u) => <StatusBadge status={u.status} /> },

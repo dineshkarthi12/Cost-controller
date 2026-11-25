@@ -7,7 +7,7 @@ import { CalendarRange, CheckCircle2, ClipboardList, Flag, RotateCcw, Save, User
 import { WEEKDAYS } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
-import { formatDate, formatMoney, formatQty, humanize, todayIso } from '../../lib/format';
+import { formatDate, formatMoney, formatQty, humanize, todayIso, formatMoneyShort } from '../../lib/format';
 import { Badge, Button, Card, ConfirmDialog, Dialog, EmptyState, Field, Input, KpiCard, LoadingBlock, PermissionDenied, ProgressBar, Select, StatusBadge, TabPanel, Tabs, Textarea, cx } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { ChartCard, ChartTooltip, GRID, SERIES, axisProps } from '../../components/data/charts';
@@ -1002,7 +1002,7 @@ export function EquipmentUtilisation() {
                 { key: 'b', header: 'Breakdown h', align: 'right', cell: (r) => r.breakdown.toFixed(1), hideOnMobile: true },
                 { key: 'u', header: 'Utilisation', align: 'right', cell: (r) => <span className={cx(util(r) < 60 && 'font-semibold text-amber-700')}>{util(r).toFixed(1)}%</span> },
                 { key: 'f', header: 'Fuel (L)', align: 'right', cell: (r) => r.fuel.toFixed(0), hideOnMobile: true },
-                { key: 'c', header: 'Approved cost', align: 'right', cell: (r) => <span>{formatMoney(String(r.cost), cur)}{r.pending > 0 && <span className="block text-[11px] text-muted">{r.pending} log(s) pending</span>}</span> },
+                { key: 'c', header: 'Approved cost', align: 'right', cell: (r) => <span>{formatMoneyShort(String(r.cost), cur)}{r.pending > 0 && <span className="block text-[11px] text-muted">{r.pending} log(s) pending</span>}</span> },
               ]}
             />
           </Card>

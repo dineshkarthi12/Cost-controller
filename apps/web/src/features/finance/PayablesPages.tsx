@@ -6,7 +6,7 @@ import { Plus } from 'lucide-react';
 import { RESOURCES } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
-import { formatDate, formatMoney, formatMoneyCompact, todayIso } from '../../lib/format';
+import { formatDate, formatMoney, formatMoneyCompact, todayIso, formatMoneyShort } from '../../lib/format';
 import { Button, Card, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, Textarea } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
@@ -59,7 +59,7 @@ export function PayablesOverview() {
               { key: 'document', header: 'Document', cell: (r) => String(r.document) },
               { key: 'due', header: 'Due', cell: (r) => formatDate(String(r.dueDate ?? '')) },
               { key: 'days', header: 'Days overdue', align: 'right', cell: (r) => <span className={Number(r.days) > 30 ? 'font-semibold text-red-600' : ''}>{String(r.days)}</span> },
-              { key: 'out', header: 'Outstanding', align: 'right', cell: (r) => formatMoney(String(r.outstanding), cur) },
+              { key: 'out', header: 'Outstanding', align: 'right', cell: (r) => formatMoneyShort(String(r.outstanding), cur) },
             ]}
             empty={{ title: 'Nothing outstanding' }}
           />
@@ -214,7 +214,7 @@ export function PaymentNewPage() {
               { key: 'doc', header: 'Document', cell: (r) => <span><span className="block font-medium">{r.number}</span><span className="text-xs text-muted">{r.ref}</span></span> },
               { key: 'kind', header: 'Type', cell: (r) => ({ supplierInvoiceId: 'Supplier invoice', contractorBillId: 'Contractor bill', clientBillId: 'Client bill', expenseId: 'Expense' })[r.kind] },
               { key: 'due', header: 'Due', cell: (r) => formatDate(r.dueDate) },
-              { key: 'out', header: 'Outstanding', align: 'right', cell: (r) => formatMoney(r.outstanding, cur) },
+              { key: 'out', header: 'Outstanding', align: 'right', cell: (r) => formatMoneyShort(r.outstanding, cur) },
               {
                 key: 'amt',
                 header: 'Pay now',

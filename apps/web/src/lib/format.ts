@@ -2,6 +2,14 @@ import { formatMoney, formatMoneyCompact, formatPct, formatQty, humanize } from 
 
 export { formatMoney, formatMoneyCompact, formatPct, formatQty, humanize };
 
+/** Money for table cells: whole rupees, no space after the symbol (₹1,44,00,000). Full value belongs in a tooltip. */
+export function formatMoneyShort(v: string | number | null | undefined, currency = 'INR') {
+  if (v === null || v === undefined || v === '') return '—';
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '—';
+  return formatMoney(String(Math.round(n)), currency).replace(/\.00$/, '').replace(/^(-?)(\S+) /, '$1$2');
+}
+
 export function formatDate(v: string | Date | null | undefined, opts: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' }) {
   if (!v) return '—';
   const d = typeof v === 'string' ? new Date(v.length === 10 ? v + 'T00:00:00Z' : v) : v;

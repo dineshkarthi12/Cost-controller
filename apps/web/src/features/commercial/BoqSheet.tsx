@@ -46,17 +46,17 @@ export function BoqSheet() {
             {rows.map((r) =>
               r.kind === 'SECTION' ? (
                 <tr key={r.key} className="border-t-2 border-navy-200 bg-navy-50">
-                  <td className="px-3 py-2 font-bold text-navy-800">{r.no}</td>
+                  <td className="whitespace-nowrap px-3 py-2 font-bold text-navy-800">{r.no}</td>
                   <td colSpan={5} className="px-3 py-2 font-bold uppercase text-navy-800">{r.title}</td>
                 </tr>
               ) : r.kind === 'HEADING' ? (
                 <tr key={r.key} className="border-t border-line bg-slate-50/70 align-top">
-                  <td className="px-3 py-2 font-semibold">{r.code}</td>
+                  <td className="whitespace-nowrap px-3 py-2 font-semibold">{r.code}</td>
                   <td colSpan={5} className="px-3 py-2"><span className="font-semibold">{r.title}</span>{r.text !== r.title && <span className="text-muted">{r.text.slice(r.title.length).replace(/^\s*:-\s*/, ':- ')}</span>}</td>
                 </tr>
               ) : r.kind === 'ITEM' ? (
                 <tr key={r.key} className="cursor-pointer border-t border-line/60 align-top hover:bg-brand-50/40" onClick={() => navigate(`/boq/${r.item.id}`)}>
-                  <td className="px-3 py-1.5 pl-6 text-muted">{r.code}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5 pl-6 text-muted">{r.code}</td>
                   <td className="px-3 py-1.5">{r.text}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{qtyText(r.qty)}</td>
                   <td className="px-3 py-1.5">{r.item.unit}</td>

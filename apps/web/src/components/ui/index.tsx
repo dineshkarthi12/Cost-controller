@@ -123,9 +123,21 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; 
   return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset', TONE_CLASSES[tone], className)}>{children}</span>;
 }
 
-export function StatusBadge({ status, label }: { status: string | null | undefined; label?: string }) {
+/**
+ * Status label. `quiet` (used in tables) keeps settled states — approved, closed, draft — as a
+ * small dot and grey text, and only shows a coloured pill for states that need attention.
+ */
+export function StatusBadge({ status, label, quiet }: { status: string | null | undefined; label?: string; quiet?: boolean }) {
   if (!status) return <span className="text-muted">—</span>;
-  return <Badge tone={statusTone(status)}>{label ?? humanize(status)}</Badge>;
+  const tone = statusTone(status);
+  if (quiet && (tone === 'success' || tone === 'neutral' || tone === 'primary'))
+    return (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">
+        <span className={cx('h-1.5 w-1.5 rounded-full', tone === 'success' ? 'bg-emerald-500' : 'bg-slate-400')} aria-hidden />
+        {label ?? humanize(status)}
+      </span>
+    );
+  return <Badge tone={tone}>{label ?? humanize(status)}</Badge>;
 }
 
 // ───────── Card ─────────
@@ -212,14 +224,17 @@ export function PermissionDenied({ message }: { message?: string }) {
   );
 }
 
-export function Pagination({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (p: number) => void }) {
+export function Pagination({ page, pageSize, total, onPage, extra }: { page: number; pageSize: number; total: number; onPage: (p: number) => void; extra?: ReactNode }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
   return (
     <nav className="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-xs text-muted" aria-label="Pagination">
-      <span>
-        {from}–{to} of {total.toLocaleString('en-IN')}
+      <span className="flex items-center gap-3">
+        <span>
+          {from}–{to} of {total.toLocaleString('en-IN')}
+        </span>
+        {extra}
       </span>
       <div className="flex items-center gap-1">
         <IconButton label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)} className="h-8 w-8 disabled:opacity-40">

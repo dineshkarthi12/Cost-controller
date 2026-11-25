@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, BadgeCheck, Ban, FileDown, Plus, Send } from 'lucide-react';
 import { api, type Paged } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
-import { formatDate, formatMoney, formatMoneyCompact, formatQty, todayIso } from '../../lib/format';
+import { formatDate, formatMoney, formatMoneyCompact, formatQty, todayIso, formatMoneyShort } from '../../lib/format';
 import { Badge, Button, Card, ConfirmDialog, DescriptionList, Dialog, ErrorState, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, StatusBadge, TabPanel, Tabs, Textarea, cx } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
@@ -106,9 +106,9 @@ export function ContractorBillsPage() {
             { key: 'n', header: 'Bill', cell: (r) => <span className="font-medium text-navy-800">{r.number}</span> },
             { key: 'c', header: 'Contractor', cell: (r) => <span><span className="block">{r.contractor.name}</span><span className="text-xs text-muted">{r.subcontract.number}</span></span> },
             { key: 'p', header: 'Period', cell: (r) => `${formatDate(r.periodFrom)} – ${formatDate(r.periodTo)}`, hideOnMobile: true },
-            { key: 'w', header: 'Work value', align: 'right', cell: (r) => formatMoney(r.currentWorkValue, cur) },
-            { key: 'net', header: 'Net payable', align: 'right', cell: (r) => formatMoney(r.netPayable, cur) },
-            { key: 'paid', header: 'Paid', align: 'right', cell: (r) => formatMoney(r.paidAmount, cur), hideOnMobile: true },
+            { key: 'w', header: 'Work value', align: 'right', cell: (r) => formatMoneyShort(r.currentWorkValue, cur) },
+            { key: 'net', header: 'Net payable', align: 'right', cell: (r) => formatMoneyShort(r.netPayable, cur) },
+            { key: 'paid', header: 'Paid', align: 'right', cell: (r) => formatMoneyShort(r.paidAmount, cur), hideOnMobile: true },
             { key: 's', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
           ]}
           pagination={q.data ? { page, pageSize: q.data.pageSize, total: q.data.total, onPage: setPage } : undefined}
@@ -350,9 +350,9 @@ export function ClientBillingPage() {
             { key: 'n', header: 'Bill', cell: (r) => <span className="font-medium text-navy-800">{r.number}</span> },
             { key: 't', header: 'Type', cell: (r) => r.type },
             { key: 'p', header: 'Period', cell: (r) => `${formatDate(r.periodFrom)} – ${formatDate(r.periodTo)}`, hideOnMobile: true },
-            { key: 'claim', header: 'Claimed (net)', align: 'right', cell: (r) => formatMoney(r.netAmount, cur) },
-            { key: 'cert', header: 'Certified', align: 'right', cell: (r) => (r.certifiedAmount ? formatMoney(r.certifiedAmount, cur) : '—') },
-            { key: 'rec', header: 'Received', align: 'right', cell: (r) => formatMoney(r.receivedAmount, cur), hideOnMobile: true },
+            { key: 'claim', header: 'Claimed (net)', align: 'right', cell: (r) => formatMoneyShort(r.netAmount, cur) },
+            { key: 'cert', header: 'Certified', align: 'right', cell: (r) => (r.certifiedAmount ? formatMoneyShort(r.certifiedAmount, cur) : '—') },
+            { key: 'rec', header: 'Received', align: 'right', cell: (r) => formatMoneyShort(r.receivedAmount, cur), hideOnMobile: true },
             { key: 'inv', header: 'Invoice', cell: (r) => r.invoiceNo ?? '—', hideOnMobile: true },
             { key: 's', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
           ]}

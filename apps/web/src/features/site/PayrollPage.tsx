@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
-import { formatMoney, todayIso } from '../../lib/format';
+import { formatMoney, todayIso, formatMoneyShort } from '../../lib/format';
 import { Card, Field, Input, KpiCard, Select } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { PageHeader } from '../../components/layout/AppShell';
@@ -100,7 +100,7 @@ export function PayrollPage() {
             { key: 'pd', header: 'Paid days', align: 'right', cell: (r) => num(r.paidDays) },
             { key: 'hrs', header: 'Hours (OT)', align: 'right', cell: (r) => `${num(r.regularHours)} (${num(r.overtimeHours)})`, hideOnMobile: true },
             { key: 'rate', header: 'Rate / hr', align: 'right', cell: (r) => formatMoney(r.hourlyRate), hideOnMobile: true },
-            { key: 'g', header: 'Gross pay', align: 'right', cell: (r) => <strong className="tabular-nums">{formatMoney(r.gross)}</strong> },
+            { key: 'g', header: 'Gross pay', align: 'right', cell: (r) => <strong className="tabular-nums">{formatMoneyShort(r.gross)}</strong> },
           ]}
           mobileCard={(r) => (
             <div className="flex items-start justify-between gap-2">
