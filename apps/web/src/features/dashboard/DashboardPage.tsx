@@ -117,7 +117,7 @@ export function DashboardPage() {
   const money = (v: unknown) => formatMoneyCompact(String(v ?? 0), cur);
 
   return (
-    <div className="aurora-bg min-h-full">
+    <div className="min-h-full">
       <Page>
         <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>

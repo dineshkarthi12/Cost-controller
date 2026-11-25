@@ -39,6 +39,12 @@ export interface DataTableProps<T> {
   caption?: string;
   /** Limit the height so the header and totals stay visible while rows scroll (default true). */
   scroll?: boolean;
+  /** Height cap for the scroll area (CSS length); defaults to most of the viewport. */
+  maxHeight?: string;
+  /** Checkbox column; Space toggles the focused row. */
+  selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void };
+  /** Row shown in a side panel: highlighted with a left accent. */
+  activeKey?: string | null;
 }
 
 const ALIGN = { left: 'text-left', right: 'text-right', center: 'text-center' } as const;
@@ -52,7 +58,7 @@ function moveRowFocus(e: KeyboardEvent<HTMLTableRowElement>) {
   }
 }
 
-export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, onRowClick, sort, onSort, empty, pagination, footer, dense, mobileCard, caption, scroll = true }: DataTableProps<T>) {
+export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, onRowClick, sort, onSort, empty, pagination, footer, dense, mobileCard, caption, scroll = true, selection, activeKey, maxHeight }: DataTableProps<T>) {
   if (error) return <ErrorState error={error} onRetry={onRetry} />;
   if (loading && !rows) return <LoadingBlock rows={6} />;
   if (!rows || rows.length === 0) return <EmptyState title={empty?.title ?? 'No records yet'} description={empty?.description} action={empty?.action} />;
@@ -69,11 +75,29 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, o
           ))}
         </ul>
       )}
-      <div className={cx('overflow-auto', scroll && 'max-h-[calc(100dvh-15rem)] min-h-[12rem]', mobileCard && 'hidden sm:block')}>
+      <div className={cx('overflow-auto', scroll && !maxHeight && 'max-h-[calc(100dvh-15rem)]', scroll && 'min-h-[12rem]', mobileCard && 'hidden sm:block')} style={scroll && maxHeight ? { maxHeight } : undefined}>
         <table className="w-full border-separate border-spacing-0 text-[13px]">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead className="sticky top-0 z-20">
             <tr>
+              {selection && (
+                <th scope="col" className="sticky left-0 z-20 h-9 w-10 border-b border-line bg-slate-50 pl-3.5 pr-1">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all rows"
+                    className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[#1f5fbf]"
+                    checked={rows.length > 0 && rows.every((r) => selection.selected.has(rowKey(r)))}
+                    onChange={(e) => {
+                      const next = new Set(selection.selected);
+                      for (const r of rows) {
+                        if (e.target.checked) next.add(rowKey(r));
+                        else next.delete(rowKey(r));
+                      }
+                      selection.onChange(next);
+                    }}
+                  />
+                </th>
+              )}
               {columns.map((c, i) => {
                 const active = sort?.field === c.key;
                 const align = c.align ?? 'left';
@@ -85,9 +109,9 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, o
                     title={c.truncate && typeof c.header === 'string' ? c.header : undefined}
                     aria-sort={active ? (sort?.dir === 'asc' ? 'ascending' : 'descending') : undefined}
                     className={cx(
-                      'h-9 whitespace-nowrap border-b border-line bg-slate-50 px-3 text-[11.5px] font-semibold normal-case tracking-normal text-muted',
+                      'h-9 whitespace-nowrap border-b border-line bg-slate-50 px-2.5 text-[11.5px] font-semibold normal-case tracking-normal text-muted',
                       ALIGN[align],
-                      i === 0 && 'sticky left-0 z-10',
+                      i === 0 && !selection && 'sticky left-0 z-10',
                       c.truncate && 'max-w-[10rem] truncate xl:max-w-[11rem]',
                       c.hideOnMobile && 'hidden md:table-cell',
                       c.className,
@@ -107,27 +131,46 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, o
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {rows.map((r) => {
+              const key = rowKey(r);
+              const picked = selection?.selected.has(key);
+              const active = activeKey === key;
+              const toggle = () => {
+                if (!selection) return;
+                const next = new Set(selection.selected);
+                if (next.has(key)) next.delete(key);
+                else next.add(key);
+                selection.onChange(next);
+              };
+              const cellBg = active ? 'bg-[#eaf2fd]' : picked ? 'bg-[#f6f9ff]' : 'bg-white';
+              return (
               <tr
-                key={rowKey(r)}
+                key={key}
+                aria-selected={selection ? picked : undefined}
                 onClick={onRowClick ? () => onRowClick(r) : undefined}
-                onKeyDown={onRowClick ? (e) => (e.key === 'Enter' ? onRowClick(r) : moveRowFocus(e)) : undefined}
-                tabIndex={onRowClick ? 0 : undefined}
+                onKeyDown={onRowClick || selection ? (e) => (e.key === 'Enter' && onRowClick ? onRowClick(r) : e.key === ' ' && selection ? (e.preventDefault(), toggle()) : moveRowFocus(e)) : undefined}
+                tabIndex={onRowClick || selection ? 0 : undefined}
                 className={cx('group', onRowClick && 'cursor-pointer focus:outline-none')}
               >
+                {selection && (
+                  <td className={cx('sticky left-0 z-[1] h-9 w-10 border-b border-slate-100 pl-3.5 pr-1', cellBg, 'group-hover:bg-[#f4f8fe]', active && 'shadow-[inset_3px_0_0_#1f5fbf]')} onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" aria-label="Select row" className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[#1f5fbf]" checked={!!picked} onChange={toggle} />
+                  </td>
+                )}
                 {columns.map((c, i) => (
                   <td
                     key={c.key}
                     title={c.title?.(r)}
                     className={cx(
-                      'border-b border-slate-100 bg-white px-3 align-middle text-ink',
-                      dense ? 'h-8' : 'h-10',
+                      'border-b border-slate-100 px-2.5 align-middle text-ink',
+                      cellBg,
+                      dense ? 'h-8' : 'h-9',
                       onRowClick && 'group-hover:bg-[#f4f8fe] group-focus:bg-[#eaf2fd]',
                       ALIGN[c.align ?? 'left'],
                       c.align === 'right' && 'tabular-nums',
                       !c.wrap && 'whitespace-nowrap',
                       c.truncate && 'max-w-[10rem] truncate xl:max-w-[11rem]',
-                      i === 0 && 'sticky left-0 z-[1] group-focus:shadow-[inset_3px_0_0_#1f5fbf]',
+                      i === 0 && !selection && cx('sticky left-0 z-[1] group-focus:shadow-[inset_3px_0_0_#1f5fbf]', active && 'shadow-[inset_3px_0_0_#1f5fbf]'),
                       c.hideOnMobile && 'hidden md:table-cell',
                       c.className,
                     )}
@@ -136,7 +179,8 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, o
                   </td>
                 ))}
               </tr>
-            ))}
+              );
+            })}
           </tbody>
           {footer && <tfoot className="[&_td]:sticky [&_td]:bottom-0 [&_td]:z-10 [&_td]:h-10 [&_td]:whitespace-nowrap [&_td]:border-t [&_td]:border-line [&_td]:bg-slate-50 [&_td]:px-3 [&_td]:font-semibold [&_td]:tabular-nums">{footer}</tfoot>}
         </table>

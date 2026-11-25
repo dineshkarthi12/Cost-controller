@@ -346,6 +346,14 @@ export function AppShell() {
       return false;
     }
   });
+  // A record side panel asks for the narrow menu while it is open (not saved as the user's choice).
+  const [peek, setPeek] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => setPeek(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener('toprock:peek', on);
+    return () => window.removeEventListener('toprock:peek', on);
+  }, []);
+  const rail = collapsed || peek;
   const [drawer, setDrawer] = useState(false);
   const [mobileSearch, setMobileSearch] = useState(false);
   const location = useLocation();
@@ -371,15 +379,15 @@ export function AppShell() {
         Skip to content
       </a>
       {/* Desktop sidebar */}
-      <aside className={cx('hidden shrink-0 flex-col bg-navy-900 lg:flex', collapsed ? 'w-[64px]' : 'w-52')}>
-        <div className={cx('flex items-center justify-center bg-white', collapsed ? 'h-16 px-2' : 'h-[76px] px-3 pt-2')}>
-          <Logo compact={collapsed} />
+      <aside className={cx('hidden shrink-0 flex-col bg-navy-900 lg:flex', rail ? 'w-[64px]' : 'w-52')}>
+        <div className={cx('flex items-center justify-center bg-white', rail ? 'h-16 px-2' : 'h-[76px] px-3 pt-2')}>
+          <Logo compact={rail} />
         </div>
-        {!collapsed && <p className="border-b border-navy-950 bg-white px-3 pt-1 pb-2 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-navy-700">Cost Control</p>}
-        <SidebarNav collapsed={collapsed} />
-        <button onClick={toggle} className="flex items-center justify-center gap-2 border-t border-white/10 py-3 text-xs text-blue-100/70 hover:text-white" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-          {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
-          {!collapsed && 'Collapse'}
+        {!rail && <p className="border-b border-navy-950 bg-white px-3 pt-1 pb-2 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-navy-700">Cost Control</p>}
+        <SidebarNav collapsed={rail} />
+        <button onClick={toggle} className="flex items-center justify-center gap-2 border-t border-white/10 py-3 text-xs text-blue-100/70 hover:text-white" aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}>
+          {rail ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
+          {!rail && 'Collapse'}
         </button>
       </aside>
 
@@ -432,7 +440,7 @@ export function AppShell() {
           )}
           <StatusStrip />
         </header>
-        <main id="main" ref={mainRef} className="flex-1 overflow-y-auto pb-24 lg:pb-8">
+        <main id="main" ref={mainRef} className="aurora-bg flex-1 overflow-y-auto pb-24 lg:pb-8">
           <ProjectGate>
             <Outlet />
           </ProjectGate>
