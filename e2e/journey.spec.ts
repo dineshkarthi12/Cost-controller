@@ -8,7 +8,7 @@ let mrNumber = '';
 test('site engineer raises a material requisition and submits it for approval', async ({ page }) => {
   await signIn(page, 'karthik.s');
   await page.goto('/procurement/mr/new');
-  await expect(page.getByRole('heading', { name: 'New material requisition' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New MR' })).toBeVisible();
   await page.getByLabel('Department / requester area').fill('Tower A — level 9 slab');
   await page.getByLabel('Required by').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
   await pick(page, 'Budget / cost code', '03-200');
