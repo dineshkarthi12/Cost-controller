@@ -186,6 +186,9 @@ procurementRouter.post('/rfqs/:id/award', async (req, res) => {
   const mats = await prisma.material.findMany({ where: { id: { in: pr.lines.map((l) => l.materialId) } } });
   const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId } });
   const po = await transaction(async (tx) => {
+    // One award per RFQ: lock the row so two clicks (or two people) cannot each create a PO.
+    const [locked] = await tx.$queryRaw<Array<{ status: string }>>`SELECT status FROM "Rfq" WHERE id = ${rfq.id} FOR UPDATE`;
+    if (!locked || !['OPEN', 'EVALUATION'].includes(locked.status)) throw conflict(locked?.status === 'AWARDED' ? 'This RFQ has already been awarded' : 'This RFQ is closed');
     const created = await createResource(
       ctx,
       RESOURCES.purchaseOrders,
