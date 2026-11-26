@@ -1,349 +1,320 @@
 /*
- * TOPROCK login: HTML over the city artwork (1672 × 941). On desktop the artwork spans the full width and
- * --u is one artwork pixel, so the headline, feature cards and sign-in card sit exactly where the artwork
- * expects them on any screen shape. A taller screen shows more sky above; a wider one crops the bottom.
+ * TOPROCK login. Desktop: a light blue panel with the glass sign-in card, and the city artwork on the right.
+ * The artwork's left edge is masked with an eased curve and lifted by a light mist, so it dissolves into the
+ * panel without a visible line or a grey band. Phones: the artwork is a banner that fades into the panel.
  */
 .login-root {
-  --u: calc(100vw / 1672);
-  --top: max(0px, calc(100vh - 100vw * 941 / 1672));
+  --panel: 46vw;
+  --photo-left: 43vw;
+  --fade: 260px;
+  /* Eased (smootherstep) fade: no line where the fade starts or ends. */
+  --ease-mask: linear-gradient(90deg, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.009) calc(var(--fade) * 0.1), rgba(0, 0, 0, 0.058) calc(var(--fade) * 0.2), rgba(0, 0, 0, 0.163) calc(var(--fade) * 0.3), rgba(0, 0, 0, 0.317) calc(var(--fade) * 0.4), rgba(0, 0, 0, 0.5) calc(var(--fade) * 0.5), rgba(0, 0, 0, 0.683) calc(var(--fade) * 0.6), rgba(0, 0, 0, 0.837) calc(var(--fade) * 0.7), rgba(0, 0, 0, 0.942) calc(var(--fade) * 0.8), rgba(0, 0, 0, 0.991) calc(var(--fade) * 0.9), #000 var(--fade));
   position: fixed;
   inset: 0;
   overflow: hidden;
-  color: #fff;
-  background:
-    radial-gradient(120% 60% at 55% 38%, rgba(31, 75, 154, 0.35) 0%, rgba(6, 22, 51, 0) 60%),
-    linear-gradient(180deg, #081a3a 0%, #0d2550 34%, #0b2350 46%, #061633 100%);
-}
-.login-scene {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  isolation: isolate;
-}
-.city-stage {
-  position: absolute;
-  left: 0;
-  top: var(--top);
-  width: 100vw;
-  aspect-ratio: 1672 / 941;
-  will-change: transform;
-  -webkit-mask: linear-gradient(180deg, transparent 0, #000 4%);
-  mask: linear-gradient(180deg, transparent 0, #000 4%);
-}
-.city-layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-img.city-layer {
-  object-fit: fill;
-}
-.city-glow {
-  mix-blend-mode: screen;
-  opacity: 0;
-}
-.city-sweep {
-  mix-blend-mode: screen;
-  -webkit-mask: url('/login/glow-bp.webp') 0 0 / 100% 100% no-repeat;
-  mask: url('/login/glow-bp.webp') 0 0 / 100% 100% no-repeat;
-  mask-mode: alpha;
-}
-.city-callout-img {
-  position: absolute;
-  height: auto;
-  opacity: 0;
-  pointer-events: none;
-}
-/* Keeps the headline readable over the city */
-.login-shade {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(6, 22, 51, 0.25) 0%, rgba(6, 22, 51, 0) 40%);
-}
-
-.login-hero {
-  position: absolute;
-  z-index: 2;
-  left: calc(65 * var(--u));
-  top: calc(var(--top) + 116 * var(--u));
-  width: calc(720 * var(--u));
-  pointer-events: none;
-}
-.login-kicker {
-  font-size: max(10px, calc(15.5 * var(--u)));
-  letter-spacing: 0.2em;
-  font-weight: 600;
-  text-transform: uppercase;
-  color: #d7e6ff;
-}
-.login-kicker span {
-  color: #9fd2ff;
-}
-.login-title {
-  margin-top: calc(14 * var(--u));
-  font-size: max(22px, calc(39.5 * var(--u)));
-  line-height: 1.12;
-  font-weight: 700;
-  letter-spacing: -0.012em;
-  color: #fff;
-}
-.login-title-accent {
-  display: block;
-  white-space: nowrap;
-  margin-top: 0.12em;
-  background: linear-gradient(90deg, #4fe0d6 0%, #36c9cf 55%, #5ac8f0 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.login-desc {
-  margin-top: calc(10 * var(--u));
-  max-width: calc(488 * var(--u));
-  font-size: max(12px, calc(17.5 * var(--u)));
-  line-height: 1.34;
-  color: #c8d5ea;
-}
-/* Feature cards sit exactly on the cards of the artwork (404–488 px down, 61 / 282 / 482 px across). */
-.login-features {
-  position: absolute;
-  left: calc(-4 * var(--u));
-  top: calc(288 * var(--u));
-  display: flex;
-  gap: calc(10 * var(--u));
-}
-.login-feature {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: calc(84 * var(--u));
-  padding: calc(8 * var(--u)) calc(20 * var(--u));
-  border-radius: calc(16 * var(--u));
-  background: linear-gradient(180deg, #13305f 0%, #0c2249 100%);
-  border: 1px solid rgba(140, 178, 232, 0.45);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 30px -14px rgba(0, 0, 0, 0.6);
-}
-.login-feature:nth-child(1) {
-  width: calc(211 * var(--u));
-}
-.login-feature:nth-child(2) {
-  width: calc(190 * var(--u));
-}
-.login-feature:nth-child(3) {
-  width: calc(198 * var(--u));
-}
-.login-feature b {
-  display: block;
-  font-size: max(13px, calc(20.5 * var(--u)));
-  font-weight: 650;
-  color: #fff;
-}
-.login-feature small {
-  display: block;
-  margin-top: 0.25em;
-  font-size: max(10px, calc(14 * var(--u)));
-  color: #c2cfe6;
-}
-
-/* Sign-in card: covers the card area of the artwork (1180–1612 px across, from 169 px down). */
-.login-card {
-  position: absolute;
-  z-index: 3;
-  right: calc(60 * var(--u));
-  top: calc(var(--top) + 169 * var(--u));
-  width: max(360px, calc(432 * var(--u)));
-  min-height: calc(548 * var(--u));
-  padding: max(22px, calc(34 * var(--u))) max(24px, calc(35 * var(--u)));
-  border-radius: max(18px, calc(24 * var(--u)));
   color: #16213a;
-  background: rgba(255, 255, 255, 0.975);
-  box-shadow: 0 30px 80px -24px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.35);
+  background: linear-gradient(125deg, #f6f9ff 0%, #ecf3fd 40%, #dfeafb 100%);
+}
+
+/* City artwork */
+.login-photo {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--photo-left);
+  right: 0;
+  background: #0b2350 url('/login/city.webp') 50% 30% / cover no-repeat;
+  -webkit-mask-image: var(--ease-mask);
+  mask-image: var(--ease-mask);
+}
+/* Darkens the lower part for the headline, and the far right edge a little. */
+.login-photo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, rgba(7, 26, 62, 0.92) 0%, rgba(7, 26, 62, 0.55) 32%, rgba(7, 26, 62, 0.12) 62%, rgba(7, 26, 62, 0) 80%),
+    linear-gradient(270deg, rgba(7, 26, 62, 0.55) 0%, rgba(7, 26, 62, 0) 30%);
+}
+/* Light mist over the left edge, so the artwork fades through light blue rather than grey. */
+.login-photo::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--fade) * 1.6);
+  background: linear-gradient(90deg, rgba(226, 237, 251, 0.85) 0%, rgba(226, 237, 251, 0.6) 25%, rgba(226, 237, 251, 0.28) 55%, rgba(226, 237, 251, 0.08) 80%, rgba(226, 237, 251, 0) 100%);
+}
+
+/* Large soft circle in the top-left of the light panel */
+.login-arc {
+  position: absolute;
+  left: -16vw;
+  top: -46vw;
+  width: 62vw;
+  height: 62vw;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.25) 70%, rgba(255, 255, 255, 0));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+
+/* Sign-in panel and card */
+.login-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--panel);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  z-index: 2;
+}
+.login-card {
+  width: clamp(360px, 36vw, 520px);
+  padding: 34px clamp(28px, 3.4vw, 52px) 28px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.74);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 6px rgba(22, 58, 125, 0.06), 0 30px 70px -28px rgba(22, 58, 125, 0.38);
 }
 .login-logo {
   display: block;
-  width: max(120px, calc(140 * var(--u)));
-  height: auto;
-  margin: 0 auto;
+  height: 86px;
+  width: auto;
+  margin: 0 auto 14px;
 }
 .login-card h1 {
-  margin-top: max(14px, calc(26 * var(--u)));
-  font-size: max(21px, calc(26 * var(--u)));
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  text-align: center;
+  font-size: 30px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0b1f45;
 }
-.login-card .login-sub {
-  margin-top: 2px;
-  font-size: max(13px, calc(15.5 * var(--u)));
-  color: #5b6475;
+.login-sub {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 14.5px;
+  color: #4a5570;
 }
 .login-field {
-  margin-top: max(12px, calc(20 * var(--u)));
+  margin-top: 18px;
 }
-.login-field label {
+.login-field label,
+.login-label-row label {
   display: block;
-  margin-bottom: 6px;
-  font-size: max(12.5px, calc(14.5 * var(--u)));
+  margin-bottom: 7px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #22304b;
+  color: #1c2a48;
+}
+.login-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.login-label-row a {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1f5fbf;
+  text-decoration: none;
+}
+.login-label-row a:hover {
+  text-decoration: underline;
 }
 .login-field input {
+  display: block;
   width: 100%;
-  height: max(42px, calc(46 * var(--u)));
-  padding: 0 max(12px, calc(14 * var(--u)));
-  border-radius: max(9px, calc(10 * var(--u)));
-  border: 1px solid #d5dce8;
-  background: #fff;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid #cfd8e6;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
   font: inherit;
-  font-size: max(14px, calc(15.5 * var(--u)));
+  font-size: 15px;
   color: #16213a;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .login-field input:focus {
   outline: none;
-  border-color: #2f74d6;
-  box-shadow: 0 0 0 3px rgba(47, 116, 214, 0.18);
+  border-color: #1f5fbf;
+  box-shadow: 0 0 0 3px #dce8fb;
 }
-.login-row {
+.login-remember {
+  margin-top: 16px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: max(12px, calc(17 * var(--u)));
-  font-size: max(12.5px, calc(14.5 * var(--u)));
-}
-.login-row label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #3b4660;
+  gap: 10px;
+  font-size: 14px;
+  color: #2f3a55;
   cursor: pointer;
 }
-.login-row input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
-  accent-color: #1f5fbf;
+.login-remember input {
+  width: 18px;
+  height: 18px;
+  accent-color: #0f2a5f;
 }
-.login-row a {
-  color: #1f5fbf;
-  font-weight: 500;
-}
-.login-row a:hover {
-  text-decoration: underline;
+.login-error {
+  margin-top: 14px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #fdecec;
+  color: #a4161a;
+  font-size: 13.5px;
 }
 .login-submit {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  margin-top: 22px;
   width: 100%;
-  height: max(44px, calc(48 * var(--u)));
-  margin-top: max(16px, calc(24 * var(--u)));
+  height: 50px;
   border: 0;
-  border-radius: 10px;
-  font: inherit;
-  font-size: max(15px, calc(16.5 * var(--u)));
-  font-weight: 600;
+  border-radius: 11px;
+  background: #0b1f4d;
   color: #fff;
-  background: linear-gradient(135deg, #1f5fbf 0%, #123f8f 55%, #0b2a6b 100%);
-  box-shadow: 0 10px 24px -10px rgba(31, 95, 191, 0.85);
+  font: inherit;
+  font-size: 15.5px;
+  font-weight: 600;
   cursor: pointer;
-  transition: filter 0.15s, transform 0.15s;
+  box-shadow: 0 10px 22px -12px rgba(11, 31, 77, 0.8);
+  transition: background 0.15s;
 }
-.login-submit:hover {
-  filter: brightness(1.08);
-}
-.login-submit:active {
-  transform: translateY(1px);
+.login-submit:hover:not(:disabled) {
+  background: #142e6b;
 }
 .login-submit:disabled {
   opacity: 0.7;
   cursor: progress;
 }
-.login-error {
-  margin-top: 14px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #fef2f2;
-  color: #b91c1c;
-  font-size: 13.5px;
+.login-secure {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #5b6475;
 }
-.login-foot {
-  margin-top: max(14px, calc(22 * var(--u)));
-  text-align: center;
-  font-size: max(12px, calc(13.5 * var(--u)));
-  color: #7a8498;
+.login-secure svg {
+  width: 15px;
+  height: 15px;
+}
+.login-legal {
+  position: absolute;
+  bottom: 26px;
+  left: clamp(24px, 6vw, 96px);
+  font-size: 12px;
+  color: #6b7488;
 }
 
-/* Tablet and phone: the form first, the city behind it */
+/* Headline over the artwork */
+.login-hero {
+  position: absolute;
+  z-index: 2;
+  left: 57vw;
+  right: 5vw;
+  bottom: 9vh;
+  color: #fff;
+}
+.login-tag {
+  display: inline-block;
+  padding: 6px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 99px;
+  background: rgba(7, 26, 62, 0.45);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.login-hero h2 {
+  margin-top: 18px;
+  font-size: clamp(30px, 3vw, 46px);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.login-desc {
+  margin-top: 14px;
+  max-width: 600px;
+  font-size: clamp(14.5px, 1.1vw, 17px);
+  line-height: 1.6;
+  color: #e3ebf8;
+}
+.login-chips {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+}
+.login-chips li {
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+/* Tablets and phones: artwork as a banner that fades into the panel; the card sits over its lower edge. */
 @media (max-width: 1023px) {
   .login-root {
-    overflow-y: auto;
+    position: relative;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
   }
-  .city-stage {
-    left: 50%;
-    top: 50%;
-    width: max(100vw, calc(100vh * 1672 / 941));
-    translate: -44% -50%;
-    -webkit-mask: none;
-    mask: none;
+  .login-photo {
+    left: 0;
+    bottom: auto;
+    height: 300px;
+    background-position: 50% 25%;
+    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 45%, rgba(0, 0, 0, 0.683) 70%, rgba(0, 0, 0, 0.163) 88%, rgba(0, 0, 0, 0) 100%);
+    mask-image: linear-gradient(180deg, #000 0, #000 45%, rgba(0, 0, 0, 0.683) 70%, rgba(0, 0, 0, 0.163) 88%, rgba(0, 0, 0, 0) 100%);
   }
-  .login-card {
-    min-height: 0;
-    padding: 24px;
-    border-radius: 20px;
+  .login-photo::before {
+    background: linear-gradient(180deg, rgba(7, 26, 62, 0.35) 0%, rgba(7, 26, 62, 0) 60%);
   }
+  .login-photo::after,
+  .login-arc,
   .login-hero {
+    display: none;
+  }
+  .login-panel {
     position: relative;
-    left: auto;
-    top: auto;
     width: auto;
-    padding: 22px 20px 0;
-    text-align: center;
-  }
-  .login-kicker {
-    font-size: 10px;
-    letter-spacing: 0.14em;
-  }
-  .login-title {
-    margin-top: 10px;
-    font-size: 20px;
-    line-height: 1.2;
-  }
-  .login-title-accent {
-    white-space: normal;
-  }
-  .login-desc,
-  .login-features {
-    display: none;
-  }
-  .login-shade {
-    background: linear-gradient(180deg, rgba(6, 22, 51, 0.7) 0%, rgba(6, 22, 51, 0.25) 45%, rgba(6, 22, 51, 0.6) 100%);
-  }
-  .city-callout-img {
-    display: none;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 150px 16px 64px;
+    align-items: start;
   }
   .login-card {
-    position: relative;
-    right: auto;
-    top: auto;
-    width: auto;
-    max-width: 420px;
-    margin: 18px 16px 28px;
+    width: min(100%, 460px);
+    padding: 28px 22px 22px;
   }
-  .login-wrap-mobile {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-height: 100%;
+  .login-logo {
+    height: 72px;
   }
-  .login-wrap-mobile .login-card {
-    align-self: stretch;
-    margin-left: max(16px, calc(50% - 210px));
-    margin-right: max(16px, calc(50% - 210px));
+  .login-card h1 {
+    font-size: 26px;
+  }
+  .login-legal {
+    left: 0;
+    right: 0;
+    bottom: 22px;
+    text-align: center;
   }
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  .login-card {
+    background: #fff;
+  }
+}

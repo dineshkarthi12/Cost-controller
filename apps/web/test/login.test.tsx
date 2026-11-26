@@ -23,7 +23,7 @@ describe('LoginPage', () => {
     const fetchMock = vi.fn().mockResolvedValue(json(401, { error: { code: 'UNAUTHORIZED', message: 'Invalid email or password' } }));
     vi.stubGlobal('fetch', fetchMock);
     setup();
-    await userEvent.type(screen.getByLabelText(/Email/), 'someone@toprock.example');
+    await userEvent.type(screen.getByLabelText(/email/i), 'someone@toprock.example');
     await userEvent.type(screen.getByLabelText(/Password/), 'wrong');
     await userEvent.click(screen.getByRole('button', { name: /Sign in/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
@@ -36,7 +36,7 @@ describe('LoginPage', () => {
   it('navigates home after a successful sign-in', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, { mfaRequired: false })));
     setup();
-    await userEvent.type(screen.getByLabelText(/Email/), 'someone@toprock.example');
+    await userEvent.type(screen.getByLabelText(/email/i), 'someone@toprock.example');
     await userEvent.type(screen.getByLabelText(/Password/), 'right');
     await userEvent.click(screen.getByRole('button', { name: /Sign in/ }));
     expect(await screen.findByText('Signed in home')).toBeInTheDocument();

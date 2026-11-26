@@ -1,23 +1,11 @@
 /**
- * TOPROCK GLOBAL login page: marketing copy on the left, the sign-in card on the right, and the animated
- * city artwork behind both (see CityBackground). The form never waits for the background.
+ * TOPROCK GLOBAL login page: a light panel with the sign-in card on the left, and the city artwork on the
+ * right with the headline. The artwork's left edge dissolves into the light panel through a soft mist, so
+ * the two halves merge without a visible line. On phones the artwork becomes a banner above the card.
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import { Link } from 'react-router';
-import { CityBackground } from './CityBackground';
 import './login.css';
-
-function useMedia(query: string) {
-  const [match, setMatch] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches);
-  useEffect(() => {
-    const m = window.matchMedia?.(query);
-    if (!m) return;
-    const on = () => setMatch(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, [query]);
-  return !!match;
-}
 
 export interface LoginScreenProps {
   email: string;
@@ -32,65 +20,35 @@ export interface LoginScreenProps {
 }
 
 export function LoginScreen(p: LoginScreenProps) {
-  const reducedMotion = useMedia('(prefers-reduced-motion: reduce)');
-  const desktop = useMedia('(min-width: 1024px)');
   const submit = (e: FormEvent) => {
     e.preventDefault();
     p.onSubmit();
   };
   return (
     <div className="login-root">
-      <div className="login-scene">
-        <CityBackground reducedMotion={reducedMotion} />
-      </div>
-      <div className="login-shade" />
-      <div className={desktop ? undefined : 'login-wrap-mobile'}>
-        <section className="login-hero" aria-label="TOPROCK GLOBAL Cost Control">
-          <p className="login-kicker">
-            TOPROCK GLOBAL · <span>Cost Control &amp; Estimation</span>
-          </p>
-          <h2 className="login-title">
-            Plan it. Build it.
-            <br />
-            Control it.
-            <span className="login-title-accent">Measured. Estimated. Controlled.</span>
-          </h2>
-          <p className="login-desc">From BOQ and quantity takeoff to budgets, procurement and actual costs — complete construction cost visibility in one place.</p>
-          <div className="login-features">
-            <div className="login-feature">
-              <b>BOQ → Budget</b>
-              <small>Quantity &amp; cost planning</small>
-            </div>
-            <div className="login-feature">
-              <b>Live Cost</b>
-              <small>Budget vs actual</small>
-            </div>
-            <div className="login-feature">
-              <b>Site Control</b>
-              <small>Project-wise tracking</small>
-            </div>
-          </div>
-        </section>
+      <div className="login-photo" aria-hidden="true" />
+      <div className="login-arc" aria-hidden="true" />
 
+      <main className="login-panel">
         <form className="login-card" onSubmit={submit} noValidate>
           <img src="/brand/toprock-logo.png" alt="TOPROCK GLOBAL" className="login-logo" />
           <h1>Sign in</h1>
           <p className="login-sub">Use your TOPROCK GLOBAL work account.</p>
           <div className="login-field">
-            <label htmlFor="email">Email</label>
+            <label htmlFor="email">Work email</label>
             <input id="email" type="email" autoComplete="username" value={p.email} onChange={(e) => p.onEmail(e.target.value)} required autoFocus />
           </div>
           <div className="login-field">
-            <label htmlFor="password">Password</label>
+            <div className="login-label-row">
+              <label htmlFor="password">Password</label>
+              <Link to="/forgot-password">Forgot password?</Link>
+            </div>
             <input id="password" type="password" autoComplete="current-password" value={p.password} onChange={(e) => p.onPassword(e.target.value)} required />
           </div>
-          <div className="login-row">
-            <label>
-              <input type="checkbox" checked={p.remember} onChange={(e) => p.onRemember(e.target.checked)} />
-              Keep me signed in
-            </label>
-            <Link to="/forgot-password">Forgot password?</Link>
-          </div>
+          <label className="login-remember">
+            <input type="checkbox" checked={p.remember} onChange={(e) => p.onRemember(e.target.checked)} />
+            Keep me signed in on this device
+          </label>
           {!!p.error && (
             <p className="login-error" role="alert">
               {p.error instanceof Error ? p.error.message : 'Something went wrong'}
@@ -99,9 +57,27 @@ export function LoginScreen(p: LoginScreenProps) {
           <button type="submit" className="login-submit" disabled={p.pending}>
             {p.pending ? 'Signing in…' : 'Sign in'}
           </button>
-          <p className="login-foot">Authorised users only</p>
+          <p className="login-secure">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <rect x="4" y="11" width="16" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            Authorised users only · Activity is logged
+          </p>
         </form>
-      </div>
+        <p className="login-legal">© {new Date().getFullYear()} TOPROCK GLOBAL · Cost Control</p>
+      </main>
+
+      <section className="login-hero" aria-label="About TOPROCK GLOBAL Cost Control">
+        <p className="login-tag">Cost Control &amp; Estimation</p>
+        <h2>Plan it. Build it. Control it.</h2>
+        <p className="login-desc">From quantity takeoff and BOQ to budgets, purchase orders and RA bills — one picture of every project&apos;s cost.</p>
+        <ul className="login-chips">
+          <li>BOQ → Budget</li>
+          <li>Budget vs actual</li>
+          <li>Site → Office in real time</li>
+        </ul>
+      </section>
     </div>
   );
 }
