@@ -198,6 +198,62 @@ describe('purchase match check', () => {
     await setMode('ENFORCE');
   });
 
+  it('checks a PO amendment as the PO will stand once amended', async () => {
+    const gravel = await w.c.admin.ok.post('/org/r/materials', { code: `GRV-${w.tag}`, name: '20 mm aggregate', category: 'Aggregate', unit: 'CUM', standardRate: '1000' });
+    const item = await prisma.bomItem.findFirstOrThrow({ where: { projectId: w.project.id } });
+    await prisma.bomLine.create({ data: { bomItemId: item.id, lineNo: 3, kind: 'MATERIAL', description: '20 mm aggregate', qty: '100', wastagePct: '0', totalQty: '100', unit: 'CUM', rate: '1000', amount: '100000', materialId: gravel.id, rateSource: 'MANUAL' } });
+    const m = await mr(gravel.id, '40', 'CUM');
+    await approveAll(w, m.id, ['pm'], '');
+    const pr = await w.c.proc.ok.post(`${w.P}/procurement/pr-from-mr/${m.id}`, { costCodeId: w.cc.material.id });
+    await w.c.proc.ok.post(`${w.P}/r/prs/${pr.id}/submit`);
+    await approveAll(w, pr.id, ['pm'], '');
+    const created = await w.c.proc.ok.post(`${w.P}/procurement/po-from-pr/${pr.id}`, { supplierId: w.supplier.id });
+    const full = await w.c.proc.ok.get(`${w.P}/r/purchaseOrders/${created.id}`);
+    await w.c.proc.ok.patch(`${w.P}/r/purchaseOrders/${created.id}`, { orderDate: day(0), lines: full.lines.map((l: any) => ({ materialId: l.materialId, description: l.description, qty: '40', unit: l.unit, rate: '1000', discountPct: '0', taxRate: '0.18', costCodeId: l.costCodeId, prLineId: l.prLineId })) });
+    await w.c.proc.ok.post(`${w.P}/r/purchaseOrders/${created.id}/submit`);
+    await approveAll(w, created.id, PO_CHAIN, '');
+    const po = await w.c.proc.ok.get(`${w.P}/r/purchaseOrders/${created.id}`);
+    const line = po.lines[0];
+    const asLine = (qty: string, rate = '1000') => ({ id: line.id, materialId: line.materialId, description: line.description, qty, unit: line.unit, rate, discountPct: '0', taxRate: '0.18', costCodeId: line.costCodeId });
+    const amend = async (lines: any[]) => {
+      const rev = await w.c.proc.ok.post(`${w.P}/procurement/po/${po.id}/amend`, { reason: 'Revised quantity from site', lines });
+      await w.c.proc.ok.post(`${w.P}/procurement/po-amendments/${rev.id}/submit`);
+      return rev;
+    };
+
+    // A material outside the BOM cannot be slipped in by amendment.
+    let rev = await amend([asLine('40'), { materialId: steel.id, description: 'TMT steel', qty: '1', unit: 'MT', rate: '60000', discountPct: '0', taxRate: '0.18', costCodeId: line.costCodeId }]);
+    let c = await w.c.pm.ok.get(`${w.P}/procurement/match-check/PO_AMENDMENT/${rev.id}`);
+    expect(c.status).toBe('BLOCKED');
+    expect(c.number).toMatch(/amendment 1$/);
+    expect(c.lines.map((l: any) => l.lineNo)).toEqual([1, 2]);
+    let row = await inboxRow(rev.id);
+    expect(row.match.status).toBe('BLOCKED');
+    let r = await w.c.pm.post(`/approvals/${row.id}/approve`, { comment: 'Needed urgently on site' });
+    expect(r.status).toBe(422);
+    await w.c.pm.ok.post(`/approvals/${row.id}/reject`, { comment: 'Steel is not in the BOM' });
+
+    // Raising the quantity past the BOM and the PR needs a reason and a document, as for a PO.
+    rev = await amend([asLine('120')]);
+    c = await w.c.pm.ok.get(`${w.P}/procurement/match-check/PO_AMENDMENT/${rev.id}`);
+    expect(c.status).toBe('DIFF');
+    expect(c.lines[0].checks.find((x: any) => x.key === 'bomQty')).toMatchObject({ status: 'diff', actual: '120', expected: '100' });
+    expect(c.lines[0].checks.find((x: any) => x.key === 'sourceQty')).toMatchObject({ status: 'diff', actual: '120', expected: '40' });
+    row = await inboxRow(rev.id);
+    r = await w.c.pm.post(`/approvals/${row.id}/approve`, { comment: 'Extra slab approved by client' });
+    expect(r.status).toBe(422);
+    expect(r.body.error.message).toMatch(/supporting document attached/);
+    await attachPdf('purchaseOrder', po.id); // the document may sit on the PO itself
+    await approveAll(w, rev.id, ['pm', 'cc'], 'Extra slab approved by client, letter attached');
+    expect(Number((await w.c.proc.ok.get(`${w.P}/r/purchaseOrders/${po.id}`)).lines[0].qty)).toBe(120);
+    expect(await prisma.auditEvent.count({ where: { entityId: rev.id, action: 'MATCH_CHECK_OVERRIDE' } })).toBe(2);
+
+    // A small change within tolerance matches and needs nothing extra.
+    rev = await amend([asLine('120', '1010')]);
+    c = await w.c.pm.ok.get(`${w.P}/procurement/match-check/PO_AMENDMENT/${rev.id}`);
+    expect(c.lines[0].checks.find((x: any) => x.key === 'bomRate')).toMatchObject({ status: 'ok' });
+  });
+
   it('only answers for this project and these document types', async () => {
     const m = await mr(w.cement.id, '1');
     expect((await w.c.pm.get(`${w.P}/procurement/match-check/GRN/${m.id}`)).status).toBe(422);

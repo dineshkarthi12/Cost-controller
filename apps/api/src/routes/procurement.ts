@@ -252,7 +252,9 @@ procurementRouter.post('/po/:id/amend', async (req, res) => {
     const proposed = { ...priced, deliveryDate: data.deliveryDate ?? isoDate(po.deliveryDate), lines: data.lines.map((l, i) => ({ ...l, amount: priced.lines[i].amount, taxAmount: priced.lines[i].taxAmount })) };
     const removed = po.lines.filter((l) => !data.lines.some((x) => x.id === l.id));
     if (removed.length) throw validationError('Lines cannot be removed by amendment; set their quantity to the received quantity instead');
-    const revisionNo = po.revision + 1;
+    // Numbered after every earlier amendment, including rejected or cancelled ones, so a new one can follow a rejection.
+    const last = await tx.poRevision.aggregate({ where: { poId: po.id }, _max: { revisionNo: true } });
+    const revisionNo = Math.max(po.revision, last._max.revisionNo ?? 0) + 1;
     const number = await nextNumber(tx, { orgId: ctx.orgId, projectId, docType: 'PO_AMENDMENT' });
     const r = await tx.poRevision.create({ data: { poId: po.id, projectId, number, revisionNo, reason: data.reason, before: JSON.parse(JSON.stringify(po)), proposed: proposed as never, createdById: ctx.user.id } });
     await upsertRegister(tx, { orgId: ctx.orgId, projectId, docType: 'PO_AMENDMENT', number, entityType: 'poRevision', entityId: r.id, title: `${po.number} rev ${revisionNo}`, status: 'DRAFT', ownerId: ctx.user.id, amount: priced.netAmount });
@@ -411,10 +413,14 @@ procurementRouter.get('/match-check/:docType/:id', async (req, res) => {
   const ctx = ctxOf(req);
   const projectId = param(req, 'projectId');
   const docType = param(req, 'docType').toUpperCase();
-  if (!isMatchDocType(docType)) throw validationError('Match check is available for MR, PR and PO');
+  if (!isMatchDocType(docType)) throw validationError('Match check is available for MR, PR, PO and PO amendments');
   assertCan(ctx, docType === 'MR' ? 'requisition.view' : 'procurement.view', projectId);
   const where = { id: param(req, 'id'), projectId };
-  const exists = docType === 'MR' ? await prisma.materialRequisition.count({ where }) : docType === 'PR' ? await prisma.purchaseRequisition.count({ where }) : await prisma.purchaseOrder.count({ where });
+  const exists =
+    docType === 'MR' ? await prisma.materialRequisition.count({ where })
+    : docType === 'PR' ? await prisma.purchaseRequisition.count({ where })
+    : docType === 'PO_AMENDMENT' ? await prisma.poRevision.count({ where })
+    : await prisma.purchaseOrder.count({ where });
   if (!exists) throw notFound(docType);
   res.json(await matchCheck(prisma, ctx.orgId, docType, param(req, 'id')));
 });

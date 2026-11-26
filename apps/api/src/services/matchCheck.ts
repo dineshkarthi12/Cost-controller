@@ -1,10 +1,11 @@
 /**
- * Match check for purchase documents (MR, PR, PO).
+ * Match check for purchase documents (MR, PR, PO and PO amendments).
  *
- * Before an approver approves a material requisition, purchase requisition or purchase order, every line is
+ * Before an approver approves a material requisition, purchase requisition, purchase order or PO amendment, every line is
  * compared with what the project already agreed: the BOM quantity and rate, the MR or PR it came from, the
  * awarded quotation and the remaining budget. The approver sees one answer ("everything matches" or
- * "2 differences") with the figures behind it.
+ * "2 differences") with the figures behind it. A PO amendment is checked as the PO would stand once amended,
+ * so an amendment cannot raise a quantity or rate past the BOM, PR or quotation without the same reason and document.
  *
  * With the organisation setting `purchaseMatchCheck` = ENFORCE (the default):
  *  - a material that is not in the project's BOM cannot be approved (reject it or add it to the BOM first);
@@ -21,12 +22,12 @@ import { businessRule } from '../lib/errors.js';
 import { getOrgSettings } from './settings.js';
 import { netLineRate, PURCHASED_PO_STATUSES } from './materialRates.js';
 
-export const MATCH_DOC_TYPES = ['MR', 'PR', 'PO'] as const;
+export const MATCH_DOC_TYPES = ['MR', 'PR', 'PO', 'PO_AMENDMENT'] as const;
 export type MatchDocType = (typeof MATCH_DOC_TYPES)[number];
 export const isMatchDocType = (t: string): t is MatchDocType => (MATCH_DOC_TYPES as readonly string[]).includes(t);
 
 /** Record type used for attachments of each document type. */
-export const MATCH_ENTITY_TYPE: Record<MatchDocType, 'materialRequisition' | 'purchaseRequisition' | 'purchaseOrder'> = { MR: 'materialRequisition', PR: 'purchaseRequisition', PO: 'purchaseOrder' };
+export const MATCH_ENTITY_TYPE: Record<MatchDocType, 'materialRequisition' | 'purchaseRequisition' | 'purchaseOrder' | 'poRevision'> = { MR: 'materialRequisition', PR: 'purchaseRequisition', PO: 'purchaseOrder', PO_AMENDMENT: 'poRevision' };
 
 export type CheckStatus = 'ok' | 'diff' | 'block' | 'info';
 export interface Check {
@@ -166,7 +167,18 @@ interface RawLine {
   quotedRate?: { rate: string; unit: string; label: string } | null;
 }
 
-/** Runs the match check for one MR, PR or PO. */
+/** A line of a PO amendment as stored in `PoRevision.proposed`. */
+interface AmendedLine {
+  id?: string;
+  materialId?: string | null;
+  description?: string;
+  qty: string | number;
+  unit?: string;
+  rate: string | number;
+  discountPct?: string | number;
+}
+
+/** Runs the match check for one MR, PR, PO or PO amendment. */
 export async function matchCheck(db: Db, orgId: string, docType: MatchDocType, entityId: string): Promise<MatchResult> {
   const settings = await getOrgSettings(db, orgId);
   const rateTol = D(settings.priceTolerancePct);
@@ -176,6 +188,7 @@ export async function matchCheck(db: Db, orgId: string, docType: MatchDocType, e
   let raw: RawLine[] = [];
   let budgetCheck = null as BudgetCheck | null;
   const exclude: { mrId?: string; poId?: string } = {};
+  let poIdForAttachments: string | null = null;
 
   if (docType === 'MR') {
     const mr = await db.materialRequisition.findUniqueOrThrow({ where: { id: entityId }, include: { lines: true } });
@@ -196,14 +209,26 @@ export async function matchCheck(db: Db, orgId: string, docType: MatchDocType, e
       return { lineNo: i + 1, materialId: l.materialId, description: l.description ?? '', qty: l.qty.toString(), unit: l.unit, rate: l.estimatedRate.toString(), sourceQty: pr.mr ? { qty: q(srcQty), unit: l.unit, label: `MR ${pr.mr.number}` } : null };
     });
   } else {
-    const po = await db.purchaseOrder.findUniqueOrThrow({ where: { id: entityId }, include: { lines: { orderBy: { lineNo: 'asc' } }, pr: { include: { lines: true } } } });
+    // A PO amendment is checked as the PO will stand once amended: its proposed lines replace the PO's lines.
+    const rev = docType === 'PO_AMENDMENT' ? await db.poRevision.findUniqueOrThrow({ where: { id: entityId } }) : null;
+    const po = await db.purchaseOrder.findUniqueOrThrow({ where: { id: rev ? rev.poId : entityId }, include: { lines: { orderBy: { lineNo: 'asc' } }, pr: { include: { lines: true } } } });
     projectId = po.projectId;
-    number = po.number;
-    budgetCheck = po.budgetCheck as BudgetCheck | null;
+    number = rev ? `${po.number} amendment ${rev.revisionNo}` : po.number;
+    budgetCheck = rev ? null : (po.budgetCheck as BudgetCheck | null);
+    poIdForAttachments = po.id;
     exclude.poId = po.id;
     if (po.pr?.mrId) exclude.mrId = po.pr.mrId;
     const quotation = po.quotationId ? await db.quotation.findUnique({ where: { id: po.quotationId }, include: { lines: true, supplier: { select: { name: true } } } }) : null;
-    raw = po.lines.map((l) => {
+    const proposed = rev ? ((rev.proposed as { lines?: AmendedLine[] } | null)?.lines ?? []) : null;
+    const nextLineNo = Math.max(0, ...po.lines.map((l) => l.lineNo));
+    let added = 0;
+    const lines = proposed
+      ? proposed.map((pl) => {
+          const old = pl.id ? po.lines.find((l) => l.id === pl.id) : undefined;
+          return { lineNo: old?.lineNo ?? nextLineNo + ++added, materialId: pl.materialId ?? old?.materialId ?? null, description: pl.description ?? old?.description ?? '', qty: String(pl.qty), unit: pl.unit ?? old?.unit ?? '', rate: String(pl.rate), discountPct: String(pl.discountPct ?? '0'), prLineId: old?.prLineId ?? null };
+        })
+      : po.lines;
+    raw = lines.map((l) => {
       const prLine = l.prLineId ? po.pr?.lines.find((p) => p.id === l.prLineId) : undefined;
       const qLine = quotation?.lines.find((x) => (l.prLineId && x.prLineId === l.prLineId) || (!l.prLineId && x.materialId === l.materialId));
       const prUnit = prLine ? unitFactor(prLine.unit, l.unit) ?? D(1) : D(1);
@@ -303,7 +328,8 @@ export async function matchCheck(db: Db, orgId: string, docType: MatchDocType, e
   const all = [...lines.map((l) => l.status), ...documentChecks.map((c) => c.status)];
   const counts = { ok: lines.filter((l) => l.status === 'ok').length, diff: all.filter((s) => s === 'diff').length, block: all.filter((s) => s === 'block').length };
   const status: MatchResult['status'] = counts.block ? 'BLOCKED' : counts.diff ? 'DIFF' : 'MATCH';
-  const attachments = await db.attachment.count({ where: { entityType: MATCH_ENTITY_TYPE[docType], entityId } });
+  // A supporting document for an amendment may be attached to the amendment or to its PO.
+  const attachments = await db.attachment.count({ where: { OR: [{ entityType: MATCH_ENTITY_TYPE[docType], entityId }, ...(docType === 'PO_AMENDMENT' && poIdForAttachments ? [{ entityType: MATCH_ENTITY_TYPE.PO, entityId: poIdForAttachments }] : [])] } });
   const mode = settings.purchaseMatchCheck;
   const overBudget = documentChecks.some((c) => c.key === 'budget' && c.status === 'info');
   const summary =

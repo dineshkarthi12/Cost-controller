@@ -11,7 +11,7 @@ import { audit } from '../services/audit.js';
 import { isMatchDocType, matchCheck } from '../services/matchCheck.js';
 import { poValidationQueue } from '../services/poValidation.js';
 
-/** Short match-check result for an inbox row (MR / PR / PO only). */
+/** Short match-check result for an inbox row (MR / PR / PO / PO amendment only). */
 async function matchSummary(orgId: string, docType: string, entityId: string) {
   if (!isMatchDocType(docType)) return null;
   try {

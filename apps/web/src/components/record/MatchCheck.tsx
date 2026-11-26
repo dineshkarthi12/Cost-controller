@@ -32,7 +32,7 @@ export interface MatchResult {
   approval: { allowed: boolean; needsReason: boolean; needsAttachment: boolean; message: string };
 }
 
-export const MATCH_DOC_TYPES = ['MR', 'PR', 'PO'];
+export const MATCH_DOC_TYPES = ['MR', 'PR', 'PO', 'PO_AMENDMENT'];
 
 export function useMatchCheck(docType: string, entityId: string | undefined, enabled = true) {
   const projectId = useProjectId();
