@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { approveAll, day, ledger, setupWorld, type World } from './helpers.js';
+import { approveAll, day, ledger, prisma, setupWorld, type World } from './helpers.js';
 
 let w: World;
 let boq: any;
@@ -78,5 +78,61 @@ describe('RA bill', () => {
     // Remaining = BAC − incurred − commitments
     expect(Number(row.position.remainingBudget)).toBe(3000000 - 190000 - 1810000);
     expect(Number(row.position.eac)).toBe(Number(row.position.incurred) + Number(row.position.etc));
+  });
+});
+
+describe('retention release', () => {
+  const payOut = (allocations: any[]) => w.c.ap.ok.post(`${w.P}/r/payments`, { direction: 'OUT', partyId: w.sub.id, date: day(0), method: 'BANK_TRANSFER', reference: `REL-${Math.random().toString(36).slice(2, 7)}`, allocations });
+  const held = async () => (await w.c.fin.ok.get(`${w.P}/billing/subcontract-summary`)).find((r: any) => r.id === sc.id);
+
+  it('releases retention up to what was held, without touching the bill payment', async () => {
+    const bill = await prisma.contractorBill.findFirstOrThrow({ where: { subcontractId: sc.id, status: 'CERTIFIED' } });
+    expect(Number(bill.retention)).toBe(9500);
+    expect(Number((await held()).retentionHeld)).toBe(9500);
+
+    const part = await payOut([{ contractorBillId: bill.id, amount: '5000', retentionRelease: true }]);
+    await w.c.ap.ok.post(`${w.P}/r/payments/${part.id}/submit`);
+    await approveAll(w, part.id, ['fin']);
+    expect(Number((await held()).retentionHeld)).toBe(4500);
+    const after = await prisma.contractorBill.findUniqueOrThrow({ where: { id: bill.id } });
+    expect(Number(after.paidAmount)).toBe(0); // the RA bill itself is still unpaid
+    expect(after.status).toBe('CERTIFIED');
+
+    const over = await payOut([{ contractorBillId: bill.id, amount: '4500.01', retentionRelease: true }]);
+    const r = await w.c.ap.post(`${w.P}/r/payments/${over.id}/submit`);
+    expect(r.status).toBe(422);
+    expect(r.body.error.message).toMatch(/exceeds the outstanding 4500\.00/);
+
+    const rest = await payOut([{ contractorBillId: bill.id, amount: '4500', retentionRelease: true }]);
+    await w.c.ap.ok.post(`${w.P}/r/payments/${rest.id}/submit`);
+    await approveAll(w, rest.id, ['fin']);
+    expect(Number((await held()).retentionHeld)).toBe(0);
+  });
+});
+
+describe('expense payment', () => {
+  it('pays an approved expense in full, then in parts, and refuses paying it again', async () => {
+    const expense = async (amount: string) => {
+      const e = await w.c.ap.ok.post(`${w.P}/r/expenses`, { date: day(0), category: 'SITE_OVERHEAD', costCodeId: w.cc.other.id, payeeName: 'Diesel vendor', description: 'Generator diesel', amountBeforeTax: amount, taxRate: '0' });
+      await w.c.ap.ok.post(`${w.P}/r/expenses/${e.id}/submit`);
+      await approveAll(w, e.id, ['pm']);
+      return e;
+    };
+    const pay = async (expenseId: string, amount: string) => {
+      const p = await w.c.ap.ok.post(`${w.P}/r/payments`, { direction: 'OUT', partyId: w.supplier.id, date: day(0), method: 'BANK_TRANSFER', reference: `EXP-${Math.random().toString(36).slice(2, 7)}`, allocations: [{ expenseId, amount }] });
+      const r = await w.c.ap.post(`${w.P}/r/payments/${p.id}/submit`);
+      if (r.status === 200) await approveAll(w, p.id, ['fin']);
+      return r;
+    };
+    const full = await expense('1200');
+    expect((await pay(full.id, '1200')).status).toBe(200);
+    expect((await prisma.expense.findUniqueOrThrow({ where: { id: full.id } })).paymentStatus).toBe('PAID');
+    expect((await pay(full.id, '1')).status).toBe(422);
+
+    const parts = await expense('1000');
+    await pay(parts.id, '400');
+    expect((await prisma.expense.findUniqueOrThrow({ where: { id: parts.id } })).paymentStatus).toBe('PARTIALLY_PAID');
+    await pay(parts.id, '600');
+    expect((await prisma.expense.findUniqueOrThrow({ where: { id: parts.id } })).paymentStatus).toBe('PAID');
   });
 });

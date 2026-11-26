@@ -412,7 +412,12 @@ const supplierInvoice: DocHandler = {
   },
 };
 
-async function outstandingFor(tx: Tx, a: any) {
+/**
+ * What is still open on the document an allocation pays. `paymentId` is the payment being approved: by then its
+ * status is already APPROVED, so its own allocations must not count as paid before it.
+ */
+async function outstandingFor(tx: Tx, a: any, paymentId?: string) {
+  const otherApproved = { status: 'APPROVED' as const, ...(paymentId ? { id: { not: paymentId } } : {}) };
   if (a.supplierInvoiceId) {
     const x = await tx.supplierInvoice.findUniqueOrThrow({ where: { id: a.supplierInvoiceId } });
     if (!['APPROVED', 'PARTIALLY_PAID'].includes(x.status)) throw businessRule(`Invoice ${x.number} is not approved for payment`);
@@ -422,7 +427,7 @@ async function outstandingFor(tx: Tx, a: any) {
     const x = await tx.contractorBill.findUniqueOrThrow({ where: { id: a.contractorBillId } });
     if (a.retentionRelease) {
       if (!['CERTIFIED', 'PARTIALLY_PAID', 'PAID'].includes(x.status)) throw businessRule(`Bill ${x.number} is not certified`);
-      const released = await tx.paymentAllocation.aggregate({ where: { contractorBillId: x.id, retentionRelease: true, payment: { status: 'APPROVED' } }, _sum: { amount: true } });
+      const released = await tx.paymentAllocation.aggregate({ where: { contractorBillId: x.id, retentionRelease: true, payment: otherApproved }, _sum: { amount: true } });
       return { label: `${x.number} retention`, outstanding: D(x.retention).minus(D(released._sum.amount ?? 0)) };
     }
     if (!['CERTIFIED', 'PARTIALLY_PAID'].includes(x.status)) throw businessRule(`Bill ${x.number} is not certified for payment`);
@@ -435,7 +440,7 @@ async function outstandingFor(tx: Tx, a: any) {
   }
   const x = await tx.expense.findUniqueOrThrow({ where: { id: a.expenseId } });
   if (x.status !== 'APPROVED') throw businessRule(`Expense ${x.number} is not approved`);
-  const paid = await tx.paymentAllocation.aggregate({ where: { expenseId: x.id, payment: { status: 'APPROVED' } }, _sum: { amount: true } });
+  const paid = await tx.paymentAllocation.aggregate({ where: { expenseId: x.id, payment: otherApproved }, _sum: { amount: true } });
   return { label: x.number, outstanding: D(x.total).minus(D(paid._sum.amount ?? 0)) };
 }
 
@@ -456,7 +461,7 @@ const payment: DocHandler = {
   async onApproved(tx, _ctx, e) {
     const allocs = await tx.paymentAllocation.findMany({ where: { paymentId: e.id } });
     for (const a of allocs) {
-      const o = await outstandingFor(tx, a);
+      const o = await outstandingFor(tx, a, e.id);
       if (D(a.amount).gt(o.outstanding)) throw businessRule(`Allocation exceeds the outstanding amount on ${o.label}`);
       if (a.supplierInvoiceId) {
         const x = await tx.supplierInvoice.update({ where: { id: a.supplierInvoiceId }, data: { paidAmount: { increment: a.amount } } });
