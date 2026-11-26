@@ -3,7 +3,15 @@ import { useLocation } from 'react-router';
 import { moduleByKey } from '@toprock/shared';
 import { useAuth } from '../lib/auth';
 import { Page } from '../components/layout/AppShell';
-import { ModuleTabsNav, ResourceCreate, ResourceDetail, ResourceEdit, ResourceList } from './resources/ResourceViews';
+import type { ResourceList as ResourceListType } from './resources/ResourceViews';
+import { lazyNamed } from '../lib/lazyPage';
+
+const views = () => import('./resources/ResourceViews');
+const ModuleTabsNav = lazyNamed(views, 'ModuleTabsNav', null);
+const ResourceList = lazyNamed(views, 'ResourceList');
+const ResourceCreate = lazyNamed(views, 'ResourceCreate');
+const ResourceDetail = lazyNamed(views, 'ResourceDetail');
+const ResourceEdit = lazyNamed(views, 'ResourceEdit');
 
 export interface TabDef {
   label: string;
@@ -15,7 +23,7 @@ export interface TabDef {
   createElement?: ReactNode;
   /** Custom detail page. */
   detailElement?: ReactNode;
-  listProps?: Partial<Parameters<typeof ResourceList>[0]>;
+  listProps?: Partial<Parameters<typeof ResourceListType>[0]>;
   /** Show the tab only to users holding one of these permissions. */
   anyOf?: string[];
 }
