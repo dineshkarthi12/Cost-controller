@@ -76,6 +76,12 @@ The API integration tests only accept a test database whose name ends in `_test`
 | Payments | Unapproved invoices cannot be paid. Partial then full payment sets partly paid and paid. Over-allocation and allocation to another supplier's invoice are refused. Payments do not change the cost ledger (`commercial.test.ts`) |
 | Schedule | CPM unit tests: FS/SS/FF/SF with lag, float, critical path, progress from the data date, loop detection. API: dependencies refuse loops, duplicates, self-links and other projects; read-only roles cannot edit; forecast dates, float and slip after a delay. Import: MS Project XML and Primavera XER fixtures parsed (summary/WBS rows skipped, link types and lags converted), preview writes nothing, commit creates and updates by code, a loop in the file is refused (`schedule.test.ts`, `schedule-import.test.ts`) |
 | Quality checklists (ITP) | Templates are organisation-wide and read-only roles cannot create them. A template is applied to an inspection; inactive and other organisations' templates are refused. Later checks wait for an unreleased hold point, and a site engineer cannot release one (quality approver only). A failed check needs remarks, fails the inspection, and the result cannot be overridden to PASS. Closing with open checks is refused. One NCR per failed check, pre-filled from the check. A template in use cannot be deleted (`quality.test.ts`, `checklist.test.ts`) |
+| Account flows | TOTP enrolment needs a valid code; sign-in then stops at the code, the pending session cannot use the API and cannot be verified twice; disabling needs the password and is audited. A password reset link works once, signs out every session and is refused when expired. An invitation sets the password once and signs in with the invited role (`account-flows.test.ts`) |
+| Retention release and expense payments | Retention is released in parts up to what was held (over-release refused), without changing the RA bill's paid amount; an expense is paid in full or in parts and refused once paid. Both used to fail at approval (`billing.test.ts`) |
+| RFQ comparison and award | Lowest technically accepted quotation marked; a technically rejected quotation cannot be awarded; award creates one draft PO at the quoted rate; a second award and late quotations are refused (`rfq.test.ts`) |
+| PO amendment match check | An amendment adding a material outside the BOM is blocked; raising the quantity past the BOM and PR needs a reason and a document (on the PO), audited at each step; a change within tolerance matches; a new amendment can follow a rejected one (`match-check.test.ts`) |
+| File uploads | A PDF is stored and served unchanged with its checksum and `nosniff`; a program or web page renamed to .pdf and SVG sent as PNG are refused; files over `MAX_UPLOAD_MB` are refused (`uploads.test.ts`) |
+| Accessibility (axe) | No serious or critical WCAG 2.1 A/AA findings on sign-in, dashboard, Today, approvals, MR list, new MR, budget and daily labour report (`e2e/a11y.spec.ts`) |
 | Purchase match check | ENFORCE (production default): a project without a BOM, and a material not in the BOM, cannot be approved (reject still works). Within the BOM: "everything matches", approved with no extra step; up to 5 % above the BOM quantity still matches; 10 % above needs a reason and then an attachment (each refusal names what is missing), and the approval is audited as `MATCH_CHECK_OVERRIDE`. A PR from an MR is not counted twice against the BOM; PO rate 1.7 % above / below the BOM rate matches, 4 % above is a difference; PO quantity 10 % above its PR line is a difference; PO rate above the awarded quotation is a difference. WARN shows the check without blocking. Wrong document type → 422, document of another type → 404, non-member → 404. The inbox row carries the match status (`match-check.test.ts`). Other API test files run in WARN mode (`setupWorld`). Approve-button rule in the web app (`logic.test.tsx`). The full demo seed runs under ENFORCE |
 | Stored files | A file missing from local storage answers 404 `FILE_MISSING` and the server keeps serving (it used to stop the whole API process) (`files-missing.test.ts`) |
 | Report reminders | Nothing before the reminder time; at 18:30 India time a site engineer gets one reminder naming the missing DPR and MPR (no labour-report line on a project that does not use it), a QS gets one for the work report, finance gets none, and a second run sends nothing more; once the DPR and MPR are in nothing is due; a project holiday is skipped; switched off in Settings, nothing runs (`report-reminders.test.ts`) |
@@ -91,9 +97,9 @@ The API integration tests only accept a test database whose name ends in `_test`
 | Suite | Result |
 |---|---|
 | `@toprock/shared` unit | **79 / 79 passed** (13 files) |
-| `@toprock/api` integration | **281 / 281 passed** (41 files) |
+| `@toprock/api` integration | **294 / 294 passed** (44 files) |
 | `@toprock/web` components | **19 / 19 passed** (5 files) |
-| Playwright e2e | **5 / 5 passed** (4 desktop journeys, 1 mobile; last run after merging the estimation work). The mobile test failed once in three runs: the photo page can drop `?capture=1` from the address before the assertion reads it (timing; unrelated to the change being tested) |
+| Playwright e2e | **7 / 7 passed** (4 desktop journeys, 2 accessibility checks, 1 mobile; Chromium). The production build was also opened in a browser: the sign-in page loads two script files and every page opened loads its own code without errors |
 | Typecheck (shared, api, web with `noUnusedLocals`) | **passing** |
 | Production build (`vite build`, `tsup`) | **passing** |
 
@@ -104,21 +110,24 @@ Defects found by these tests and fixed during this phase:
 4. A false "unsaved changes" dialog appeared after saving.
 5. nginx dropped the security headers on SPA routes.
 6. An empty `SEED_PASSWORD` produced blank demo passwords.
+7. Approving a retention release, or a payment covering an expense in full, failed with "Allocation exceeds the outstanding amount": the payment being approved counted itself as already paid.
+8. An RFQ could be awarded twice, creating two draft POs.
+9. A PO amendment could not be raised after a rejected one (duplicate revision number), and amendments skipped the purchase match check.
+10. Accessibility: low-contrast WhatsApp and Approve buttons, a focusable chart inside a hidden element, list views marked as tabs, and button names that did not match their text.
 
 ## 5. Not tested (known gaps)
 
 These have **not** been verified by an automated test:
 
-- **MFA (TOTP)** enrol, verify and disable flows, and completing a password reset or invitation acceptance (the emails themselves are tested).
-- **Retention release** payments, credit/debit notes, client bill disputes, claims, RFQ comparison and award, equipment log costing and MPR own-labour costing. All of these run during the demo seed through the real API, but no assertions check their numbers.
+- Credit/debit notes, client bill disputes, claims, equipment log costing and MPR own-labour costing. All of these run during the demo seed through the real API, but no assertions check their numbers.
 - **Photo reading of labour sheets** with a real Anthropic API key, and its accuracy on handwriting.
 - **Offline mode**: draft persistence and the IndexedDB photo queue are untested in automation.
-- **File uploads**: magic-byte rejection, size limits and evidence geotag handling have no dedicated tests.
+- **File uploads**: evidence geotag handling has no dedicated test.
 - **Escalation and recurring-task jobs** (time-based) are untested.
 - **Load, performance and concurrency** beyond the numbering test are untested. There is no soak testing.
 - **Security**: no penetration test, dependency audit sign-off or OWASP ASVS assessment has been performed. The controls listed in section 3 are functional tests of intended behaviour, not a security certification.
-- **Accessibility**: labels, roles and keyboard use are applied throughout and used by the e2e locators, but there has been no axe or screen-reader audit.
-- **Browsers**: only Chromium has been tested; Safari and Firefox have not.
+- **Accessibility**: the axe check covers the sign-in page and eight everyday pages (desktop); other pages, the phone layout and screen readers have not been checked.
+- **Browsers**: only Chromium has been tested. Safari (WebKit), Firefox and an iPhone layout are set up in `playwright.config.ts` (`PW_ALL_BROWSERS=1`) but have not been run.
 - **Integrations**: none is implemented, so there is nothing to test end to end. The "Test" button always reports "not implemented".
 
 ## 6. Recommended next tests

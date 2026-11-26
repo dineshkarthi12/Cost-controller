@@ -48,7 +48,7 @@ Project → **Settings → Environment Variables**:
 To move to the company mailbox later, replace these five values with the ones from your IT team (for Microsoft 365: `smtp.office365.com`, port `587`) and redeploy. No code change is needed.
 
 ### 6. (Optional) Read photos of handwritten labour sheets
-**Manpower → Daily labour report** can fill the form from a photo of the site's handwritten sheet. This uses the Claude API from Anthropic:
+**Manpower → Daily labour report** can fill the form from a photo of the site's handwritten sheet. This uses the Anthropic API:
 1. Create an API key at console.anthropic.com (this needs a paid Anthropic account; each photo is usually a few rupees, depending on Anthropic's prices).
 2. Vercel → **Settings → Environment Variables** → add `ANTHROPIC_API_KEY` with the key → Redeploy.
 
