@@ -263,7 +263,11 @@
   font-weight: 500;
 }
 
-/* Tablets and phones: artwork as a banner that fades into the panel; the card sits over its lower edge. */
+/*
+ * Tablets, phones and phones in "desktop site" mode (about 980 px wide but very tall): the artwork is a banner
+ * over the top half that fades into the panel, and the card is centred on the screen over the banner's edge,
+ * so a tall screen shows no empty half.
+ */
 @media (max-width: 1023px) {
   .login-root {
     position: relative;
@@ -274,13 +278,17 @@
   .login-photo {
     left: 0;
     bottom: auto;
-    height: 300px;
-    background-position: 50% 25%;
+    height: max(300px, 50vh);
+    height: max(300px, 50dvh);
+    background-position: 50% 28%;
     -webkit-mask-image: linear-gradient(180deg, #000 0, #000 45%, rgba(0, 0, 0, 0.683) 70%, rgba(0, 0, 0, 0.163) 88%, rgba(0, 0, 0, 0) 100%);
     mask-image: linear-gradient(180deg, #000 0, #000 45%, rgba(0, 0, 0, 0.683) 70%, rgba(0, 0, 0, 0.163) 88%, rgba(0, 0, 0, 0) 100%);
   }
+  /* Darker sides keep the eye on the towers and hide soft patches near the artwork's edges. */
   .login-photo::before {
-    background: linear-gradient(180deg, rgba(7, 26, 62, 0.35) 0%, rgba(7, 26, 62, 0) 60%);
+    background:
+      linear-gradient(90deg, rgba(7, 26, 62, 0.92) 0%, rgba(7, 26, 62, 0.6) 22%, rgba(7, 26, 62, 0.12) 38%, rgba(7, 26, 62, 0) 46%, rgba(7, 26, 62, 0) 56%, rgba(7, 26, 62, 0.25) 66%, rgba(7, 26, 62, 0.7) 80%, rgba(7, 26, 62, 0.92) 100%),
+      linear-gradient(180deg, rgba(7, 26, 62, 0.4) 0%, rgba(7, 26, 62, 0) 55%);
   }
   .login-photo::after,
   .login-arc,
@@ -292,11 +300,11 @@
     width: auto;
     min-height: 100vh;
     min-height: 100dvh;
-    padding: 150px 16px 64px;
-    align-items: start;
+    padding: 120px 16px 64px;
+    align-items: center;
   }
   .login-card {
-    width: min(100%, 460px);
+    width: min(100%, 480px);
     padding: 28px 22px 22px;
   }
   .login-logo {
