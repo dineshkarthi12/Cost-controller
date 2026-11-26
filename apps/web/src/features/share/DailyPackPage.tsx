@@ -108,7 +108,7 @@ export function DailyPackPage() {
             <div className="space-y-3">
               {d.contacts.length ? (
                 d.contacts.map((c) => (
-                  <Button key={c.phone} size="md" className="w-full justify-center bg-[#128C7E] text-white hover:bg-[#0f7a6e]" icon={<MessageCircle className="h-5 w-5" />} onClick={() => sendTo(c)}>
+                  <Button key={c.phone} size="md" className="w-full justify-center bg-[#0F7A6E] text-white hover:bg-[#0B6E62]" icon={<MessageCircle className="h-5 w-5" />} onClick={() => sendTo(c)}>
                     Send to {c.name}{c.role ? ` · ${c.role}` : ''}
                   </Button>
                 ))

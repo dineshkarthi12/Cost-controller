@@ -180,9 +180,10 @@ function NotificationBell() {
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <button className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-slate-100 hover:text-ink" aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}>
-          <Bell className="h-5 w-5" />
-          {unread > 0 && <span className="absolute right-1 top-1 min-w-[18px] rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-[18px] text-white">{unread > 99 ? '99+' : unread}</span>}
+        <button className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-slate-100 hover:text-ink">
+          <span className="sr-only">{`Notifications${unread ? `, ${unread} unread` : ''}`}</span>
+          <Bell className="h-5 w-5" aria-hidden="true" />
+          {unread > 0 && <span aria-hidden="true" className="absolute right-1 top-1 min-w-[18px] rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-[18px] text-white">{unread > 99 ? '99+' : unread}</span>}
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -236,8 +237,9 @@ function UserMenu() {
   return (
     <Menu
       trigger={
-        <button className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-100" aria-label="Account menu">
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-navy-800 text-xs font-semibold text-white">{initials}</span>
+        <button className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-100">
+          <span className="sr-only">Account menu: </span>
+          <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-navy-800 text-xs font-semibold text-white">{initials}</span>
           <span className="hidden text-left leading-tight lg:block">
             <span className="block text-sm font-medium text-ink">{me.user.name}</span>
             <span className="block text-xs text-muted">{me.user.designation ?? me.roles[0]}</span>

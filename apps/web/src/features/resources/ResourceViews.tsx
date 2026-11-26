@@ -273,13 +273,13 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
 
   const table = (
     <Card bodyClassName="p-0" className="relative min-w-0 flex-1 overflow-hidden">
-      <div className="flex items-end gap-0.5 overflow-x-auto border-b border-[#e9edf3] px-3" role="tablist" aria-label="Views">
+      <div className="flex items-end gap-0.5 overflow-x-auto border-b border-[#e9edf3] px-3" role="group" aria-label="Views">
         {statusField &&
           ['', ...statusValues].map((v, i) => {
             const on = (state.filters.status ?? '') === v && !views.some((x) => x.query === currentQuery);
             const n = countOf(i);
             return (
-              <button key={v || 'all'} role="tab" aria-selected={on} onClick={() => update({ status: v })} className={tabCls(on)}>
+              <button key={v || 'all'} aria-pressed={on} onClick={() => update({ status: v })} className={tabCls(on)}>
                 {v === '' ? 'All' : statusLabel(v)}
                 {n !== undefined && <span className={cx('text-[11.5px] font-medium', on ? 'text-muted' : 'text-slate-400', ['OVERDUE', 'REJECTED', 'EXCEPTION', 'DISPUTED'].includes(v) && n > 0 && 'font-bold text-red-600')}>{n.toLocaleString('en-IN')}</span>}
               </button>
@@ -287,7 +287,7 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
           })}
         {views.map((v) => (
           <span key={v.name} className={cx(tabCls(v.query === currentQuery), 'pr-1')}>
-            <button role="tab" aria-selected={v.query === currentQuery} onClick={() => setViewParams(new URLSearchParams(v.query), { replace: true })}>
+            <button aria-pressed={v.query === currentQuery} onClick={() => setViewParams(new URLSearchParams(v.query), { replace: true })}>
               {v.name}
             </button>
             <button

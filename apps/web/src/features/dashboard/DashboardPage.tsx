@@ -129,7 +129,7 @@ export function DashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Date range for trends">
-            <Link to="/daily-pack" className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#128C7E] px-3.5 text-sm font-medium text-white shadow-sm hover:bg-[#0f7a6e]">
+            <Link to="/daily-pack" className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#0F7A6E] px-3.5 text-sm font-medium text-white shadow-sm hover:bg-[#0B6E62]">
               Daily send (WhatsApp) <ArrowRight className="h-4 w-4" />
             </Link>
             <div className="glass flex items-center gap-1.5 rounded-xl px-2 py-1">
@@ -247,7 +247,7 @@ function CostSection({ d, k, money, inbox, onOpen }: { d: Dashboard; k: Dashboar
             </div>
             <div className="mt-1 h-12" aria-hidden>
               <ResponsiveContainer>
-                <AreaChart data={trend} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
+                <AreaChart data={trend} margin={{ top: 4, right: 4, bottom: 0, left: 4 }} accessibilityLayer={false}>
                   <defs>
                     <linearGradient id="eacSpark" x1="0" x2="0" y1="0" y2="1">
                       <stop offset="0%" stopColor={cvNeg ? '#d64545' : '#12a06a'} stopOpacity={0.28} />

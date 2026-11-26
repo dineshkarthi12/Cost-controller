@@ -17,7 +17,7 @@ const VARIANTS: Record<Variant, string> = {
   outline: 'border border-line bg-white text-ink hover:bg-slate-50',
   ghost: 'text-ink hover:bg-slate-100',
   danger: 'bg-red-600 text-white hover:bg-red-700',
-  success: 'bg-emerald-600 text-white hover:bg-emerald-700',
+  success: 'bg-emerald-700 text-white hover:bg-emerald-800',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

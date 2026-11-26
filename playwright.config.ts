@@ -26,6 +26,14 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }, testIgnore: /mobile/ },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /mobile/ },
+    // Safari (WebKit) and Firefox: PW_ALL_BROWSERS=1 npx playwright test (needs `npx playwright install webkit firefox` first).
+    ...(process.env.PW_ALL_BROWSERS
+      ? [
+          { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } }, testIgnore: /mobile/ },
+          { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } }, testIgnore: /mobile/ },
+          { name: 'iphone', use: { ...devices['iPhone 14'] }, testMatch: /mobile/ },
+        ]
+      : []),
   ],
   webServer: [
     {
