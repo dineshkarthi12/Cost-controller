@@ -399,3 +399,123 @@ export function Gstr2bPage() {
     </>
   );
 }
+
+interface ReconPayment { id: string; number: string; project: string; party: string; direction: string; date: string | null; amount: string; reference: string | null; method: string }
+interface ReconLine { id: string; date: string | null; description: string; reference: string | null; debit: string; credit: string; balance: string | null; matchMethod: string | null; payment: ReconPayment | null }
+interface Recon {
+  summary: { lines: number; matched: number; unmatchedLines: number; unmatchedDebits: string; unmatchedCredits: string; paymentsNotInBank: number; closingBalance: string | null };
+  lines: ReconLine[];
+  openPayments: ReconPayment[];
+}
+
+/** Bank reconciliation: upload the bank statement; lines are matched with approved payments and receipts. */
+export function BankReconPage() {
+  const { can } = useAuth();
+  const qc = useQueryClient();
+  const accounts = useQuery({ queryKey: ['bank', 'accounts'], queryFn: () => api.get<Array<{ account: string; lines: number; lastDate: string | null }>>('/bank/accounts') });
+  const [account, setAccount] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const acct = account || accounts.data?.[0]?.account || '';
+  const recon = useQuery({ queryKey: ['bank', 'recon', acct, from, to], queryFn: () => api.get<Recon>('/bank/reconciliation', { account: acct, from: from || undefined, to: to || undefined }), enabled: !!acct });
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['bank'] });
+  const upload = useMutation({
+    mutationFn: () => {
+      const fd = new FormData();
+      fd.append('account', acct);
+      fd.append('file', file!);
+      return api.upload<{ read: number; added: number; duplicates: number; matched: number }>('/bank/statements', fd);
+    },
+    onSuccess: (r) => { toast.success(`${r.added} new line(s), ${r.matched} matched automatically${r.duplicates ? `, ${r.duplicates} already uploaded` : ''}`); setFile(null); refresh(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const match = useMutation({ mutationFn: ({ line, paymentId }: { line: string; paymentId: string }) => api.post(`/bank/lines/${line}/match`, { paymentId }), onSuccess: () => { toast.success('Matched'); refresh(); }, onError: (e: Error) => toast.error(e.message) });
+  const unmatch = useMutation({ mutationFn: (line: string) => api.post(`/bank/lines/${line}/unmatch`), onSuccess: refresh, onError: (e: Error) => toast.error(e.message) });
+  if (!can('payable.view')) return <PermissionDenied />;
+  const r = recon.data;
+  const manage = can('payable.manage');
+  const candidates = (l: ReconLine) => (r?.openPayments ?? []).filter((p) => (Number(l.debit) > 0 ? p.direction === 'OUT' && Number(p.amount) === Number(l.debit) : p.direction === 'IN' && Number(p.amount) === Number(l.credit)));
+  const unmatched = (r?.lines ?? []).filter((l) => !l.payment);
+  const matched = (r?.lines ?? []).filter((l) => l.payment);
+  return (
+    <>
+      <PageHeader title="Bank reconciliation" subtitle="Upload the bank statement (Excel or CSV from net banking). Each line is matched with an approved payment or receipt by amount, date (within 7 days) and UTR / cheque number." />
+      <Card className="mb-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Bank account" htmlFor="bank-acct" help="A name for the account, e.g. HDFC CA 1234">
+            <Input id="bank-acct" list="bank-accounts" className="w-56" value={account || acct} onChange={(e) => setAccount(e.target.value)} />
+          </Field>
+          <datalist id="bank-accounts">{(accounts.data ?? []).map((a) => <option key={a.account} value={a.account} />)}</datalist>
+          {manage && <Field label="Statement file" htmlFor="bank-file"><input id="bank-file" type="file" accept=".xlsx,.csv" className="text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>}
+          {manage && <Button loading={upload.isPending} disabled={!file || acct.trim().length < 2} onClick={() => upload.mutate()}>Upload & match</Button>}
+          <Field label="From" htmlFor="bank-from"><Input id="bank-from" type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+          <Field label="To" htmlFor="bank-to"><Input id="bank-to" type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+        </div>
+        <p className="mt-2 text-xs text-muted">Uploading an overlapping statement again is safe: lines already uploaded are skipped.</p>
+      </Card>
+      {recon.isLoading && <LoadingBlock rows={4} />}
+      {r && (
+        <>
+          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
+            <KpiCard label="Bank lines" value={String(r.summary.lines)} />
+            <KpiCard label="Matched" value={String(r.summary.matched)} tone="success" />
+            <KpiCard label="Bank lines not in books" value={String(r.summary.unmatchedLines)} tone={r.summary.unmatchedLines ? 'warning' : 'neutral'} />
+            <KpiCard label="Payments not in bank" value={String(r.summary.paymentsNotInBank)} tone={r.summary.paymentsNotInBank ? 'warning' : 'neutral'} />
+            <KpiCard label="Closing balance (bank)" value={r.summary.closingBalance ? formatMoney(r.summary.closingBalance) : '—'} />
+          </div>
+          <Card bodyClassName="p-0" className="mb-4" title={`Bank lines not matched (${unmatched.length})`} subtitle="Bank charges, interest and entries not yet recorded show here. Match one with a payment or receipt of the same amount.">
+            <DataTable
+              rows={unmatched}
+              rowKey={(l) => l.id}
+              empty={{ title: 'Every bank line is matched.' }}
+              columns={[
+                { key: 'd', header: 'Date', cell: (l) => formatDate(l.date) },
+                { key: 'n', header: 'Description', cell: (l) => <span className="text-sm">{l.description}{l.reference && <span className="block text-xs text-muted">Ref {l.reference}</span>}</span> },
+                { key: 'w', header: 'Withdrawal', align: 'right', cell: (l) => (Number(l.debit) ? formatMoney(l.debit) : '') },
+                { key: 'p', header: 'Deposit', align: 'right', cell: (l) => (Number(l.credit) ? formatMoney(l.credit) : '') },
+                {
+                  key: 'm',
+                  header: 'Match with',
+                  cell: (l) => {
+                    const c = candidates(l);
+                    if (!manage) return null;
+                    if (!c.length) return <span className="text-xs text-muted">No payment of this amount</span>;
+                    return <Select aria-label="Match with payment" options={[{ value: '', label: 'Choose…' }, ...c.map((p) => ({ value: p.id, label: `${p.number} · ${p.party} · ${formatDate(p.date)}` }))]} value="" onChange={(e) => e.target.value && match.mutate({ line: l.id, paymentId: e.target.value })} />;
+                  },
+                },
+              ]}
+            />
+          </Card>
+          <Card bodyClassName="p-0" className="mb-4" title={`Payments and receipts not in the bank (${r.openPayments.length})`} subtitle="Approved in the system but not on the statement yet: cheques not presented, or entries to check.">
+            <DataTable
+              rows={r.openPayments}
+              rowKey={(p) => p.id}
+              empty={{ title: 'Nothing outstanding.' }}
+              columns={[
+                { key: 'n', header: 'Voucher', cell: (p) => `${p.project} · ${p.number}` },
+                { key: 'd', header: 'Date', cell: (p) => formatDate(p.date) },
+                { key: 'p', header: 'Party', cell: (p) => p.party },
+                { key: 'r', header: 'Reference', cell: (p) => p.reference ?? '—' },
+                { key: 'a', header: 'Amount', align: 'right', cell: (p) => `${p.direction === 'IN' ? '+' : '−'}${formatMoney(p.amount)}` },
+              ]}
+            />
+          </Card>
+          <Card bodyClassName="p-0" title={`Matched (${matched.length})`}>
+            <DataTable
+              rows={matched}
+              rowKey={(l) => l.id}
+              columns={[
+                { key: 'd', header: 'Date', cell: (l) => formatDate(l.date) },
+                { key: 'n', header: 'Bank description', cell: (l) => l.description },
+                { key: 'a', header: 'Amount', align: 'right', cell: (l) => formatMoney(Number(l.debit) ? l.debit : l.credit) },
+                { key: 'p', header: 'Payment', cell: (l) => <span>{l.payment!.project} · {l.payment!.number}<span className="block text-xs text-muted">{l.payment!.party} · {l.matchMethod === 'AUTO' ? 'matched automatically' : 'matched by hand'}</span></span> },
+                { key: 'u', header: '', cell: (l) => (manage ? <Button variant="ghost" size="sm" onClick={() => unmatch.mutate(l.id)}>Unmatch</Button> : null) },
+              ]}
+            />
+          </Card>
+        </>
+      )}
+    </>
+  );
+}

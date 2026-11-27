@@ -1901,6 +1901,7 @@ model Payment {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  bankLine    BankStatementLine? @relation("BankStatementLine_paymentId")
   allocations PaymentAllocation[]
 
   @@unique([projectId, number])
@@ -3402,4 +3403,31 @@ model ProjectHoliday {
   project Project @relation("ProjectHoliday_projectId", fields: [projectId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, date])
+}
+
+/// One line of an uploaded bank statement, matched to an approved payment or receipt (bank reconciliation).
+model BankStatementLine {
+  id          String    @id @default(cuid())
+  orgId       String
+  account     String
+  date        DateTime  @db.Date
+  description String
+  reference   String?
+  debit       Decimal   @default(0) @db.Decimal(18, 2)
+  credit      Decimal   @default(0) @db.Decimal(18, 2)
+  balance     Decimal?  @db.Decimal(18, 2)
+  /// Same line uploaded again (overlapping statements) is skipped by this key.
+  dedupKey    String
+  batch       String
+  paymentId   String?   @unique
+  matchMethod String?
+  matchedById String?
+  matchedAt   DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  payment Payment? @relation("BankStatementLine_paymentId", fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, account, dedupKey])
+  @@index([orgId, account, date])
 }
