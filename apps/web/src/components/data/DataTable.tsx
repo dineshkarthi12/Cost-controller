@@ -47,7 +47,7 @@ export interface DataTableProps<T> {
   activeKey?: string | null;
 }
 
-const ALIGN = { left: 'text-left', right: 'text-right', center: 'text-center' } as const;
+const ALIGN = { left: 'text-start', right: 'text-end', center: 'text-center' } as const;
 
 /** Moves focus to the previous/next focusable row with the arrow keys. */
 function moveRowFocus(e: KeyboardEvent<HTMLTableRowElement>) {
@@ -68,7 +68,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, o
         <ul className="divide-y divide-slate-100 sm:hidden">
           {rows.map((r) => (
             <li key={rowKey(r)}>
-              <button className="block w-full px-4 py-2.5 text-left active:bg-slate-50" onClick={() => onRowClick?.(r)}>
+              <button className="block w-full px-4 py-2.5 text-start active:bg-slate-50" onClick={() => onRowClick?.(r)}>
                 {mobileCard(r)}
               </button>
             </li>
@@ -81,7 +81,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, o
           <thead className="sticky top-0 z-20">
             <tr>
               {selection && (
-                <th scope="col" className="sticky left-0 z-20 h-9 w-10 border-b border-line bg-slate-50 pl-3.5 pr-1">
+                <th scope="col" className="sticky start-0 z-20 h-9 w-10 border-b border-line bg-slate-50 ps-3.5 pe-1">
                   <input
                     type="checkbox"
                     aria-label="Select all rows"
@@ -111,7 +111,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, o
                     className={cx(
                       'h-9 whitespace-nowrap border-b border-line bg-slate-50 px-2.5 text-[11.5px] font-semibold normal-case tracking-normal text-muted',
                       ALIGN[align],
-                      i === 0 && !selection && 'sticky left-0 z-10',
+                      i === 0 && !selection && 'sticky start-0 z-10',
                       c.truncate && 'max-w-[10rem] truncate xl:max-w-[11rem]',
                       c.hideOnMobile && 'hidden md:table-cell',
                       c.className,
@@ -153,7 +153,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, o
                 className={cx('group', onRowClick && 'cursor-pointer focus:outline-none')}
               >
                 {selection && (
-                  <td className={cx('sticky left-0 z-[1] h-9 w-10 border-b border-slate-100 pl-3.5 pr-1', cellBg, 'group-hover:bg-[#f4f8fe]', active && 'shadow-[inset_3px_0_0_#1f5fbf]')} onClick={(e) => e.stopPropagation()}>
+                  <td className={cx('sticky start-0 z-[1] h-9 w-10 border-b border-slate-100 ps-3.5 pe-1', cellBg, 'group-hover:bg-[#f4f8fe]', active && 'shadow-[inset_3px_0_0_#1f5fbf] rtl:shadow-[inset_-3px_0_0_#1f5fbf]')} onClick={(e) => e.stopPropagation()}>
                     <input type="checkbox" aria-label="Select row" className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[#1f5fbf]" checked={!!picked} onChange={toggle} />
                   </td>
                 )}
@@ -170,7 +170,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, o
                       c.align === 'right' && 'tabular-nums',
                       !c.wrap && 'whitespace-nowrap',
                       c.truncate && 'max-w-[10rem] truncate xl:max-w-[11rem]',
-                      i === 0 && !selection && cx('sticky left-0 z-[1] group-focus:shadow-[inset_3px_0_0_#1f5fbf]', active && 'shadow-[inset_3px_0_0_#1f5fbf]'),
+                      i === 0 && !selection && cx('sticky start-0 z-[1] group-focus:shadow-[inset_3px_0_0_#1f5fbf] rtl:group-focus:shadow-[inset_-3px_0_0_#1f5fbf]', active && 'shadow-[inset_3px_0_0_#1f5fbf] rtl:shadow-[inset_-3px_0_0_#1f5fbf]'),
                       c.hideOnMobile && 'hidden md:table-cell',
                       c.className,
                     )}

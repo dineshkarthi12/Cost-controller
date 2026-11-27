@@ -27,7 +27,7 @@ export function ChartTooltip({ active, payload, label, money = true, suffix = ''
         <p key={p.name} className="flex items-center gap-2 text-ink">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ background: p.color }} aria-hidden />
           <span className="text-muted">{p.name}</span>
-          <span className="ml-auto font-medium tabular-nums">{money ? formatMoneyCompact(p.value) : `${p.value}${suffix}`}</span>
+          <span className="ms-auto font-medium tabular-nums">{money ? formatMoneyCompact(p.value) : `${p.value}${suffix}`}</span>
         </p>
       ))}
     </div>
@@ -70,7 +70,7 @@ export function ChartCard({ title, subtitle, legend, chart, table, actions, clas
             <thead>
               <tr>
                 {table.columns.map((c, i) => (
-                  <th key={c} className={`border-b border-line py-1.5 font-semibold text-muted ${i ? 'text-right' : 'text-left'}`}>
+                  <th key={c} className={`border-b border-line py-1.5 font-semibold text-muted ${i ? 'text-end' : 'text-start'}`}>
                     {c}
                   </th>
                 ))}
@@ -80,7 +80,7 @@ export function ChartCard({ title, subtitle, legend, chart, table, actions, clas
               {table.rows.map((r, i) => (
                 <tr key={i}>
                   {r.map((c, j) => (
-                    <td key={j} className={`border-b border-line py-1.5 ${j ? 'text-right tabular-nums' : ''}`}>
+                    <td key={j} className={`border-b border-line py-1.5 ${j ? 'text-end tabular-nums' : ''}`}>
                       {c}
                     </td>
                   ))}

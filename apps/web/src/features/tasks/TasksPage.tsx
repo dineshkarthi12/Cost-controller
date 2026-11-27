@@ -36,7 +36,7 @@ function Card1({ t, onOpen, draggable }: { t: TaskCard; onOpen: () => void; drag
       draggable={draggable}
       onDragStart={(e) => e.dataTransfer.setData('text/task', t.id)}
       onClick={onOpen}
-      className={cx('w-full rounded-lg border bg-white p-3 text-left shadow-sm hover:border-brand-500', t.overdue ? 'border-red-200' : 'border-line')}
+      className={cx('w-full rounded-lg border bg-white p-3 text-start shadow-sm hover:border-brand-500', t.overdue ? 'border-red-200' : 'border-line')}
     >
       <div className="flex items-start justify-between gap-2">
         <span className="text-[11px] font-medium text-muted">{t.number}</span>
@@ -48,7 +48,7 @@ function Card1({ t, onOpen, draggable }: { t: TaskCard; onOpen: () => void; drag
         {t.project && <Badge>{t.project.code}</Badge>}
         {t.dueDate && (
           <span className={cx(t.overdue && 'font-semibold text-red-600')}>
-            {t.overdue && <AlertTriangle className="mr-0.5 inline h-3 w-3" />}
+            {t.overdue && <AlertTriangle className="me-0.5 inline h-3 w-3" />}
             {formatDate(t.dueDate, { day: '2-digit', month: 'short' })}
           </span>
         )}
@@ -97,7 +97,7 @@ function Calendar({ tasks, onOpen }: { tasks: TaskCard[]; onOpen: (t: TaskCard) 
               <ul className="mt-1 space-y-0.5">
                 {items.slice(0, 3).map((t) => (
                   <li key={t.id}>
-                    <button onClick={() => onOpen(t)} className={cx('w-full truncate rounded px-1 py-0.5 text-left', t.overdue ? 'bg-red-50 text-red-700' : t.status === 'COMPLETED' ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-50 text-navy-800')}>
+                    <button onClick={() => onOpen(t)} className={cx('w-full truncate rounded px-1 py-0.5 text-start', t.overdue ? 'bg-red-50 text-red-700' : t.status === 'COMPLETED' ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-50 text-navy-800')}>
                       {t.title}
                     </button>
                   </li>

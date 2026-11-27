@@ -102,7 +102,7 @@ function UsersTab() {
         <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
           <Input className="w-64" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
           <Select className="w-44" aria-label="Status" options={['ACTIVE', 'INVITED', 'DEACTIVATED', 'LOCKED']} placeholder="All statuses" value={status} onChange={(e) => setStatus(e.target.value)} />
-          <Button className="ml-auto" icon={<UserPlus className="h-4 w-4" />} onClick={() => setEdit({ id: null, form: { ...emptyUser } })}>Invite user</Button>
+          <Button className="ms-auto" icon={<UserPlus className="h-4 w-4" />} onClick={() => setEdit({ id: null, form: { ...emptyUser } })}>Invite user</Button>
         </div>
         <DataTable
           rows={users.data}
@@ -205,7 +205,7 @@ function RolesTab() {
         <ul className="max-h-[60vh] overflow-auto">
           {roles.data!.roles.map((r) => (
             <li key={r.id}>
-              <button type="button" className={cx('flex w-full items-center justify-between px-4 py-2 text-left text-sm hover:bg-surface-50', role?.id === r.id && 'bg-brand-50 font-medium text-navy-800')} onClick={() => { setSelected(r.id); setDraft(null); }}>
+              <button type="button" className={cx('flex w-full items-center justify-between px-4 py-2 text-start text-sm hover:bg-surface-50', role?.id === r.id && 'bg-brand-50 font-medium text-navy-800')} onClick={() => { setSelected(r.id); setDraft(null); }}>
                 <span>{r.name}</span>
                 <span className="text-xs text-muted">{r._count.users}</span>
               </button>
@@ -230,16 +230,16 @@ function RolesTab() {
         >
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted">
+              <thead className="text-start text-xs text-muted">
                 <tr>
-                  <th className="py-1.5 pr-2">Area</th>
+                  <th className="py-1.5 pe-2">Area</th>
                   {['view', 'manage', 'approve'].map((a) => <th key={a} className="w-20 py-1.5 text-center">{humanize(a)}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {Object.entries(PERMISSION_AREAS).map(([area, label]) => (
                   <tr key={area} className="border-t border-line">
-                    <td className="py-1.5 pr-2">{label}</td>
+                    <td className="py-1.5 pe-2">{label}</td>
                     {['view', 'manage', 'approve'].map((a) => {
                       const p = `${area}.${a}`;
                       return (
@@ -391,7 +391,7 @@ export function IntegrationsPage() {
           ) : (
             <>
               <span className="flex flex-wrap items-center gap-2"><Badge tone="neutral">Not set up</Badge> Until then the pack is sent with one tap from Overview → Daily Send.</span>
-              <ol className="list-decimal space-y-0.5 pl-5 text-xs text-muted">
+              <ol className="list-decimal space-y-0.5 ps-5 text-xs text-muted">
                 <li>Create a Meta Business account and add a WhatsApp number (WhatsApp Manager → API setup).</li>
                 <li>Create a message template named <code>daily_report</code> (category Utility) with a <strong>Document</strong> header and the body “Daily report {'{{1}}'}. The full PDF is attached.”, and wait for approval.</li>
                 <li>Add WHATSAPP_TOKEN (permanent system-user token), WHATSAPP_PHONE_NUMBER_ID, and if different WHATSAPP_TEMPLATE / WHATSAPP_TEMPLATE_LANG in the hosting settings, then redeploy.</li>

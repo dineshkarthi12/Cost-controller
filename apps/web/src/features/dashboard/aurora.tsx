@@ -59,7 +59,7 @@ export function GlassCard({
           {subtitle && <p className={cx('truncate text-xs', onColour ? 'text-white/70' : 'text-muted')}>{subtitle}</p>}
         </div>
         {(badge || actions) && (
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ms-auto flex shrink-0 items-center gap-2">
             {badge}
             {actions}
           </div>
@@ -222,7 +222,7 @@ export function GlassChartCard({
             <thead>
               <tr>
                 {table.columns.map((c, i) => (
-                  <th key={c} className={cx('border-b border-line py-1.5 font-semibold text-muted', i ? 'text-right' : 'text-left')}>
+                  <th key={c} className={cx('border-b border-line py-1.5 font-semibold text-muted', i ? 'text-end' : 'text-start')}>
                     {c}
                   </th>
                 ))}
@@ -232,7 +232,7 @@ export function GlassChartCard({
               {table.rows.map((r, i) => (
                 <tr key={i}>
                   {r.map((c, j) => (
-                    <td key={j} className={cx('border-b border-line/70 py-1.5', j && 'text-right tabular-nums')}>
+                    <td key={j} className={cx('border-b border-line/70 py-1.5', j && 'text-end tabular-nums')}>
                       {c}
                     </td>
                   ))}

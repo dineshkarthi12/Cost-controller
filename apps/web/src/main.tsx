@@ -5,9 +5,11 @@ import { Toaster } from 'sonner';
 import { queryClient } from './lib/query';
 import { AuthProvider } from './lib/auth';
 import { App } from './App';
+import { initLang } from './lib/i18n';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(
+// The saved language (and its dictionary) is ready before the first screen is drawn.
+void initLang().finally(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -16,7 +18,7 @@ createRoot(document.getElementById('root')!).render(
       </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,
-);
+));
 
 // Offline app shell (production builds only; development and tests run without it).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

@@ -11,7 +11,7 @@ import { useOnline, useUploadQueue } from '../../lib/offline';
 import { onOutboxSent, removeOutboxItem, retryOutboxItem, useOutbox } from '../../lib/outbox';
 import { relativeTime } from '../../lib/format';
 import { ModuleIcon } from '../../lib/icons';
-import { setLang, tr, trNode, useLang } from '../../lib/i18n';
+import { LANGS, setLang, tr, trNode, useLang } from '../../lib/i18n';
 import { Badge, Button, Dialog, EmptyState, IconButton, Menu, cx } from '../ui';
 
 const COLLAPSE_KEY = 'tr.sidebarCollapsed';
@@ -84,7 +84,7 @@ function ProjectSwitcher() {
           setProjectId(e.target.value);
           navigate('/');
         }}
-        className="h-9 w-full min-w-0 max-w-[260px] appearance-none truncate rounded-lg border border-line bg-white py-1.5 pl-3 pr-8 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+        className="h-9 w-full min-w-0 max-w-[260px] appearance-none truncate rounded-lg border border-line bg-white py-1.5 ps-3 pe-8 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
       >
         {me.projects.map((p) => (
           <option key={p.id} value={p.id}>
@@ -92,7 +92,7 @@ function ProjectSwitcher() {
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-2.5 h-4 w-4 text-muted" aria-hidden />
+      <ChevronDown className="pointer-events-none absolute end-2.5 h-4 w-4 text-muted" aria-hidden />
     </label>
   );
 }
@@ -127,7 +127,7 @@ function GlobalSearch({ autoFocus, onDone }: { autoFocus?: boolean; onDone?: () 
     <Popover.Root open={open && debounced.length >= 2} onOpenChange={setOpen}>
       <Popover.Anchor asChild>
         <div className="relative w-full">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <input
             type="search"
             value={q}
@@ -139,7 +139,7 @@ function GlobalSearch({ autoFocus, onDone }: { autoFocus?: boolean; onDone?: () 
             onKeyDown={(e) => e.key === 'Enter' && res.data?.[0] && go(res.data[0])}
             placeholder={tr('Search documents, projects, suppliers…')}
             aria-label={tr('Global search')}
-            className="h-9 w-full rounded-lg border border-line bg-slate-50 pl-9 pr-3 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100"
+            className="h-9 w-full rounded-lg border border-line bg-slate-50 ps-9 pe-3 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100"
           />
         </div>
       </Popover.Anchor>
@@ -148,7 +148,7 @@ function GlobalSearch({ autoFocus, onDone }: { autoFocus?: boolean; onDone?: () 
           {res.isLoading && <p className="p-3 text-sm text-muted">Searching…</p>}
           {res.data?.length === 0 && <p className="p-3 text-sm text-muted">No matches for “{debounced}”.</p>}
           {res.data?.map((h, i) => (
-            <button key={i} onClick={() => go(h)} className="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-slate-50">
+            <button key={i} onClick={() => go(h)} className="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-start text-sm hover:bg-slate-50">
               <span className="min-w-0">
                 <span className="block truncate font-medium text-ink">{h.label}</span>
                 <span className="text-xs text-muted">{h.type}</span>
@@ -190,9 +190,9 @@ function NotificationBell() {
           <span className="sr-only">{`Notifications${needAction ? `, ${needAction} need action` : unread ? `, ${unread} unread` : ''}`}</span>
           <Bell className="h-5 w-5" aria-hidden="true" />
           {needAction > 0 ? (
-            <span aria-hidden="true" className="absolute right-1 top-1 min-w-[18px] rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-[18px] text-white">{needAction > 99 ? '99+' : needAction}</span>
+            <span aria-hidden="true" className="absolute end-1 top-1 min-w-[18px] rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-[18px] text-white">{needAction > 99 ? '99+' : needAction}</span>
           ) : unread > 0 ? (
-            <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand-500" />
+            <span aria-hidden="true" className="absolute end-1.5 top-1.5 h-2 w-2 rounded-full bg-brand-500" />
           ) : null}
         </button>
       </Popover.Trigger>
@@ -209,7 +209,7 @@ function NotificationBell() {
             {q.data?.items.map((n) => (
               <li key={n.id}>
                 <button
-                  className={cx('flex w-full gap-3 px-4 py-3 text-left hover:bg-slate-50', !n.readAt && 'bg-brand-50/50')}
+                  className={cx('flex w-full gap-3 px-4 py-3 text-start hover:bg-slate-50', !n.readAt && 'bg-brand-50/50')}
                   onClick={() => {
                     if (!n.readAt) read.mutate(n.id);
                     if (n.projectId && n.projectId !== projectId) setProjectId(n.projectId);
@@ -251,7 +251,7 @@ function UserMenu() {
         <button className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-100">
           <span className="sr-only">Account menu: </span>
           <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-navy-800 text-xs font-semibold text-white">{initials}</span>
-          <span className="hidden text-left leading-tight lg:block">
+          <span className="hidden text-start leading-tight lg:block">
             <span className="block text-sm font-medium text-ink">{me.user.name}</span>
             <span className="block text-xs text-muted">{me.user.designation ?? me.roles[0]}</span>
           </span>
@@ -261,7 +261,7 @@ function UserMenu() {
       items={[
         { label: 'My profile & security', icon: <User className="h-4 w-4" />, onSelect: () => navigate('/account') },
         { label: 'My approvals', icon: <Stamp className="h-4 w-4" />, onSelect: () => navigate('/approvals') },
-        { label: lang === 'ta' ? 'English' : 'தமிழ் (Tamil)', icon: <Languages className="h-4 w-4" />, onSelect: () => setLang(lang === 'ta' ? 'en' : 'ta') },
+        ...LANGS.filter((l) => l.value !== lang).map((l) => ({ label: <span lang={l.value} translate="no">{l.label}</span>, icon: <Languages className="h-4 w-4" />, onSelect: () => void setLang(l.value) })),
         'separator',
         { label: 'Sign out', icon: <LogOut className="h-4 w-4" />, onSelect: () => void logout(), danger: true },
       ]}
@@ -317,7 +317,7 @@ function StatusStrip() {
     <>
       {project?.isDemo && (
         <div className="bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-900" role="note">
-          <ShieldCheck className="mr-1 inline h-3.5 w-3.5" aria-hidden />
+          <ShieldCheck className="me-1 inline h-3.5 w-3.5" aria-hidden />
           DEMO DATA — figures in this project are sample data for evaluation, not real project records.
         </div>
       )}
@@ -325,16 +325,16 @@ function StatusStrip() {
         <div className={cx('px-4 py-1.5 text-center text-xs font-medium', online ? 'bg-sky-50 text-sky-800' : 'bg-slate-800 text-white')} role="status">
           {!online && (
             <>
-              <WifiOff className="mr-1 inline h-3.5 w-3.5" aria-hidden /> You are offline. Site forms you save are kept on this device and sent when you reconnect.
+              <WifiOff className="me-1 inline h-3.5 w-3.5" aria-hidden /> You are offline. Site forms you save are kept on this device and sent when you reconnect.
             </>
           )}
           {pending > 0 && (
-            <Link to="/evidence?tab=queue" className="ml-2 underline">
+            <Link to="/evidence?tab=queue" className="ms-2 underline">
               {pending} photo upload(s) pending synchronisation
             </Link>
           )}
           {outbox.length > 0 && (
-            <button type="button" className={cx('ml-2 underline', failed > 0 && 'font-semibold')} onClick={() => setShowOutbox(true)}>
+            <button type="button" className={cx('ms-2 underline', failed > 0 && 'font-semibold')} onClick={() => setShowOutbox(true)}>
               {outbox.length} form(s) waiting to be sent{failed ? ` · ${failed} need attention` : ''}
             </button>
           )}
@@ -434,7 +434,7 @@ export function AppShell() {
 
   return (
     <div className="flex h-full">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
         Skip to content
       </a>
       {/* Desktop sidebar */}
@@ -454,7 +454,7 @@ export function AppShell() {
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <div className="absolute inset-0 bg-navy-950/50" onClick={() => setDrawer(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-[min(232px,78vw)] flex-col bg-navy-900 shadow-xl">
+          <aside className="absolute inset-y-0 start-0 flex w-[min(232px,78vw)] flex-col bg-navy-900 shadow-xl">
             <div className="flex h-[72px] items-center justify-between border-b border-navy-950 bg-white px-3">
               <Logo />
               <IconButton label="Close navigation" onClick={() => setDrawer(false)}>
@@ -481,7 +481,7 @@ export function AppShell() {
             <div className="hidden max-w-xl flex-1 md:block">
               <GlobalSearch />
             </div>
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ms-auto flex items-center gap-1">
               <IconButton label="Search" className="md:hidden" onClick={() => setMobileSearch(true)}>
                 <Search className="h-5 w-5" />
               </IconButton>

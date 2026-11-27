@@ -62,7 +62,7 @@ function CaptureDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
             {files.map((file, i) => (
               <li key={i} className="relative">
                 <img src={URL.createObjectURL(file)} alt={file.name} className="aspect-square w-full rounded-lg object-cover" />
-                <button className="absolute right-1 top-1 rounded-full bg-white/90 p-1" aria-label={`Remove ${file.name}`} onClick={() => setFiles(files.filter((_, j) => j !== i))}>
+                <button className="absolute end-1 top-1 rounded-full bg-white/90 p-1" aria-label={`Remove ${file.name}`} onClick={() => setFiles(files.filter((_, j) => j !== i))}>
                   <Trash2 className="h-3.5 w-3.5 text-red-600" />
                 </button>
               </li>
@@ -252,7 +252,7 @@ export function EvidencePage() {
               <ul className="grid grid-cols-2 gap-3 py-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                 {list.data?.items.map((e) => (
                   <li key={e.id}>
-                    <button onClick={() => setFocus(e.id)} className={cx('group block w-full overflow-hidden rounded-lg border text-left', e.status === 'REJECTED' ? 'border-red-200' : 'border-line')}>
+                    <button onClick={() => setFocus(e.id)} className={cx('group block w-full overflow-hidden rounded-lg border text-start', e.status === 'REJECTED' ? 'border-red-200' : 'border-line')}>
                       <img src={api.url(`/files/${e.file.id}`)} alt={e.caption ?? e.number} loading="lazy" className="aspect-[4/3] w-full object-cover group-hover:opacity-90" />
                       <div className="p-2">
                         <p className="truncate text-xs font-medium">{e.caption ?? humanize(e.category)}</p>

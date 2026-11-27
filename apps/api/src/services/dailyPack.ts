@@ -99,7 +99,9 @@ export async function packDocs(orgId: string, date: string, projectIds: string[]
         docs.delete(`${d.entityType}|${d.id}`);
         continue;
       }
-      d.title = String(r.number ?? r[def.titleField] ?? '').slice(0, 120);
+      // Records titled by a date (e.g. a cash flow month) show the date, not the Date object's text.
+      const t = r.number ?? r[def.titleField];
+      d.title = (t instanceof Date ? t.toISOString().slice(0, 10) : String(t ?? '')).slice(0, 120);
       d.status = r.status ?? null;
       d.link = `${moduleBase(def)}/${d.id}`;
     }

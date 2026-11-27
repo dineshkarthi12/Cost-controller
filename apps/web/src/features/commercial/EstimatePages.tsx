@@ -126,7 +126,7 @@ export function EstimateSummaryPage() {
   const items = [...e.items].sort((a, b) => D(b.amount).cmp(D(a.amount)));
   const itemCols: Column<EstItem>[] = [
     { key: 'code', header: 'Item', cell: (i) => <span className="font-medium">{i.itemCode}</span> },
-    { key: 'desc', header: 'Description', cell: (i) => <span className="line-clamp-2">{i.description}{!i.analysed && <Badge className="ml-1">No analysis</Badge>}</span> },
+    { key: 'desc', header: 'Description', cell: (i) => <span className="line-clamp-2">{i.description}{!i.analysed && <Badge className="ms-1">No analysis</Badge>}</span> },
     { key: 'qty', header: 'Qty', align: 'right', cell: (i) => `${Number(i.qty).toLocaleString('en-IN')} ${i.unit}`, hideOnMobile: true },
     { key: 'rate', header: 'Rate', align: 'right', cell: (i) => formatMoney(i.unitRate), hideOnMobile: true },
     { key: 'amt', header: 'Amount', align: 'right', cell: (i) => formatMoney(i.amount) },
@@ -160,15 +160,15 @@ export function EstimateSummaryPage() {
           </div>
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted"><th className="py-2">Head</th><th className="py-2 text-right">Amount</th><th className="py-2 text-right">% of total</th><th className="py-2 text-right">Per sqft</th></tr>
+              <tr className="border-b border-line text-start text-[11px] uppercase tracking-wide text-muted"><th className="py-2">Head</th><th className="py-2 text-end">Amount</th><th className="py-2 text-end">% of total</th><th className="py-2 text-end">Per sqft</th></tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.key} className={cx('border-b border-line/60', r.strong && 'bg-slate-50 font-semibold')}>
-                  <td className="py-2">{r.color && <span className={cx('mr-2 inline-block h-2.5 w-2.5 rounded-sm', r.color)} />}{r.markup && <span className="mr-2 inline-block h-2.5 w-2.5 rounded-sm bg-rose-400" />}{r.label}</td>
-                  <td className="py-2 text-right tabular-nums">{formatMoney(r.amount)}</td>
-                  <td className="py-2 text-right tabular-nums">{share(r.amount, e.totals.total)}%</td>
-                  <td className="py-2 text-right tabular-nums">{perSqft(r.amount)}</td>
+                  <td className="py-2">{r.color && <span className={cx('me-2 inline-block h-2.5 w-2.5 rounded-sm', r.color)} />}{r.markup && <span className="me-2 inline-block h-2.5 w-2.5 rounded-sm bg-rose-400" />}{r.label}</td>
+                  <td className="py-2 text-end tabular-nums">{formatMoney(r.amount)}</td>
+                  <td className="py-2 text-end tabular-nums">{share(r.amount, e.totals.total)}%</td>
+                  <td className="py-2 text-end tabular-nums">{perSqft(r.amount)}</td>
                 </tr>
               ))}
             </tbody>
@@ -316,7 +316,7 @@ export function WhatIfPage() {
               <li key={a.key} className="grid grid-cols-[110px_1fr_80px_32px] items-center gap-2">
                 <Select aria-label="Change type" className="h-9 text-xs" options={[{ value: 'MATERIAL', label: 'Material' }, { value: 'COMPONENT', label: 'Component' }]} value={a.kind} onChange={(e) => set(a.key, { kind: e.target.value as Adj['kind'], target: '' })} />
                 <Select aria-label="What changes" className="h-9 text-xs" options={a.kind === 'MATERIAL' ? materialOptions : componentOptions} value={a.target} onChange={(e) => set(a.key, { target: e.target.value })} />
-                <div className="relative"><Input aria-label="Change percent" inputMode="decimal" className="h-9 pr-6 text-right" value={a.pct} onChange={(e) => set(a.key, { pct: e.target.value.replace(/[^\d.-]/g, '') })} /><span className="absolute right-2 top-2 text-xs text-muted">%</span></div>
+                <div className="relative"><Input aria-label="Change percent" inputMode="decimal" className="h-9 pe-6 text-end" value={a.pct} onChange={(e) => set(a.key, { pct: e.target.value.replace(/[^\d.-]/g, '') })} /><span className="absolute end-2 top-2 text-xs text-muted">%</span></div>
                 <Button size="sm" variant="ghost" className="text-red-600" aria-label="Remove change" onClick={() => setAdj(adj.filter((x) => x.key !== a.key))}><Trash2 className="h-4 w-4" /></Button>
               </li>
             ))}
@@ -356,13 +356,13 @@ function ComparisonTables({ c, limit }: { c: Comparison; limit?: number }) {
     <>
       <Card title="Totals">
         <table className="w-full text-sm">
-          <thead><tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted"><th className="py-2">Head</th><th className="py-2 text-right">From</th><th className="py-2 text-right">To</th><th className="py-2 text-right">Difference</th></tr></thead>
+          <thead><tr className="border-b border-line text-start text-[11px] uppercase tracking-wide text-muted"><th className="py-2">Head</th><th className="py-2 text-end">From</th><th className="py-2 text-end">To</th><th className="py-2 text-end">Difference</th></tr></thead>
           <tbody>
             {heads.map(([k, label]) => (
-              <tr key={k} className={cx('border-b border-line/60', k === 'total' && 'font-semibold')}><td className="py-1.5">{label}</td><td className="py-1.5 text-right tabular-nums">{formatMoney(c.totals[k].from)}</td><td className="py-1.5 text-right tabular-nums">{formatMoney(c.totals[k].to)}</td><td className={cx('py-1.5 text-right tabular-nums', diffTone(c.totals[k].difference))}>{signed(c.totals[k].difference)}</td></tr>
+              <tr key={k} className={cx('border-b border-line/60', k === 'total' && 'font-semibold')}><td className="py-1.5">{label}</td><td className="py-1.5 text-end tabular-nums">{formatMoney(c.totals[k].from)}</td><td className="py-1.5 text-end tabular-nums">{formatMoney(c.totals[k].to)}</td><td className={cx('py-1.5 text-end tabular-nums', diffTone(c.totals[k].difference))}>{signed(c.totals[k].difference)}</td></tr>
             ))}
             {c.buckets.filter((b) => !D(b.difference).isZero()).map((b) => (
-              <tr key={b.bucket} className="text-xs text-muted"><td className="py-1 pl-3">{ESTIMATE_BUCKETS[b.bucket]}</td><td className="py-1 text-right tabular-nums">{formatMoney(b.from)}</td><td className="py-1 text-right tabular-nums">{formatMoney(b.to)}</td><td className={cx('py-1 text-right tabular-nums', diffTone(b.difference))}>{signed(b.difference)}</td></tr>
+              <tr key={b.bucket} className="text-xs text-muted"><td className="py-1 ps-3">{ESTIMATE_BUCKETS[b.bucket]}</td><td className="py-1 text-end tabular-nums">{formatMoney(b.from)}</td><td className="py-1 text-end tabular-nums">{formatMoney(b.to)}</td><td className={cx('py-1 text-end tabular-nums', diffTone(b.difference))}>{signed(b.difference)}</td></tr>
             ))}
           </tbody>
         </table>
@@ -374,15 +374,15 @@ function ComparisonTables({ c, limit }: { c: Comparison; limit?: number }) {
         {!changed.length ? <p className="text-sm text-muted">No item changed.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
-              <thead><tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted"><th className="py-2">Item</th><th className="py-2 text-right">Qty</th><th className="py-2 text-right">Rate</th><th className="py-2 text-right">Amount</th><th className="py-2 text-right">Difference</th></tr></thead>
+              <thead><tr className="border-b border-line text-start text-[11px] uppercase tracking-wide text-muted"><th className="py-2">Item</th><th className="py-2 text-end">Qty</th><th className="py-2 text-end">Rate</th><th className="py-2 text-end">Amount</th><th className="py-2 text-end">Difference</th></tr></thead>
               <tbody>
                 {changed.map((x) => (
                   <tr key={x.itemCode} className="border-b border-line/60 align-top">
                     <td className="py-1.5"><span className="font-medium">{x.itemCode}</span> <span className="text-xs text-muted">{x.description.slice(0, 60)}</span></td>
-                    <td className="py-1.5 text-right tabular-nums">{D(x.fromQty).eq(x.toQty) ? Number(x.toQty).toLocaleString('en-IN') : <span>{Number(x.fromQty).toLocaleString('en-IN')} <ArrowRight className="inline h-3 w-3" /> {Number(x.toQty).toLocaleString('en-IN')}</span>}</td>
-                    <td className="py-1.5 text-right tabular-nums">{D(x.fromRate).eq(x.toRate) ? formatMoney(x.toRate) : <span>{formatMoney(x.fromRate)} <ArrowRight className="inline h-3 w-3" /> {formatMoney(x.toRate)}</span>}</td>
-                    <td className="py-1.5 text-right tabular-nums">{formatMoney(x.toAmount)}</td>
-                    <td className={cx('py-1.5 text-right tabular-nums', diffTone(x.difference))}>{signed(x.difference)}</td>
+                    <td className="py-1.5 text-end tabular-nums">{D(x.fromQty).eq(x.toQty) ? Number(x.toQty).toLocaleString('en-IN') : <span>{Number(x.fromQty).toLocaleString('en-IN')} <ArrowRight className="inline h-3 w-3" /> {Number(x.toQty).toLocaleString('en-IN')}</span>}</td>
+                    <td className="py-1.5 text-end tabular-nums">{D(x.fromRate).eq(x.toRate) ? formatMoney(x.toRate) : <span>{formatMoney(x.fromRate)} <ArrowRight className="inline h-3 w-3" /> {formatMoney(x.toRate)}</span>}</td>
+                    <td className="py-1.5 text-end tabular-nums">{formatMoney(x.toAmount)}</td>
+                    <td className={cx('py-1.5 text-end tabular-nums', diffTone(x.difference))}>{signed(x.difference)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -511,7 +511,7 @@ export function EstimateBenchmarksPage() {
                   <li key={`${r.kind}-${r.id}`}>
                     <div className="flex flex-wrap justify-between gap-2 text-sm">
                       <span>{r.kind === 'PROJECT' && !can('project.view') ? <span className="font-medium">{r.label}</span> : <Link className="text-brand-700 hover:underline" to={r.link}>{r.label}</Link>} <Badge>{r.kind === 'TENDER' ? `Tender · ${TENDER_STATUS_LABEL[r.status as TenderStatus] ?? r.status}` : `Project · ${r.status.toLowerCase()}`}</Badge> <span className="text-xs text-muted">{Number(r.area).toLocaleString('en-IN')} sqft · {r.basis} {formatMoney(r.value)}</span></span>
-                      <span className="tabular-nums">{formatMoney(r.perSqft)} / sqft{r.eacPerSqft && <span className="ml-2 text-xs text-muted">forecast cost {formatMoney(r.eacPerSqft)}</span>}</span>
+                      <span className="tabular-nums">{formatMoney(r.perSqft)} / sqft{r.eacPerSqft && <span className="ms-2 text-xs text-muted">forecast cost {formatMoney(r.eacPerSqft)}</span>}</span>
                     </div>
                     <div className="mt-1 h-2.5 rounded bg-slate-100"><div className={cx('h-2.5 rounded', r.kind === 'TENDER' ? 'bg-sky-400' : 'bg-teal-500')} style={{ width: `${(Number(r.perSqft) / max) * 100}%` }} /></div>
                   </li>

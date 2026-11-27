@@ -175,15 +175,15 @@ export function TakeoffSheetPage() {
           <Card bodyClassName="p-0">
             <div className="space-y-2 border-b border-line p-3">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-                <Input aria-label="Search BOQ items" className="pl-9" placeholder="Search item, description" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                <Input aria-label="Search BOQ items" className="ps-9" placeholder="Search item, description" value={search} onChange={(e) => setSearch(e.target.value)} />
               </div>
               <Select aria-label="Show" options={[{ value: 'ALL', label: 'All BOQ items' }, { value: 'MEASURED', label: 'Measured' }, { value: 'NOT_MEASURED', label: 'Not measured' }, { value: 'DIFFERS', label: 'Take-off differs from BOQ' }]} value={show} onChange={(e) => setShow(e.target.value)} />
             </div>
             <ul className="max-h-[70vh] divide-y divide-line overflow-y-auto">
               {items.map((i) => (
                 <li key={i.id}>
-                  <button type="button" onClick={() => setParams({ item: i.id })} className={cx('w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50', selected === i.id && 'bg-brand-50 ring-1 ring-inset ring-brand-200')}>
+                  <button type="button" onClick={() => setParams({ item: i.id })} className={cx('w-full px-3 py-2.5 text-start text-sm hover:bg-slate-50', selected === i.id && 'bg-brand-50 ring-1 ring-inset ring-brand-200')}>
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-medium text-brand-700">{i.itemCode}</span>
                       <span className="flex items-center gap-1">
@@ -254,17 +254,17 @@ function SheetForm({ sheet, projectId, canManage, linkAllowed }: { sheet: Sheet;
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <table className="w-full min-w-[940px] text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted">
-              <th className="w-8 py-2 pr-2">#</th>
-              <th className="w-44 py-2 pr-2">Location</th>
-              <th className="py-2 pr-2">Description</th>
-              <th className="w-24 py-2 pr-2">Drawing</th>
-              <th className="w-16 py-2 pr-2 text-right">Nos</th>
-              <th className="w-20 py-2 pr-2 text-right">L</th>
-              <th className="w-20 py-2 pr-2 text-right">B</th>
-              <th className="w-20 py-2 pr-2 text-right">D / H</th>
-              <th className="w-24 py-2 pr-2 text-right">Qty</th>
-              <th className="w-16 py-2 pr-2 text-center">Deduct</th>
+            <tr className="border-b border-line text-start text-[11px] uppercase tracking-wide text-muted">
+              <th className="w-8 py-2 pe-2">#</th>
+              <th className="w-44 py-2 pe-2">Location</th>
+              <th className="py-2 pe-2">Description</th>
+              <th className="w-24 py-2 pe-2">Drawing</th>
+              <th className="w-16 py-2 pe-2 text-end">Nos</th>
+              <th className="w-20 py-2 pe-2 text-end">L</th>
+              <th className="w-20 py-2 pe-2 text-end">B</th>
+              <th className="w-20 py-2 pe-2 text-end">D / H</th>
+              <th className="w-24 py-2 pe-2 text-end">Qty</th>
+              <th className="w-16 py-2 pe-2 text-center">Deduct</th>
               {!readOnly && <th className="w-8" />}
             </tr>
           </thead>
@@ -272,22 +272,22 @@ function SheetForm({ sheet, projectId, canManage, linkAllowed }: { sheet: Sheet;
             {rows.map((r, i) => {
               const err = errors[`lines.${i}`]?.[0];
               const cell = (field: 'nos' | 'length' | 'width' | 'depth', label: string) => (
-                <td className="py-1 pr-2">
-                  <Input aria-label={`${label} line ${i + 1}`} inputMode="decimal" className="h-8 px-2 text-right tabular-nums" value={r[field]} disabled={readOnly} onChange={(e) => set(r.key, { [field]: numeric(e.target.value) })} />
+                <td className="py-1 pe-2">
+                  <Input aria-label={`${label} line ${i + 1}`} inputMode="decimal" className="h-8 px-2 text-end tabular-nums" value={r[field]} disabled={readOnly} onChange={(e) => set(r.key, { [field]: numeric(e.target.value) })} />
                 </td>
               );
               return (
                 <tr key={r.key} className={cx('border-b border-line/60 align-top', r.isDeduction && 'bg-red-50/60', err && 'bg-amber-50')} title={err}>
-                  <td className="py-2 pr-2 text-xs text-muted">{i + 1}</td>
-                  <td className="py-1 pr-2"><Input aria-label={`Location line ${i + 1}`} className="h-8 px-2" value={r.location} disabled={readOnly} placeholder={i === 0 ? 'GF, Grid A' : undefined} onChange={(e) => set(r.key, { location: e.target.value })} /></td>
-                  <td className="py-1 pr-2"><Input aria-label={`Description line ${i + 1}`} className="h-8 px-2" value={r.description} disabled={readOnly} placeholder={r.isDeduction ? 'Door D1' : ''} onChange={(e) => set(r.key, { description: e.target.value })} /></td>
-                  <td className="py-1 pr-2"><Input aria-label={`Drawing line ${i + 1}`} className="h-8 px-2" value={r.drawingRef} disabled={readOnly} onChange={(e) => set(r.key, { drawingRef: e.target.value })} /></td>
+                  <td className="py-2 pe-2 text-xs text-muted">{i + 1}</td>
+                  <td className="py-1 pe-2"><Input aria-label={`Location line ${i + 1}`} className="h-8 px-2" value={r.location} disabled={readOnly} placeholder={i === 0 ? 'GF, Grid A' : undefined} onChange={(e) => set(r.key, { location: e.target.value })} /></td>
+                  <td className="py-1 pe-2"><Input aria-label={`Description line ${i + 1}`} className="h-8 px-2" value={r.description} disabled={readOnly} placeholder={r.isDeduction ? 'Door D1' : ''} onChange={(e) => set(r.key, { description: e.target.value })} /></td>
+                  <td className="py-1 pe-2"><Input aria-label={`Drawing line ${i + 1}`} className="h-8 px-2" value={r.drawingRef} disabled={readOnly} onChange={(e) => set(r.key, { drawingRef: e.target.value })} /></td>
                   {cell('nos', 'Nos')}
                   {cell('length', 'Length')}
                   {cell('width', 'Breadth')}
                   {cell('depth', 'Depth')}
-                  <td className={cx('py-2 pr-2 text-right font-medium tabular-nums', r.isDeduction && 'text-red-700')}>{qtys[i] ? `${r.isDeduction ? '−' : ''}${formatQty(qtys[i])}` : '—'}</td>
-                  <td className="py-2 pr-2 text-center"><input type="checkbox" aria-label={`Deduction line ${i + 1}`} className="h-4 w-4" checked={r.isDeduction} disabled={readOnly} onChange={(e) => set(r.key, { isDeduction: e.target.checked })} /></td>
+                  <td className={cx('py-2 pe-2 text-end font-medium tabular-nums', r.isDeduction && 'text-red-700')}>{qtys[i] ? `${r.isDeduction ? '−' : ''}${formatQty(qtys[i])}` : '—'}</td>
+                  <td className="py-2 pe-2 text-center"><input type="checkbox" aria-label={`Deduction line ${i + 1}`} className="h-4 w-4" checked={r.isDeduction} disabled={readOnly} onChange={(e) => set(r.key, { isDeduction: e.target.checked })} /></td>
                   {!readOnly && (
                     <td className="py-1">
                       <Button size="sm" variant="ghost" className="text-red-600" aria-label={`Remove line ${i + 1}`} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}><Trash2 className="h-4 w-4" /></Button>
@@ -298,9 +298,9 @@ function SheetForm({ sheet, projectId, canManage, linkAllowed }: { sheet: Sheet;
             })}
           </tbody>
           <tfoot className="text-sm">
-            <tr><td colSpan={8} className="pt-3 pr-2 text-right text-muted">Gross</td><td className="pt-3 pr-2 text-right tabular-nums">{formatQty(totals.gross)}</td><td colSpan={2} /></tr>
-            {D(totals.deductions).gt(0) && <tr><td colSpan={8} className="pr-2 text-right text-muted">Less deductions</td><td className="pr-2 text-right tabular-nums text-red-700">−{formatQty(totals.deductions)}</td><td colSpan={2} /></tr>}
-            <tr className="font-semibold"><td colSpan={8} className="pr-2 text-right">Net take-off</td><td className={cx('border-t-2 border-double border-ink pr-2 text-right tabular-nums', D(totals.net).lt(0) && 'text-red-700')}>{formatQty(totals.net)}</td><td colSpan={2} className="pl-1 text-xs font-normal text-muted">{item.unit}</td></tr>
+            <tr><td colSpan={8} className="pt-3 pe-2 text-end text-muted">Gross</td><td className="pt-3 pe-2 text-end tabular-nums">{formatQty(totals.gross)}</td><td colSpan={2} /></tr>
+            {D(totals.deductions).gt(0) && <tr><td colSpan={8} className="pe-2 text-end text-muted">Less deductions</td><td className="pe-2 text-end tabular-nums text-red-700">−{formatQty(totals.deductions)}</td><td colSpan={2} /></tr>}
+            <tr className="font-semibold"><td colSpan={8} className="pe-2 text-end">Net take-off</td><td className={cx('border-t-2 border-double border-ink pe-2 text-end tabular-nums', D(totals.net).lt(0) && 'text-red-700')}>{formatQty(totals.net)}</td><td colSpan={2} className="ps-1 text-xs font-normal text-muted">{item.unit}</td></tr>
           </tfoot>
         </table>
       </div>

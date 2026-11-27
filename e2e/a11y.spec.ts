@@ -45,8 +45,27 @@ test('daily pages of a project manager', async ({ page }) => {
 
 test('sign-in page in Tamil', async ({ page }) => {
   await page.goto('/login');
-  await page.getByRole('button', { name: 'தமிழில் பார்க்க' }).click();
+  await page.getByRole('button', { name: 'தமிழ்' }).click();
   await expect(page.getByRole('heading', { name: 'உள்நுழை' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ta');
   await audit(page, 'Login (Tamil)');
+});
+
+test('Arabic: right-to-left screens', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await audit(page, 'Login (Arabic)');
+  await page.locator('#email').fill('rajesh.iyer@toprock.example');
+  await page.locator('#password').fill(process.env.SEED_PASSWORD ?? 'Toprock@2025!');
+  await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
+  await expect(page.getByRole('navigation', { name: 'القائمة الرئيسية' })).toBeVisible();
+  for (const path of ['/today', '/procurement/mr', '/site-diary/new']) {
+    await page.goto(path);
+    await audit(page, `Arabic ${path}`);
+  }
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('يومية الموقع');
+  // No sideways scrolling in right-to-left either.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

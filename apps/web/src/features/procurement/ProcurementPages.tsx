@@ -107,18 +107,18 @@ export function RfqDetailPage() {
   return (
     <Page>
       <PageHeader breadcrumbs={[{ label: 'RFQs', to: '/procurement/rfq' }, { label: r.number }]} title={<span className="flex items-center gap-3">{r.number} <StatusBadge status={r.status} /></span>} subtitle={`${r.title} · PR ${r.pr.number} · quotations due ${formatDate(r.dueDate)}`} actions={editable && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setQuote({ supplierId: r.suppliers.find((s) => !s.quoted)?.id ?? r.suppliers[0].id, quoteRef: '', quotedAt: todayIso(), deliveryDays: '', paymentTerms: '', validityDays: '30', taxRate: '18', technicalScore: '', technicallyAccepted: true, remarks: '', rates: Object.fromEntries(r.pr.lines.map((l) => [l.id, ''])) })}>Record quotation</Button>} />
-      {r.selectionJustification && <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900"><Trophy className="mr-1 inline h-4 w-4" />Awarded: {r.selectionJustification}</p>}
+      {r.selectionJustification && <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900"><Trophy className="me-1 inline h-4 w-4" />Awarded: {r.selectionJustification}</p>}
       <Card title="Commercial comparison" bodyClassName="p-0 overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs text-muted">
             <tr>
-              <th className="px-3 py-2 text-left">Item</th>
-              <th className="px-3 py-2 text-right">Qty</th>
-              <th className="px-3 py-2 text-right">Estimate</th>
+              <th className="px-3 py-2 text-start">Item</th>
+              <th className="px-3 py-2 text-end">Qty</th>
+              <th className="px-3 py-2 text-end">Estimate</th>
               {r.quotations.map((qt) => (
-                <th key={qt.id} className={cx('px-3 py-2 text-right', qt.isLowest && 'bg-emerald-50 text-emerald-800')}>
+                <th key={qt.id} className={cx('px-3 py-2 text-end', qt.isLowest && 'bg-emerald-50 text-emerald-800')}>
                   {qt.supplierName}
-                  {qt.isLowest && <Badge tone="success" className="ml-1">Lowest</Badge>}
+                  {qt.isLowest && <Badge tone="success" className="ms-1">Lowest</Badge>}
                   <span className="mt-1 block font-normal" title="Supplier rating across your projects (Materials → Supplier rating)">
                     <SupplierGrade rating={qt.rating} />
                   </span>
@@ -130,13 +130,13 @@ export function RfqDetailPage() {
             {r.pr.lines.map((l) => (
               <tr key={l.id} className="border-t border-line">
                 <td className="px-3 py-2">{l.materialCode} {l.materialName}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatQty(l.qty)} {l.unit}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.estimatedRate)}</td>
+                <td className="px-3 py-2 text-end tabular-nums">{formatQty(l.qty)} {l.unit}</td>
+                <td className="px-3 py-2 text-end tabular-nums">{formatMoney(l.estimatedRate)}</td>
                 {r.quotations.map((qt) => {
                   const ql = qt.lines.find((x) => x.prLineId === l.id);
                   const best = Math.min(...r.quotations.map((x) => Number(x.lines.find((y) => y.prLineId === l.id)?.rate ?? Infinity)));
                   return (
-                    <td key={qt.id} className={cx('px-3 py-2 text-right tabular-nums', ql && Number(ql.rate) === best && 'font-semibold text-emerald-700')}>
+                    <td key={qt.id} className={cx('px-3 py-2 text-end tabular-nums', ql && Number(ql.rate) === best && 'font-semibold text-emerald-700')}>
                       {ql ? formatMoney(ql.rate) : '—'}
                     </td>
                   );
@@ -154,14 +154,14 @@ export function RfqDetailPage() {
             ].map(([label, fn]) => (
               <tr key={label as string} className="border-t border-line bg-slate-50/50">
                 <td className="px-3 py-2 font-medium" colSpan={3}>{label as string}</td>
-                {r.quotations.map((qt) => <td key={qt.id} className="px-3 py-2 text-right tabular-nums">{(fn as (q: RfqDetail['quotations'][number]) => React.ReactNode)(qt)}</td>)}
+                {r.quotations.map((qt) => <td key={qt.id} className="px-3 py-2 text-end tabular-nums">{(fn as (q: RfqDetail['quotations'][number]) => React.ReactNode)(qt)}</td>)}
               </tr>
             ))}
             {editable && r.quotations.length > 0 && (
               <tr className="border-t border-line">
                 <td colSpan={3} />
                 {r.quotations.map((qt) => (
-                  <td key={qt.id} className="px-3 py-2 text-right">
+                  <td key={qt.id} className="px-3 py-2 text-end">
                     <Button size="sm" variant={qt.isLowest ? 'success' : 'outline'} disabled={!qt.technicallyAccepted} icon={<Award className="h-4 w-4" />} onClick={() => setAward({ quotationId: qt.id, justification: qt.isLowest ? 'Lowest technically acceptable quotation.' : '' })}>Award</Button>
                   </td>
                 ))}
@@ -386,7 +386,7 @@ function ChallanPanel({ result, poId, onChoosePo, choosing }: { result: ChallanR
         {!!result.unmatched.length && (
           <div className="text-xs">
             <p className="font-medium text-ink">{matched ? 'On the challan but not matched to this PO' : 'Items on the challan'}:</p>
-            <ul className="list-disc pl-5 text-muted">
+            <ul className="list-disc ps-5 text-muted">
               {result.unmatched.map((i, k) => (
                 <li key={k}>{itemText(i)}</li>
               ))}

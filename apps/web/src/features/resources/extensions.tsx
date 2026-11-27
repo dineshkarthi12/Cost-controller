@@ -65,21 +65,21 @@ function BudgetCheckPanel({ record }: { record: Rec }) {
     <div>
       <Notice tone={bc.exceeded ? 'warning' : 'success'}>{bc.exceeded ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}{bc.exceeded ? 'One or more cost codes exceed the remaining budget.' : 'Within remaining budget for all cost codes.'}</Notice>
       <table className="w-full text-sm">
-        <thead className="text-left text-xs text-muted">
+        <thead className="text-start text-xs text-muted">
           <tr>
             <th className="py-1">Cost code</th>
-            <th className="py-1 text-right">Remaining before</th>
-            <th className="py-1 text-right">This document</th>
-            <th className="py-1 text-right">Remaining after</th>
+            <th className="py-1 text-end">Remaining before</th>
+            <th className="py-1 text-end">This document</th>
+            <th className="py-1 text-end">Remaining after</th>
           </tr>
         </thead>
         <tbody>
           {bc.lines.map((l) => (
             <tr key={l.costCode} className="border-t border-line">
               <td className="py-1.5">{l.costCode}</td>
-              <td className="py-1.5 text-right tabular-nums">{formatMoney(l.available)}</td>
-              <td className="py-1.5 text-right tabular-nums">{formatMoney(l.requested)}</td>
-              <td className={cx('py-1.5 text-right tabular-nums', l.exceeded && 'font-semibold text-red-600')}>{formatMoney(l.after)}</td>
+              <td className="py-1.5 text-end tabular-nums">{formatMoney(l.available)}</td>
+              <td className="py-1.5 text-end tabular-nums">{formatMoney(l.requested)}</td>
+              <td className={cx('py-1.5 text-end tabular-nums', l.exceeded && 'font-semibold text-red-600')}>{formatMoney(l.after)}</td>
             </tr>
           ))}
         </tbody>
@@ -168,14 +168,14 @@ function PoReconciliation({ ctx }: { ctx: ExtensionContext }) {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-xs text-muted">
-            <tr className="text-left">
+            <tr className="text-start">
               <th className="py-1">Line</th>
               <th>Description</th>
-              <th className="text-right">Ordered</th>
-              <th className="text-right">Received</th>
-              <th className="text-right">Invoiced</th>
-              <th className="text-right">To receive</th>
-              <th className="text-right">Received, not invoiced</th>
+              <th className="text-end">Ordered</th>
+              <th className="text-end">Received</th>
+              <th className="text-end">Invoiced</th>
+              <th className="text-end">To receive</th>
+              <th className="text-end">Received, not invoiced</th>
             </tr>
           </thead>
           <tbody>
@@ -183,11 +183,11 @@ function PoReconciliation({ ctx }: { ctx: ExtensionContext }) {
               <tr key={l.lineNo} className="border-t border-line">
                 <td className="py-1.5">{l.lineNo}</td>
                 <td>{l.description}</td>
-                <td className="text-right tabular-nums">{formatQty(l.orderedQty)} {l.unit}</td>
-                <td className="text-right tabular-nums">{formatQty(l.receivedQty)}</td>
-                <td className="text-right tabular-nums">{formatQty(l.invoicedQty)}</td>
-                <td className="text-right tabular-nums">{formatQty(l.pendingDeliveryQty)}</td>
-                <td className={cx('text-right tabular-nums', Number(l.uninvoicedReceivedQty) < 0 && 'font-semibold text-red-600')}>{formatQty(l.uninvoicedReceivedQty)}</td>
+                <td className="text-end tabular-nums">{formatQty(l.orderedQty)} {l.unit}</td>
+                <td className="text-end tabular-nums">{formatQty(l.receivedQty)}</td>
+                <td className="text-end tabular-nums">{formatQty(l.invoicedQty)}</td>
+                <td className="text-end tabular-nums">{formatQty(l.pendingDeliveryQty)}</td>
+                <td className={cx('text-end tabular-nums', Number(l.uninvoicedReceivedQty) < 0 && 'font-semibold text-red-600')}>{formatQty(l.uninvoicedReceivedQty)}</td>
               </tr>
             ))}
           </tbody>
@@ -198,7 +198,7 @@ function PoReconciliation({ ctx }: { ctx: ExtensionContext }) {
           <h4 className="mb-2 text-xs font-semibold uppercase text-muted">GRNs</h4>
           {q.data.grns.length === 0 && <p className="text-sm text-muted">None yet.</p>}
           {q.data.grns.map((g) => (
-            <button key={g.id} onClick={() => navigate(`/procurement/grn/${g.id}`)} className="flex w-full items-center justify-between border-t border-line py-1.5 text-left text-sm hover:bg-slate-50">
+            <button key={g.id} onClick={() => navigate(`/procurement/grn/${g.id}`)} className="flex w-full items-center justify-between border-t border-line py-1.5 text-start text-sm hover:bg-slate-50">
               <span>
                 {g.number} · {formatDate(g.receivedDate)}
               </span>
@@ -212,7 +212,7 @@ function PoReconciliation({ ctx }: { ctx: ExtensionContext }) {
           <h4 className="mb-2 text-xs font-semibold uppercase text-muted">Supplier invoices</h4>
           {q.data.invoices.length === 0 && <p className="text-sm text-muted">None yet.</p>}
           {q.data.invoices.map((i) => (
-            <button key={i.id} onClick={() => navigate(`/payables/invoices/${i.id}`)} className="flex w-full items-center justify-between border-t border-line py-1.5 text-left text-sm hover:bg-slate-50">
+            <button key={i.id} onClick={() => navigate(`/payables/invoices/${i.id}`)} className="flex w-full items-center justify-between border-t border-line py-1.5 text-start text-sm hover:bg-slate-50">
               <span>
                 {i.number} · {i.invoiceNo}
               </span>
@@ -661,7 +661,7 @@ function ClausesPanel({ ctx }: { ctx: ExtensionContext }) {
             </p>
             {c.validatedAt ? <Badge tone="success">Validated {formatDate(c.validatedAt)}</Badge> : c.interpretation ? <Badge tone="warning">Unvalidated interpretation</Badge> : null}
           </div>
-          <blockquote className="mt-2 border-l-2 border-line pl-3 text-sm italic text-ink">{c.sourceText}</blockquote>
+          <blockquote className="mt-2 border-s-2 border-line ps-3 text-sm italic text-ink">{c.sourceText}</blockquote>
           {c.interpretation && <p className="mt-2 text-sm text-muted">Interpretation: {c.interpretation}</p>}
           {c.interpretation && !c.validatedAt && ctx.can('contract.approve') && (
             <Button size="sm" variant="outline" className="mt-2" onClick={() => v.mutate(c.id)}>

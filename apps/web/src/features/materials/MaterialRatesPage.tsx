@@ -106,8 +106,8 @@ export function MaterialRatesPage() {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-56 flex-1">
-              <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted" />
-              <Input className="pl-9" placeholder="Search: cement, tmt 12…" aria-label="Search materials" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <Search className="pointer-events-none absolute top-2.5 start-3 h-4 w-4 text-muted" />
+              <Input className="ps-9" placeholder="Search: cement, tmt 12…" aria-label="Search materials" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
             <Select className="w-48" aria-label="Category" options={categories.map((c) => ({ value: c, label: c }))} placeholder="All categories" value={category} onChange={(e) => setCategory(e.target.value)} />
             <Select
@@ -130,12 +130,12 @@ export function MaterialRatesPage() {
           <Card bodyClassName="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-left text-xs text-muted uppercase">
+                <thead className="bg-slate-50 text-start text-xs text-muted uppercase">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Material</th>
-                    <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Standard rate</th>
-                    <th className="hidden px-3 py-2 text-right font-semibold whitespace-nowrap sm:table-cell">Last PO rate</th>
-                    <th className="hidden px-3 py-2 text-right font-semibold whitespace-nowrap md:table-cell">Avg PO rate</th>
+                    <th className="px-3 py-2 text-end font-semibold whitespace-nowrap">Standard rate</th>
+                    <th className="hidden px-3 py-2 text-end font-semibold whitespace-nowrap sm:table-cell">Last PO rate</th>
+                    <th className="hidden px-3 py-2 text-end font-semibold whitespace-nowrap md:table-cell">Avg PO rate</th>
                     <th className="hidden px-3 py-2 font-semibold whitespace-nowrap lg:table-cell">Used in BOM</th>
                   </tr>
                 </thead>
@@ -150,14 +150,14 @@ export function MaterialRatesPage() {
                           Last PO {m(r.lastPurchaseRate)}{r.bomLines ? ` · ${r.bomLines} BOM line${r.bomLines === 1 ? '' : 's'}` : ''}
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-3 py-2 text-end">
                         {manage ? <RateCell key={`${r.id}:${r.standardRate}`} row={r} /> : m(r.standardRate)}
                       </td>
-                      <td className="hidden px-3 py-2 text-right whitespace-nowrap sm:table-cell">
+                      <td className="hidden px-3 py-2 text-end whitespace-nowrap sm:table-cell">
                         {m(r.lastPurchaseRate)}
                         {r.lastPurchaseRef && <span className="block text-[11px] text-muted">{r.lastPurchaseRef} · {formatDate(r.lastPurchaseDate)}</span>}
                       </td>
-                      <td className="hidden px-3 py-2 text-right whitespace-nowrap md:table-cell">{m(r.avgPurchaseRate)}</td>
+                      <td className="hidden px-3 py-2 text-end whitespace-nowrap md:table-cell">{m(r.avgPurchaseRate)}</td>
                       <td className="hidden px-3 py-2 text-xs lg:table-cell">
                         {r.bomLines ? (
                           <>
@@ -205,7 +205,7 @@ function RateCell({ row }: { row: Row }) {
   return (
     <div className="flex flex-col items-end gap-1">
       <Input
-        className="h-8 w-28 text-right"
+        className="h-8 w-28 text-end"
         inputMode="decimal"
         aria-label={`Standard rate for ${row.name}`}
         placeholder="Rate"

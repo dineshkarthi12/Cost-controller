@@ -5,7 +5,7 @@
  */
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
-import { setLang, tr, useLang } from '../../../lib/i18n';
+import { LANGS, setLang, tr, useLang } from '../../../lib/i18n';
 import './login.css';
 
 export interface LoginScreenProps {
@@ -66,9 +66,13 @@ export function LoginScreen(p: LoginScreenProps) {
             </svg>
             {tr('Authorised users only · Activity is logged')}
           </p>
-          <button type="button" className="login-lang" onClick={() => setLang(lang === 'ta' ? 'en' : 'ta')} lang={lang === 'ta' ? 'en' : 'ta'}>
-            {lang === 'ta' ? 'English' : 'தமிழில் பார்க்க'}
-          </button>
+          <p className="login-langs" translate="no">
+            {LANGS.filter((l) => l.value !== lang).map((l) => (
+              <button key={l.value} type="button" className="login-lang" onClick={() => void setLang(l.value)} lang={l.value}>
+                {l.value === 'en' ? 'English' : l.value === 'ar' ? 'العربية' : 'தமிழ்'}
+              </button>
+            ))}
+          </p>
         </form>
         <p className="login-legal">© {new Date().getFullYear()} TOPROCK GLOBAL · Cost Control</p>
       </main>

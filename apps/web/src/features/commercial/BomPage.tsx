@@ -111,8 +111,8 @@ export function BomPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-56 flex-1">
-              <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted" />
-              <Input className="pl-9" placeholder="Search items or materials…" aria-label="Search BOM" value={q} onChange={(e) => setQ(e.target.value)} />
+              <Search className="pointer-events-none absolute top-2.5 start-3 h-4 w-4 text-muted" />
+              <Input className="ps-9" placeholder="Search items or materials…" aria-label="Search BOM" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             {tab === 'summary' && <Select className="w-44" aria-label="Type" options={[{ value: '', label: 'All types' }, ...Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))]} value={kind} onChange={(e) => setKind(e.target.value)} />}
           </div>
@@ -125,7 +125,7 @@ export function BomPage() {
               <Card bodyClassName="p-0">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="bg-slate-50 text-left text-xs text-muted uppercase">
+                    <thead className="bg-slate-50 text-start text-xs text-muted uppercase">
                       <tr>{['Type', 'Description', 'Total qty', 'Unit', 'Rate', 'Amount', 'Used in'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
                     </thead>
                     <tbody className="divide-y divide-line">
@@ -136,10 +136,10 @@ export function BomPage() {
                             {s.description}
                             {s.material && <span className="block text-xs text-muted">{s.material.code} · {s.material.name}</span>}
                           </td>
-                          <td className="px-3 py-2 text-right font-medium whitespace-nowrap">{qtyText(s.totalQty)}</td>
+                          <td className="px-3 py-2 text-end font-medium whitespace-nowrap">{qtyText(s.totalQty)}</td>
                           <td className="px-3 py-2">{s.unit}</td>
-                          <td className="px-3 py-2 text-right whitespace-nowrap">{s.rate ? formatMoney(s.rate) : '—'}</td>
-                          <td className="px-3 py-2 text-right whitespace-nowrap">{s.amount ? formatMoney(s.amount) : '—'}</td>
+                          <td className="px-3 py-2 text-end whitespace-nowrap">{s.rate ? formatMoney(s.rate) : '—'}</td>
+                          <td className="px-3 py-2 text-end whitespace-nowrap">{s.amount ? formatMoney(s.amount) : '—'}</td>
                           <td className="px-3 py-2 text-xs text-muted">{s.usedIn.slice(0, 6).join(', ')}{s.usedIn.length > 6 ? ` +${s.usedIn.length - 6}` : ''}</td>
                         </tr>
                       ))}
@@ -183,7 +183,7 @@ function BomItemCard({ item, projectId, manage }: { item: BomItem; projectId: st
         )}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted uppercase">
+            <thead className="text-start text-xs text-muted uppercase">
               <tr>{['#', 'Type', 'Description', 'Qty', 'Wstg', 'T. qty', 'Unit', 'Rate', 'Amount', 'Remarks'].map((h) => <th key={h} className="px-2 py-1.5 font-semibold">{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -195,15 +195,15 @@ function BomItemCard({ item, projectId, manage }: { item: BomItem; projectId: st
                     {l.description}
                     {l.kind === 'MATERIAL' && <MaterialLink line={l} projectId={projectId} manage={manage} />}
                   </td>
-                  <td className="px-2 py-1.5 text-right">{qtyText(l.qty)}</td>
-                  <td className="px-2 py-1.5 text-right">{Number(l.wastagePct) ? `${(Number(l.wastagePct) * 100).toFixed(0)}%` : '—'}</td>
-                  <td className="px-2 py-1.5 text-right font-medium">{qtyText(l.totalQty)}</td>
+                  <td className="px-2 py-1.5 text-end">{qtyText(l.qty)}</td>
+                  <td className="px-2 py-1.5 text-end">{Number(l.wastagePct) ? `${(Number(l.wastagePct) * 100).toFixed(0)}%` : '—'}</td>
+                  <td className="px-2 py-1.5 text-end font-medium">{qtyText(l.totalQty)}</td>
                   <td className="px-2 py-1.5">{l.unit}</td>
                   <td className="px-2 py-1.5">
                     {manage ? <RateInput key={`${l.rate}`} line={l} projectId={projectId} /> : l.rate ? formatMoney(l.rate) : '—'}
                     {l.rate && l.rateSource && <span className="mt-0.5 block text-[11px] text-muted">{RATE_SOURCE[l.rateSource] ?? ''}</span>}
                   </td>
-                  <td className="px-2 py-1.5 text-right whitespace-nowrap">{l.amount ? formatMoney(l.amount) : '—'}</td>
+                  <td className="px-2 py-1.5 text-end whitespace-nowrap">{l.amount ? formatMoney(l.amount) : '—'}</td>
                   <td className="max-w-72 px-2 py-1.5 text-xs text-muted">{l.remarks}</td>
                 </tr>
               ))}
@@ -319,7 +319,7 @@ function RateInput({ line, projectId }: { line: BomLine; projectId: string }) {
   });
   return (
     <Input
-      className="h-8 w-24 text-right"
+      className="h-8 w-24 text-end"
       inputMode="decimal"
       aria-label={`Rate for ${line.description}`}
       placeholder="Rate"
@@ -392,7 +392,7 @@ function ImportBom({ projectId, existing }: { projectId: string; existing: numbe
             {s.material > 0 && <p className="text-muted">Material lines matched to the material list take that material's rate when the file has none (converted to the line's unit, e.g. ₹ per MT → ₹ per Kg). Lines not matched can be linked after import.</p>}
             {s.priced === 0 && <p className="text-muted">No rates in the file. Lines without a matching material can be priced on each line after import.</p>}
             {!!s.warnings.length && (
-              <ul className="list-disc pl-5 text-xs text-amber-800">
+              <ul className="list-disc ps-5 text-xs text-amber-800">
                 {s.warnings.map((w) => <li key={w}>{w}</li>)}
               </ul>
             )}

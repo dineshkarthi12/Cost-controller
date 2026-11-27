@@ -82,7 +82,7 @@ export function InventoryPage() {
       <Card bodyClassName="p-0">
         <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
           <div className="w-56"><RefSelect source="stores" value={store} onChange={setStore} placeholder="All stores" /></div>
-          {tab === 'balances' && <span className="ml-auto text-sm">Stock value <strong className="tabular-nums">{formatMoney(String(totalValue), cur)}</strong></span>}
+          {tab === 'balances' && <span className="ms-auto text-sm">Stock value <strong className="tabular-nums">{formatMoney(String(totalValue), cur)}</strong></span>}
         </div>
         <Tabs value={tab} onValueChange={setTab} tabs={[{ value: 'balances', label: 'Balances' }, { value: 'ledger', label: 'Stock ledger' }, { value: 'recon', label: 'Reconciliation' }]} className="px-4 pt-1">
           <TabPanel value="balances" className="py-3">

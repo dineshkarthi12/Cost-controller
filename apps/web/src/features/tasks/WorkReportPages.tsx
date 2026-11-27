@@ -208,7 +208,7 @@ function ReportEditor({ data }: { data: MeResponse }) {
 
       {!locked && (
         <div className="sticky bottom-16 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-line bg-white/95 p-3 shadow-sm md:bottom-2">
-          <span className={cx('mr-auto text-sm', hours > 24 ? 'text-red-600' : 'text-muted')}>{hours} h today</span>
+          <span className={cx('me-auto text-sm', hours > 24 ? 'text-red-600' : 'text-muted')}>{hours} h today</span>
           <Button variant="outline" loading={save.isPending && save.variables === false} onClick={() => save.mutate(false)}>Save draft</Button>
           <Button icon={<Send className="h-4 w-4" />} loading={save.isPending && save.variables === true} onClick={() => save.mutate(true)}>{report?.status === 'SUBMITTED' ? 'Update & resend' : 'Submit'}</Button>
         </div>
@@ -305,7 +305,7 @@ export function TeamWorkReportsPage() {
             <ul className="divide-y divide-line">
               {rows.map((r) => (
                 <li key={r.user.id}>
-                  <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-slate-50 disabled:cursor-default disabled:hover:bg-transparent" disabled={!r.report} onClick={() => r.report && setOpen(r.report.id)}>
+                  <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-start hover:bg-slate-50 disabled:cursor-default disabled:hover:bg-transparent" disabled={!r.report} onClick={() => r.report && setOpen(r.report.id)}>
                     <span>
                       <span className="font-medium">{r.user.name}</span>
                       <span className="block text-xs text-muted">{r.user.designation ?? ''}</span>
@@ -428,7 +428,7 @@ export function WorkReportSummaryPage() {
         <Card bodyClassName="p-0" subtitle={`${total} h in total`}>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs text-muted uppercase">
+              <thead className="bg-slate-50 text-start text-xs text-muted uppercase">
                 <tr>{['Name', 'Days', 'Hours', 'Avg / day', 'Main work', 'Main projects'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-line">

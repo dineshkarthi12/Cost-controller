@@ -126,16 +126,16 @@ function LinesEditor({ rows, setRows, readOnly, errors, unit }: { rows: Row[]; s
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <table className="w-full min-w-[1080px] text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted">
-              <th className="w-6 py-2 pr-2">#</th>
-              <th className="w-32 py-2 pr-2">Component</th>
-              <th className="w-56 py-2 pr-2">Material / labour norm</th>
-              <th className="py-2 pr-2">Description</th>
-              <th className="w-16 py-2 pr-2">Unit</th>
-              <th className="w-20 py-2 pr-2 text-right">Qty / {unit || 'unit'}</th>
-              <th className="w-16 py-2 pr-2 text-right">Waste %</th>
-              <th className="w-40 py-2 pr-2 text-right">Rate</th>
-              <th className="w-24 py-2 pr-2 text-right">Amount</th>
+            <tr className="border-b border-line text-start text-[11px] uppercase tracking-wide text-muted">
+              <th className="w-6 py-2 pe-2">#</th>
+              <th className="w-32 py-2 pe-2">Component</th>
+              <th className="w-56 py-2 pe-2">Material / labour norm</th>
+              <th className="py-2 pe-2">Description</th>
+              <th className="w-16 py-2 pe-2">Unit</th>
+              <th className="w-20 py-2 pe-2 text-end">Qty / {unit || 'unit'}</th>
+              <th className="w-16 py-2 pe-2 text-end">Waste %</th>
+              <th className="w-40 py-2 pe-2 text-end">Rate</th>
+              <th className="w-24 py-2 pe-2 text-end">Amount</th>
               {!readOnly && <th className="w-8" />}
             </tr>
           </thead>
@@ -146,11 +146,11 @@ function LinesEditor({ rows, setRows, readOnly, errors, unit }: { rows: Row[]; s
               const amt = amountOf(i);
               return (
                 <tr key={r.key} className={cx('border-b border-line/60 align-top', err && 'bg-amber-50')}>
-                  <td className="py-2 pr-2 text-xs text-muted">{i + 1}</td>
-                  <td className="py-1 pr-2">
+                  <td className="py-2 pe-2 text-xs text-muted">{i + 1}</td>
+                  <td className="py-1 pe-2">
                     <Select aria-label={`Component line ${i + 1}`} className="h-8 text-xs" options={COMPONENT_OPTIONS} value={r.component} disabled={readOnly} onChange={(ev) => set(r.key, { component: ev.target.value as RateComponent, ...(ev.target.value !== 'MATERIAL' ? { materialId: null, materialLabel: null } : {}), ...(ev.target.value !== 'LABOUR' ? { labourNormId: null, normLabel: null } : {}) })} />
                   </td>
-                  <td className="py-1 pr-2">
+                  <td className="py-1 pe-2">
                     {r.component === 'MATERIAL' ? (
                       <RefSelect source="materials" value={r.materialId} initialLabel={r.materialLabel} disabled={readOnly} placeholder="Material…" onChange={(v, o) => set(r.key, { materialId: v, materialLabel: o?.label ?? null, ...(v ? { rateSource: 'AUTO' as const, description: r.description || (o?.label.split(' — ')[1] ?? ''), unit: o?.extra?.unit ?? r.unit } : { rateSource: 'MANUAL' as const }) })} />
                     ) : r.component === 'LABOUR' ? (
@@ -159,14 +159,14 @@ function LinesEditor({ rows, setRows, readOnly, errors, unit }: { rows: Row[]; s
                       <span className="block py-2 text-xs text-muted">—</span>
                     )}
                   </td>
-                  <td className="py-1 pr-2">
+                  <td className="py-1 pe-2">
                     <Input aria-label={`Description line ${i + 1}`} className="h-8 px-2" value={r.description} disabled={readOnly} onChange={(ev) => set(r.key, { description: ev.target.value })} />
                     {err && <p className="mt-0.5 text-xs text-amber-700">{err}</p>}
                   </td>
-                  <td className="py-1 pr-2"><Input aria-label={`Unit line ${i + 1}`} className="h-8 px-2" value={r.unit} disabled={readOnly} onChange={(ev) => set(r.key, { unit: ev.target.value })} /></td>
-                  <td className="py-1 pr-2"><Input aria-label={`Quantity per unit line ${i + 1}`} inputMode="decimal" className="h-8 px-2 text-right tabular-nums" value={r.coefficient} disabled={readOnly} onChange={(ev) => set(r.key, { coefficient: num(ev.target.value) })} /></td>
-                  <td className="py-1 pr-2"><Input aria-label={`Wastage percent line ${i + 1}`} inputMode="decimal" className="h-8 px-2 text-right tabular-nums" value={r.wastage} disabled={readOnly} placeholder="0" onChange={(ev) => set(r.key, { wastage: num(ev.target.value) })} /></td>
-                  <td className="py-1 pr-2 text-right">
+                  <td className="py-1 pe-2"><Input aria-label={`Unit line ${i + 1}`} className="h-8 px-2" value={r.unit} disabled={readOnly} onChange={(ev) => set(r.key, { unit: ev.target.value })} /></td>
+                  <td className="py-1 pe-2"><Input aria-label={`Quantity per unit line ${i + 1}`} inputMode="decimal" className="h-8 px-2 text-end tabular-nums" value={r.coefficient} disabled={readOnly} onChange={(ev) => set(r.key, { coefficient: num(ev.target.value) })} /></td>
+                  <td className="py-1 pe-2"><Input aria-label={`Wastage percent line ${i + 1}`} inputMode="decimal" className="h-8 px-2 text-end tabular-nums" value={r.wastage} disabled={readOnly} placeholder="0" onChange={(ev) => set(r.key, { wastage: num(ev.target.value) })} /></td>
+                  <td className="py-1 pe-2 text-end">
                     {r.rateSource === 'AUTO' ? (
                       <div className="py-1">
                         <span className="font-medium tabular-nums">{e.rate ? formatMoney(e.rate) : '—'}</span>
@@ -175,12 +175,12 @@ function LinesEditor({ rows, setRows, readOnly, errors, unit }: { rows: Row[]; s
                       </div>
                     ) : (
                       <div>
-                        <Input aria-label={`Rate line ${i + 1}`} inputMode="decimal" className="h-8 px-2 text-right tabular-nums" value={r.rate} disabled={readOnly} onChange={(ev) => set(r.key, { rate: num(ev.target.value) })} />
+                        <Input aria-label={`Rate line ${i + 1}`} inputMode="decimal" className="h-8 px-2 text-end tabular-nums" value={r.rate} disabled={readOnly} onChange={(ev) => set(r.key, { rate: num(ev.target.value) })} />
                         {!readOnly && (r.materialId || r.labourNormId) && <button type="button" className="text-[11px] text-brand-700 underline" onClick={() => set(r.key, { rateSource: 'AUTO' })}>Use current rate</button>}
                       </div>
                     )}
                   </td>
-                  <td className="py-2 pr-2 text-right font-medium tabular-nums">{amt ? formatMoney(amt) : '—'}</td>
+                  <td className="py-2 pe-2 text-end font-medium tabular-nums">{amt ? formatMoney(amt) : '—'}</td>
                   {!readOnly && (
                     <td className="py-1"><Button size="sm" variant="ghost" className="text-red-600" aria-label={`Remove line ${i + 1}`} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}><Trash2 className="h-4 w-4" /></Button></td>
                   )}
@@ -297,15 +297,15 @@ export function RateAnalysisPage() {
           <Card bodyClassName="p-0">
             <div className="space-y-2 border-b border-line p-3">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-                <Input aria-label="Search BOQ items" className="pl-9" placeholder="Search item, description" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                <Input aria-label="Search BOQ items" className="ps-9" placeholder="Search item, description" value={search} onChange={(e) => setSearch(e.target.value)} />
               </div>
               <Select aria-label="Show" options={[{ value: 'ALL', label: 'All BOQ items' }, { value: 'ANALYSED', label: 'Analysed' }, { value: 'NOT_ANALYSED', label: 'Not analysed' }, { value: 'STALE', label: 'Rates out of date' }, { value: 'DIFFERS', label: 'BOQ rate ≠ analysis' }]} value={show} onChange={(e) => setShow(e.target.value)} />
             </div>
             <ul className="grid max-h-72 overflow-y-auto sm:grid-cols-2 2xl:block 2xl:max-h-[70vh] 2xl:divide-y 2xl:divide-line">
               {items.map((i) => (
                 <li key={i.id} className="border-b border-line 2xl:border-0">
-                  <button type="button" onClick={() => setParams({ item: i.id })} className={cx('w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50', selected === i.id && 'bg-brand-50 ring-1 ring-inset ring-brand-200')}>
+                  <button type="button" onClick={() => setParams({ item: i.id })} className={cx('w-full px-3 py-2.5 text-start text-sm hover:bg-slate-50', selected === i.id && 'bg-brand-50 ring-1 ring-inset ring-brand-200')}>
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-medium text-brand-700">{i.itemCode}</span>
                       <span className="flex items-center gap-1">
@@ -374,7 +374,7 @@ function ItemForm({ data, projectId, canManage, linkAllowed }: { data: ItemDetai
     >
       {stale.length > 0 && (
         <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          <TriangleAlert className="mr-1 inline h-4 w-4" />
+          <TriangleAlert className="me-1 inline h-4 w-4" />
           {stale.length} automatic rate(s) changed since this was saved ({stale.map((l) => `${l.description}: ${formatMoney(l.rate)} → ${formatMoney(l.currentRate!)}`).join('; ')}). {canManage && linkAllowed ? 'Save the sheet or use “Refresh rates” to apply.' : ''}
         </p>
       )}
@@ -439,13 +439,13 @@ function ApplyTemplateDialog({ projectId, item, linkAllowed, onClose, onDone }: 
       }
     >
       <div className="relative mb-3">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-        <Input aria-label="Search the library" className="pl-9" placeholder="PCC, plaster, brick…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+        <Input aria-label="Search the library" className="ps-9" placeholder="PCC, plaster, brick…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line">
         {(lib.data?.items ?? []).map((t) => (
           <li key={t.id}>
-            <button type="button" onClick={() => setPick(t.id)} className={cx('flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50', pick === t.id && 'bg-brand-50')}>
+            <button type="button" onClick={() => setPick(t.id)} className={cx('flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-sm hover:bg-slate-50', pick === t.id && 'bg-brand-50')}>
               <span><span className="font-medium">{t.code}</span> · {t.name}<span className="block text-xs text-muted">{t.category ?? '—'} · {t.lineCount} line(s)</span></span>
               <span className="whitespace-nowrap font-medium tabular-nums">{formatMoney(t.rate)} / {t.unit}</span>
             </button>
@@ -497,7 +497,7 @@ export function RateLibraryList() {
   if (!can('boq.view')) return <PermissionDenied />;
   const columns: Column<TemplateRow>[] = [
     { key: 'code', header: 'Code', cell: (t) => <span className="font-medium text-brand-700">{t.code}</span> },
-    { key: 'name', header: 'Rate', cell: (t) => <span>{t.name}{!t.isActive && <Badge className="ml-1">Inactive</Badge>}<span className="block text-xs text-muted">{t.category ?? '—'}</span></span> },
+    { key: 'name', header: 'Rate', cell: (t) => <span>{t.name}{!t.isActive && <Badge className="ms-1">Inactive</Badge>}<span className="block text-xs text-muted">{t.category ?? '—'}</span></span> },
     { key: 'unit', header: 'Unit', cell: (t) => t.unit },
     { key: 'mat', header: 'Material', align: 'right', cell: (t) => formatMoney(t.byComponent.MATERIAL ?? '0'), hideOnMobile: true },
     { key: 'lab', header: 'Labour', align: 'right', cell: (t) => formatMoney(t.byComponent.LABOUR ?? '0'), hideOnMobile: true },
@@ -511,8 +511,8 @@ export function RateLibraryList() {
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <Input aria-label="Search rates" className="pl-9" placeholder="Search code, name, category" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <Input aria-label="Search rates" className="ps-9" placeholder="Search code, name, category" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <Checkbox label="Show inactive" checked={all} onChange={(e) => setAll(e.target.checked)} />
         </div>
@@ -615,8 +615,8 @@ export function CurrentRatesPage() {
     <div>
       <PageHeader title="Current rates" subtitle="What automatic rate-analysis lines use today: the latest approved PO (net of discount), a quotation from a newer RFQ (lowest accepted), else the material’s standard rate. Labour = crew day cost ÷ output per day." />
       <div className="relative mb-3 max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-        <Input aria-label="Search rates" className="pl-9" placeholder="Search material or labour" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+        <Input aria-label="Search rates" className="ps-9" placeholder="Search material or labour" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="space-y-4">
         <Card title="Materials"><DataTable columns={mCols} rows={r.data?.materials} rowKey={(m) => m.materialId} loading={r.isLoading} error={r.error} dense /></Card>

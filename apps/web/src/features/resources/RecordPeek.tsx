@@ -112,8 +112,8 @@ export function RecordPeek({
           {title}
         </Link>
         {rec && 'status' in rec && <StatusBadge status={String(rec.status)} />}
-        <div className="ml-auto flex items-center gap-1 text-xs text-muted">
-          <span className="mr-1 tabular-nums">
+        <div className="ms-auto flex items-center gap-1 text-xs text-muted">
+          <span className="me-1 tabular-nums">
             {position.index + 1} of {position.total}
           </span>
           <button className="grid h-7 w-7 place-items-center rounded-lg border border-line hover:bg-slate-50 disabled:opacity-40" aria-label="Previous record" disabled={position.index <= 0} onClick={() => onStep(-1)}>
@@ -193,10 +193,10 @@ export function RecordPeek({
             {!!audit.data?.length && (
               <>
                 <h3 className="mb-2 mt-5 text-[11px] font-bold uppercase tracking-wider text-muted">Activity</h3>
-                <ol className="relative space-y-3 pl-5 before:absolute before:bottom-1 before:left-[5px] before:top-1 before:w-0.5 before:bg-[#e9edf3]">
+                <ol className="relative space-y-3 ps-5 before:absolute before:bottom-1 before:start-[5px] before:top-1 before:w-0.5 before:bg-[#e9edf3]">
                   {audit.data.slice(0, 6).map((a) => (
                     <li key={a.id} className="relative text-[13px]">
-                      <span className={cx('absolute -left-5 top-1 h-3 w-3 rounded-full border-2', /APPROV|CERTIF|POST/.test(a.action) ? 'border-emerald-500 bg-emerald-500' : 'border-slate-400 bg-white')} aria-hidden />
+                      <span className={cx('absolute -start-5 top-1 h-3 w-3 rounded-full border-2', /APPROV|CERTIF|POST/.test(a.action) ? 'border-emerald-500 bg-emerald-500' : 'border-slate-400 bg-white')} aria-hidden />
                       <span className="block">
                         {ACTION_LABEL[a.action] ?? humanize(a.action)} by {a.actorName}
                       </span>

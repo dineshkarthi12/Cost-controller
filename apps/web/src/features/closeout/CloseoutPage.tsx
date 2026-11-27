@@ -115,25 +115,25 @@ export function CloseoutPage() {
           <Card title="Final cost by category" bodyClassName="p-0">
             <div tabIndex={0} className="focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-surface-50 text-left text-xs text-muted">
+                <thead className="bg-surface-50 text-start text-xs text-muted">
                   <tr>
                     <th className="px-3 py-2">Category</th>
-                    <th className="px-3 py-2 text-right">Budget</th>
-                    <th className="px-3 py-2 text-right">Incurred</th>
-                    <th className="px-3 py-2 text-right">Committed</th>
-                    <th className="px-3 py-2 text-right">EAC</th>
-                    <th className="px-3 py-2 text-right">Variance</th>
+                    <th className="px-3 py-2 text-end">Budget</th>
+                    <th className="px-3 py-2 text-end">Incurred</th>
+                    <th className="px-3 py-2 text-end">Committed</th>
+                    <th className="px-3 py-2 text-end">EAC</th>
+                    <th className="px-3 py-2 text-end">Variance</th>
                   </tr>
                 </thead>
                 <tbody>
                   {byCategory.map(({ category, position: p }) => (
                     <tr key={category} className="border-t border-line">
                       <td className="px-3 py-1.5">{humanize(category)}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(p.approvedBudget, cur)}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(p.incurred, cur)}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(p.openCommitments, cur)}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(p.eac, cur)}</td>
-                      <td className={cx('px-3 py-1.5 text-right tabular-nums', Number(p.costVariance) < 0 && 'font-semibold text-red-600')}>{formatMoney(p.costVariance, cur)}</td>
+                      <td className="px-3 py-1.5 text-end tabular-nums">{formatMoney(p.approvedBudget, cur)}</td>
+                      <td className="px-3 py-1.5 text-end tabular-nums">{formatMoney(p.incurred, cur)}</td>
+                      <td className="px-3 py-1.5 text-end tabular-nums">{formatMoney(p.openCommitments, cur)}</td>
+                      <td className="px-3 py-1.5 text-end tabular-nums">{formatMoney(p.eac, cur)}</td>
+                      <td className={cx('px-3 py-1.5 text-end tabular-nums', Number(p.costVariance) < 0 && 'font-semibold text-red-600')}>{formatMoney(p.costVariance, cur)}</td>
                     </tr>
                   ))}
                 </tbody>

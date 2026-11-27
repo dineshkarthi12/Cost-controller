@@ -155,11 +155,11 @@ function RateUploadDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
           </div>
           <div className="max-h-[50vh] overflow-auto rounded-lg border border-line">
             <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-slate-50 text-left text-xs text-muted uppercase">
+              <thead className="sticky top-0 bg-slate-50 text-start text-xs text-muted uppercase">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Material</th>
-                  <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Now</th>
-                  <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">New</th>
+                  <th className="px-3 py-2 text-end font-semibold whitespace-nowrap">Now</th>
+                  <th className="px-3 py-2 text-end font-semibold whitespace-nowrap">New</th>
                   <th className="hidden px-3 py-2 font-semibold sm:table-cell">Status</th>
                 </tr>
               </thead>
@@ -180,11 +180,11 @@ function RateUploadDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
                           <Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge>
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap text-muted">
+                      <td className="px-3 py-2 text-end whitespace-nowrap text-muted">
                         {r.currentRate !== null ? formatMoney(r.currentRate) : '—'}
                         {r.currentRate === null && r.listRate !== null && <span className="block text-[11px]">list {formatMoney(r.listRate)}</span>}
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">
+                      <td className="px-3 py-2 text-end whitespace-nowrap">
                         {r.newRate !== null ? formatMoney(r.newRate) : '—'}
                         {ch !== null && checked(r) && <span className={cx('block text-[11px]', flag ? 'font-semibold text-amber-800' : 'text-muted')}>{`${ch > 0 ? '+' : ''}${(ch * 100).toFixed(1)}%`}</span>}
                       </td>

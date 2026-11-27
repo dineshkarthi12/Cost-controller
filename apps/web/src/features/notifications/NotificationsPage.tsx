@@ -53,7 +53,7 @@ export function NotificationsPage() {
                 {list.data?.items.map((n) => (
                   <li key={n.id}>
                     <button
-                      className={cx('flex w-full gap-3 px-2 py-3 text-left hover:bg-slate-50', !n.readAt && 'bg-brand-50/40')}
+                      className={cx('flex w-full gap-3 px-2 py-3 text-start hover:bg-slate-50', !n.readAt && 'bg-brand-50/40')}
                       onClick={() => {
                         if (!n.readAt) read.mutate(n.id);
                         if (n.projectId && n.projectId !== projectId) setProjectId(n.projectId);
@@ -79,7 +79,7 @@ export function NotificationsPage() {
             <p className="mb-3 text-sm text-muted">{emailStatus.data?.configured ? 'Ticked alerts are also sent to your email address.' : 'Email is not set up yet. Your email choices are saved and start working once an administrator sets up email.'}</p>
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-muted">
+                <tr className="text-start text-xs text-muted">
                   <th className="py-2">Alert</th>
                   <th className="py-2 text-center">In-app</th>
                   <th className="py-2 text-center">Email</th>

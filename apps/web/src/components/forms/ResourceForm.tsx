@@ -73,8 +73,8 @@ export function FieldInput({ f, value, onChange, error, label, refParams, onRefP
     case 'percent':
       return (
         <div className="relative">
-          <Input {...common} inputMode="decimal" className="num pr-7" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))} />
-          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">%</span>
+          <Input {...common} inputMode="decimal" className="num pe-7" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))} />
+          <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-sm text-muted">%</span>
         </div>
       );
     case 'date':
@@ -266,9 +266,9 @@ function LinesEditor({ f, form, errors, disabled, refParams, resourceKey }: { f:
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-semibold text-muted">
                 {tr(`${f.label} line ${idx + 1}`)}
-                {row._row !== undefined && <span className="ml-1 font-normal">(Excel row {String(row._row)})</span>}
-                {preview && <span className="ml-2 font-normal text-ink">≈ {preview}</span>}
-                {problems.length > 0 && <span className="ml-2 font-normal text-amber-800">{problems.join(' · ')}</span>}
+                {row._row !== undefined && <span className="ms-1 font-normal">(Excel row {String(row._row)})</span>}
+                {preview && <span className="ms-2 font-normal text-ink">≈ {preview}</span>}
+                {problems.length > 0 && <span className="ms-2 font-normal text-amber-800">{problems.join(' · ')}</span>}
               </span>
               {!disabled && fields.length > (f.required ? 1 : 0) && (
                 <button type="button" onClick={() => remove(idx)} className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50" aria-label={`Remove line ${idx + 1}`}>
@@ -539,7 +539,7 @@ export function ResourceForm({ def, mode, record, initial, draftKey, onSubmit, o
           <div>
             <p>{formError.message}</p>
             {formError.list && (
-              <ul className="mt-1 list-disc pl-5">
+              <ul className="mt-1 list-disc ps-5">
                 {formError.list.map((l) => (
                   <li key={l}>{l}</li>
                 ))}

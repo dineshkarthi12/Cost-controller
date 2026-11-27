@@ -142,7 +142,7 @@ export function AttendancePage() {
             <Select options={['DAY', 'NIGHT', 'GENERAL']} value={shift} onChange={(e) => { setShift(e.target.value); setEdits({}); }} />
           </Field>
           {editable && (
-            <div className="ml-auto flex gap-2">
+            <div className="ms-auto flex gap-2">
               <Button size="sm" variant="secondary" onClick={() => markAll('PRESENT')}>Mark unmarked present</Button>
             </div>
           )}
@@ -174,8 +174,8 @@ export function AttendancePage() {
                 ) : cur.status ? <StatusBadge status={cur.status} /> : '—';
               },
             },
-            { key: 'rh', header: 'Reg hrs', align: 'right', cell: (r) => (editable ? <Input aria-label={`Regular hours for ${r.worker.name}`} className="w-20 text-right" inputMode="decimal" value={current(r.worker.id).regularHours} onChange={(e) => set(r.worker.id, { regularHours: e.target.value })} /> : current(r.worker.id).regularHours) },
-            { key: 'ot', header: 'OT hrs', align: 'right', cell: (r) => (editable ? <Input aria-label={`Overtime hours for ${r.worker.name}`} className="w-20 text-right" inputMode="decimal" value={current(r.worker.id).overtimeHours} onChange={(e) => set(r.worker.id, { overtimeHours: e.target.value })} /> : current(r.worker.id).overtimeHours) },
+            { key: 'rh', header: 'Reg hrs', align: 'right', cell: (r) => (editable ? <Input aria-label={`Regular hours for ${r.worker.name}`} className="w-20 text-end" inputMode="decimal" value={current(r.worker.id).regularHours} onChange={(e) => set(r.worker.id, { regularHours: e.target.value })} /> : current(r.worker.id).regularHours) },
+            { key: 'ot', header: 'OT hrs', align: 'right', cell: (r) => (editable ? <Input aria-label={`Overtime hours for ${r.worker.name}`} className="w-20 text-end" inputMode="decimal" value={current(r.worker.id).overtimeHours} onChange={(e) => set(r.worker.id, { overtimeHours: e.target.value })} /> : current(r.worker.id).overtimeHours) },
             { key: 'n', header: 'Note', cell: (r) => (r.record?.correctionReason ? <span className="text-xs text-amber-700">Corrected: {r.record.correctionReason}</span> : r.record ? <span className="text-xs text-muted">Saved</span> : null), hideOnMobile: true },
           ]}
         />
@@ -445,7 +445,7 @@ export function SchedulePage() {
             <span className="flex items-center gap-1.5"><span className="inline-block h-1 w-5 rounded-sm bg-slate-500" /> Baseline</span>
             <span className="flex items-center gap-1.5"><Flag className="h-3.5 w-3.5 text-brand-600" /> Milestone</span>
             <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-0.5 bg-red-500" /> Today</span>
-            {undated > 0 && <span className="ml-auto">{undated} activity(ies) without planned dates are hidden</span>}
+            {undated > 0 && <span className="ms-auto">{undated} activity(ies) without planned dates are hidden</span>}
           </div>
           <div className="overflow-x-auto">
             <div className="min-w-[760px]">
@@ -453,7 +453,7 @@ export function SchedulePage() {
                 <div className="px-3 py-1.5 font-medium">Activity · float{c?.calendar ? ` (${c.calendar.unit})` : ''}</div>
                 <div className="relative h-7">
                   {months.filter((m) => m.show).map((m) => (
-                    <span key={m.t} className="absolute top-1.5 border-l border-line pl-1 whitespace-nowrap" style={{ left: pos(m.t) }}>
+                    <span key={m.t} className="absolute top-1.5 border-s border-line ps-1 whitespace-nowrap" style={{ left: pos(m.t) }}>
                       {m.label}
                     </span>
                   ))}
@@ -472,10 +472,10 @@ export function SchedulePage() {
                   <div key={a.id} className="grid grid-cols-[260px_1fr] border-b border-line last:border-0 hover:bg-surface-50">
                     <Link to={`/schedule/activities/${a.id}`} className="flex min-w-0 items-center gap-1.5 px-3 py-2 text-sm hover:underline">
                       <span className="truncate"><span className="font-medium text-navy-800">{a.code}</span> <span className="text-muted">{a.name}</span></span>
-                      {r?.critical ? <Badge tone="danger" className="ml-auto shrink-0">Critical</Badge> : float !== null && float !== undefined ? <span className="ml-auto shrink-0 text-[11px] text-muted">{float} d</span> : null}
+                      {r?.critical ? <Badge tone="danger" className="ms-auto shrink-0">Critical</Badge> : float !== null && float !== undefined ? <span className="ms-auto shrink-0 text-[11px] text-muted">{float} d</span> : null}
                     </Link>
                     <div className="relative h-10" title={`${a.name}: planned ${formatDate(a.plannedStart)} – ${formatDate(a.plannedFinish)}${r?.baselineFinish ? `; baseline ${formatDate(r.baselineStart)} – ${formatDate(r.baselineFinish)}` : ''}${r ? `; forecast ${formatDate(r.earlyStart)} – ${formatDate(r.earlyFinish)}; float ${r.totalFloat ?? '—'} ${c?.calendar?.unit ?? 'days'}` : ''}${r?.baselineVarianceDays ? `; ${slipText(r.baselineVarianceDays)} vs baseline` : ''}; ${num(a.percentComplete).toFixed(0)}% complete`}>
-                      {months.map((m) => <span key={m.t} className="absolute inset-y-0 border-l border-dashed" style={{ left: pos(m.t), borderColor: GRID }} />)}
+                      {months.map((m) => <span key={m.t} className="absolute inset-y-0 border-s border-dashed" style={{ left: pos(m.t), borderColor: GRID }} />)}
                       {a.isMilestone ? (
                         <Flag className="absolute top-2.5 h-4 w-4 -translate-x-1/2" style={{ left: pos(fs ?? pf), color: r?.critical ? CRITICAL : undefined }} aria-label={`Milestone ${formatDate(r?.earlyFinish ?? a.plannedFinish)}`} />
                       ) : (
@@ -584,7 +584,7 @@ function ImportScheduleButton() {
             </label>
             <div className="max-h-[45vh] overflow-auto rounded-lg border border-line">
               <table className="w-full text-xs">
-                <thead className="sticky top-0 bg-surface-50 text-left text-muted">
+                <thead className="sticky top-0 bg-surface-50 text-start text-muted">
                   <tr>{['Code', 'Activity', 'Planned', 'Actual', '%', ''].map((h) => <th key={h} className="px-2 py-1.5">{h}</th>)}</tr>
                 </thead>
                 <tbody>
@@ -592,13 +592,13 @@ function ImportScheduleButton() {
                     <tr key={a.code} className="border-t border-line">
                       <td className="px-2 py-1 font-medium whitespace-nowrap">{a.code}</td>
                       <td className="max-w-[260px] truncate px-2 py-1">
-                        {a.isMilestone && <Flag className="mr-1 inline h-3 w-3" />}
+                        {a.isMilestone && <Flag className="me-1 inline h-3 w-3" />}
                         {a.name}
                         {a.wbs && <span className="block truncate text-[11px] text-muted">{a.wbs}</span>}
                       </td>
                       <td className="px-2 py-1 whitespace-nowrap">{formatDate(a.plannedStart)} – {formatDate(a.plannedFinish)}</td>
                       <td className="px-2 py-1 whitespace-nowrap">{a.actualStart ? `${formatDate(a.actualStart)} – ${a.actualFinish ? formatDate(a.actualFinish) : '…'}` : '—'}</td>
-                      <td className="px-2 py-1 text-right">{a.percentComplete}</td>
+                      <td className="px-2 py-1 text-end">{a.percentComplete}</td>
                       <td className="px-2 py-1">{a.exists ? <Badge tone="neutral">update</Badge> : <Badge tone="success">new</Badge>}</td>
                     </tr>
                   ))}
@@ -663,7 +663,7 @@ function FromBoqButton() {
         description="One activity per BOQ item, linked to it with its unit, quantity, cost code and WBS, so progress entered on the activity moves the BOQ executed quantity. The activity ID is the BOQ item code (with B- in front when the code is only numbers, e.g. B-3.01). Add dates and links afterwards."
         footer={
           <>
-            <span className="mr-auto self-center text-sm text-muted">{picked.size ? `${picked.size} selected` : 'Nothing selected'}</span>
+            <span className="me-auto self-center text-sm text-muted">{picked.size ? `${picked.size} selected` : 'Nothing selected'}</span>
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button disabled={!picked.size} loading={create.isPending} onClick={() => create.mutate()}>Create {picked.size || ''} activit{picked.size === 1 ? 'y' : 'ies'}</Button>
           </>

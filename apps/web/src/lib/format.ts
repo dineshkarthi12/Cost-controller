@@ -1,4 +1,5 @@
 import { formatMoney, formatMoneyCompact, formatPct, formatQty, humanize } from '@toprock/shared';
+import { getLang } from './i18n';
 
 export { formatMoney, formatMoneyCompact, formatPct, formatQty, humanize };
 
@@ -14,7 +15,8 @@ export function formatDate(v: string | Date | null | undefined, opts: Intl.DateT
   if (!v) return '—';
   const d = typeof v === 'string' ? new Date(v.length === 10 ? v + 'T00:00:00Z' : v) : v;
   if (Number.isNaN(d.getTime())) return '—';
-  return new Intl.DateTimeFormat('en-IN', { ...opts, timeZone: v && typeof v === 'string' && v.length === 10 ? 'UTC' : undefined }).format(d);
+  // Arabic: Arabic month names with the usual 0–9 digits.
+  return new Intl.DateTimeFormat(getLang() === 'ar' ? 'ar-AE-u-nu-latn' : 'en-IN', { ...opts, timeZone: v && typeof v === 'string' && v.length === 10 ? 'UTC' : undefined }).format(d);
 }
 
 export function formatDateTime(v: string | Date | null | undefined) {

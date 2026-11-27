@@ -106,7 +106,7 @@ export function MaterialPresetDialog({ open, onOpenChange }: { open: boolean; on
       description="Tick the materials you use. Code, category, unit and specification are filled for you, and the indicative rate is offered as the standard rate: change it to your own rate here, or later on the Rates tab. Materials not in this list can still be added with “New”."
       footer={
         <>
-          <span className="mr-auto self-center text-sm text-muted">{count ? `${count} selected` : 'Nothing selected'}</span>
+          <span className="me-auto self-center text-sm text-muted">{count ? `${count} selected` : 'Nothing selected'}</span>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
@@ -118,8 +118,8 @@ export function MaterialPresetDialog({ open, onOpenChange }: { open: boolean; on
     >
       <div className="mb-3 flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-          <Input aria-label="Search the preset list" className="pl-9" placeholder="Search: cement, TMT 12, CPVC 20, MCB…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+          <Input aria-label="Search the preset list" className="ps-9" placeholder="Search: cement, TMT 12, CPVC 20, MCB…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <Select
           aria-label="Trade"

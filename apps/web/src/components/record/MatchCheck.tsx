@@ -101,7 +101,7 @@ export function MatchCheckView({ m, compact = false }: { m: MatchResult; compact
         <p className="mt-0.5 text-xs opacity-90">
           {m.approval.message} Tolerance: rate {pctText(m.tolerances.ratePct)}, quantity {pctText(m.tolerances.qtyPct)}.
           {m.status === 'DIFF' && m.mode === 'ENFORCE' && (
-            <span className="ml-1 inline-flex items-center gap-1">
+            <span className="ms-1 inline-flex items-center gap-1">
               <Paperclip className="h-3 w-3" />
               {m.attachments} attachment{m.attachments === 1 ? '' : 's'}
             </span>
@@ -111,27 +111,27 @@ export function MatchCheckView({ m, compact = false }: { m: MatchResult; compact
       {shown.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-sm">
-            <thead className="text-left text-xs text-muted">
+            <thead className="text-start text-xs text-muted">
               <tr>
-                <th className="py-1 pr-2">#</th>
-                <th className="py-1 pr-2">Material</th>
-                <th className="py-1 pr-2 text-right">Qty</th>
-                <th className="py-1 pr-2 text-right">Rate</th>
+                <th className="py-1 pe-2">#</th>
+                <th className="py-1 pe-2">Material</th>
+                <th className="py-1 pe-2 text-end">Qty</th>
+                <th className="py-1 pe-2 text-end">Rate</th>
                 <th className="py-1">Checks</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((l) => (
                 <tr key={l.lineNo} className="border-t border-line align-top">
-                  <td className="py-1.5 pr-2 text-muted">{l.lineNo}</td>
-                  <td className="py-1.5 pr-2">
+                  <td className="py-1.5 pe-2 text-muted">{l.lineNo}</td>
+                  <td className="py-1.5 pe-2">
                     <span className="font-medium text-navy-800">{l.material?.code ?? '—'}</span>
                     <span className="block text-xs text-muted">{l.material?.name ?? l.description}</span>
                   </td>
-                  <td className="py-1.5 pr-2 text-right tabular-nums whitespace-nowrap">
+                  <td className="py-1.5 pe-2 text-end tabular-nums whitespace-nowrap">
                     {formatQty(l.qty)} {l.unit}
                   </td>
-                  <td className="py-1.5 pr-2 text-right tabular-nums">{l.rate ?? '—'}</td>
+                  <td className="py-1.5 pe-2 text-end tabular-nums">{l.rate ?? '—'}</td>
                   <td className="py-1.5">
                     <ul className="space-y-0.5">
                       {l.checks

@@ -161,7 +161,7 @@ export function ImportDialog({ kind, open, onOpenChange }: { kind: ImportKind; o
           )}
           <div className="max-h-[45vh] overflow-auto rounded-lg border border-line">
             <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-surface-50 text-left text-muted">
+              <thead className="sticky top-0 bg-surface-50 text-start text-muted">
                 <tr>
                   <th className="px-2 py-1.5">Row</th>
                   {preview.fields.map((f) => <th key={f.key} className="px-2 py-1.5 whitespace-nowrap">{f.label}</th>)}

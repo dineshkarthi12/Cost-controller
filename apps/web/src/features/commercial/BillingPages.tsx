@@ -140,7 +140,7 @@ function CalcTable({ b, cur }: { b: { grossToDate: string; previousGross: string
         {rows.map(([l, v, strong]) => (
           <tr key={l} className={cx('border-t border-line', strong && 'font-semibold')}>
             <td className="py-1.5">{l}</td>
-            <td className="py-1.5 text-right tabular-nums">{formatMoney(v.replace('--', ''), cur)}</td>
+            <td className="py-1.5 text-end tabular-nums">{formatMoney(v.replace('--', ''), cur)}</td>
           </tr>
         ))}
       </tbody>
@@ -154,25 +154,25 @@ function LinesTable({ lines, cur }: { lines: BillLine[]; cur?: string }) {
       <table className="w-full text-sm">
         <thead className="bg-slate-50 text-xs text-muted">
           <tr>
-            <th className="px-3 py-2 text-left">Item</th>
-            <th className="px-3 py-2 text-right">Rate</th>
-            <th className="px-3 py-2 text-right">Previous</th>
-            <th className="px-3 py-2 text-right">This bill</th>
-            <th className="px-3 py-2 text-right">Cumulative</th>
-            <th className="px-3 py-2 text-right">This bill amount</th>
-            <th className="px-3 py-2 text-right">Cumulative amount</th>
+            <th className="px-3 py-2 text-start">Item</th>
+            <th className="px-3 py-2 text-end">Rate</th>
+            <th className="px-3 py-2 text-end">Previous</th>
+            <th className="px-3 py-2 text-end">This bill</th>
+            <th className="px-3 py-2 text-end">Cumulative</th>
+            <th className="px-3 py-2 text-end">This bill amount</th>
+            <th className="px-3 py-2 text-end">Cumulative amount</th>
           </tr>
         </thead>
         <tbody>
           {lines.map((l) => (
             <tr key={l.id} className="border-t border-line">
               <td className="px-3 py-2">{l.description}{l.measurementIds?.length ? <span className="block text-xs text-muted">{l.measurementIds.length} certified measurement(s)</span> : null}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.rate, cur)}/{l.unit}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatQty(l.previousQty, 3)}</td>
-              <td className="px-3 py-2 text-right tabular-nums font-medium">{formatQty(l.currentQty, 3)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatQty(l.cumulativeQty, 3)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.currentAmount, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.cumulativeAmount, cur)}</td>
+              <td className="px-3 py-2 text-end tabular-nums">{formatMoney(l.rate, cur)}/{l.unit}</td>
+              <td className="px-3 py-2 text-end tabular-nums">{formatQty(l.previousQty, 3)}</td>
+              <td className="px-3 py-2 text-end tabular-nums font-medium">{formatQty(l.currentQty, 3)}</td>
+              <td className="px-3 py-2 text-end tabular-nums">{formatQty(l.cumulativeQty, 3)}</td>
+              <td className="px-3 py-2 text-end tabular-nums">{formatMoney(l.currentAmount, cur)}</td>
+              <td className="px-3 py-2 text-end tabular-nums">{formatMoney(l.cumulativeAmount, cur)}</td>
             </tr>
           ))}
         </tbody>
@@ -391,7 +391,7 @@ function EInvoicePanel({ billId, canManage }: { billId: string; canManage: boole
         {d.issues.length ? (
           <div className="rounded-lg bg-amber-50 p-3 text-amber-900" role="status">
             <p className="font-medium">Before the portal accepts this e-invoice:</p>
-            <ul className="mt-1 list-disc pl-5">{d.issues.map((i) => <li key={i}>{i}</li>)}</ul>
+            <ul className="mt-1 list-disc ps-5">{d.issues.map((i) => <li key={i}>{i}</li>)}</ul>
           </div>
         ) : (
           <p className="rounded-lg bg-emerald-50 p-3 text-emerald-900">Ready: every field the portal needs is filled in.</p>

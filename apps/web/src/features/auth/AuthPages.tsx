@@ -260,7 +260,7 @@ function LanguageCard() {
   return (
     <Card title="Language" subtitle="Menus, Today, forms and buttons. Kept on this device.">
       <Field label="Screen language" htmlFor="lang">
-        <Select id="lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)} options={LANGS} />
+        <Select id="lang" value={lang} onChange={(e) => void setLang(e.target.value as Lang)} options={LANGS} />
       </Field>
     </Card>
   );

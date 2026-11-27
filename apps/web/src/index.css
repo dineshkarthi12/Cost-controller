@@ -31,6 +31,15 @@
     @apply outline-2 outline-offset-2 outline-brand-500;
   }
 
+  /* Arabic: Arabic letters in IBM Plex Sans Arabic (loaded with the language), Latin letters and digits as before. */
+  html[lang='ar'] {
+    --font-sans: 'IBM Plex Sans Arabic', 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  }
+  /* Right-to-left: arrows that mean "next", "back" or "open" point the other way. */
+  [dir='rtl'] :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-chevrons-right, .lucide-chevrons-left, .lucide-arrow-right, .lucide-arrow-left, .lucide-move-right, .lucide-undo-2, .lucide-redo-2, .lucide-log-out) {
+    scale: -1 1;
+  }
+
   /*
    * One table style for every screen ("calm table"): sentence-case grey headers on a light band,
    * numbers that never wrap, a soft row hover. Tables can still override any of this with utilities.
@@ -44,8 +53,8 @@
     text-transform: none;
     white-space: nowrap;
   }
-  #main table th.text-right,
-  #main table td.text-right {
+  #main table th.text-end,
+  #main table td.text-end {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -65,7 +74,7 @@
     @apply block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:bg-slate-50 disabled:text-slate-500;
   }
   .num {
-    @apply tabular-nums text-right;
+    @apply tabular-nums text-end;
   }
 
   /* ───────── Aurora glass (dashboard) ───────── */

@@ -141,7 +141,7 @@ const DateInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElem
         maxLength={10}
         size={10}
         value={draft}
-        className={cx('input pr-9 tabular-nums', (invalid || bad) && 'border-red-400 focus:border-red-500 focus:ring-red-100', className)}
+        className={cx('input pe-9 tabular-nums', (invalid || bad) && 'border-red-400 focus:border-red-500 focus:ring-red-100', className)}
         aria-invalid={invalid || bad || undefined}
         onChange={(e) => {
           const text = e.target.value.replace(/[^\d/.\-]/g, '');
@@ -164,7 +164,7 @@ const DateInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElem
         tabIndex={-1}
         disabled={disabled}
         aria-hidden="true"
-        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:bg-slate-100 hover:text-ink disabled:opacity-50"
+        className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:bg-slate-100 hover:text-ink disabled:opacity-50"
         onClick={() => {
           const el = picker.current;
           if (!el) return;
@@ -183,7 +183,7 @@ const DateInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElem
         type="date"
         tabIndex={-1}
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 right-0 h-px w-px opacity-0"
+        className="pointer-events-none absolute bottom-0 end-0 h-px w-px opacity-0"
         value={iso}
         min={min}
         max={max}
@@ -201,7 +201,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean; options: ReadonlyArray<string | { value: string; label: string }>; placeholder?: string }>(function Select({ className, invalid, options, placeholder, ...props }, ref) {
   const rest = useFieldName(props);
   return (
-    <select ref={ref} className={cx('input pr-8', invalid && 'border-red-400', className)} aria-invalid={invalid || undefined} {...rest}>
+    <select ref={ref} className={cx('input pe-8', invalid && 'border-red-400', className)} aria-invalid={invalid || undefined} {...rest}>
       {placeholder !== undefined && <option value="">{tr(placeholder)}</option>}
       {options.map((o) => {
         const v = typeof o === 'string' ? o : o.value;
@@ -231,7 +231,7 @@ export function Field({ label, htmlFor, error, help, required, children, classNa
     <div className={className}>
       <label id={labelId} htmlFor={htmlFor} className="label">
         {trNode(label)}
-        {required && <span className="ml-0.5 text-red-500">*</span>}
+        {required && <span className="ms-0.5 text-red-500">*</span>}
       </label>
       <FieldLabelContext.Provider value={htmlFor ? null : labelId}>{children}</FieldLabelContext.Provider>
       {help && !error && <p className="mt-1 text-xs text-muted">{help}</p>}
@@ -509,7 +509,7 @@ export function Tabs({ value, onValueChange, tabs, children, className }: { valu
         {tabs.map((t) => (
           <RTabs.Trigger key={t.value} value={t.value} {...(children ? {} : { 'aria-controls': undefined })} className="whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted hover:text-ink data-[state=active]:border-navy-800 data-[state=active]:text-navy-800">
             {trNode(t.label)}
-            {t.count !== undefined && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{t.count}</span>}
+            {t.count !== undefined && <span className="ms-1.5 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{t.count}</span>}
           </RTabs.Trigger>
         ))}
       </RTabs.List>

@@ -86,8 +86,8 @@ export function ReportsPage() {
         <Card bodyClassName="p-0" className={cx(selected && 'hidden lg:block')}>
           <div className="border-b border-line p-3">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted" />
-              <Input className="pl-8" placeholder="Find a report" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find a report" />
+              <Search className="pointer-events-none absolute top-2.5 start-2.5 h-4 w-4 text-muted" />
+              <Input className="ps-8" placeholder="Find a report" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find a report" />
             </div>
           </div>
           {catalog.isLoading ? (
@@ -100,7 +100,7 @@ export function ReportsPage() {
                 <div key={g} className="mb-2">
                   <p className="px-4 py-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{g}</p>
                   {items.map((r) => (
-                    <button key={r.key} type="button" onClick={() => setParams({ r: r.key })} className={cx('block w-full px-4 py-1.5 text-left text-sm hover:bg-surface-50', selected === r.key && 'bg-brand-50 font-medium text-navy-800')}>
+                    <button key={r.key} type="button" onClick={() => setParams({ r: r.key })} className={cx('block w-full px-4 py-1.5 text-start text-sm hover:bg-surface-50', selected === r.key && 'bg-brand-50 font-medium text-navy-800')}>
                       {r.title}
                     </button>
                   ))}
@@ -142,10 +142,10 @@ export function ReportsPage() {
                   <div tabIndex={0} className="focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 max-h-[70vh] overflow-auto">
                     <table className="w-full text-sm">
                       <caption className="sr-only">{def.title}</caption>
-                      <thead className="sticky top-0 z-10 bg-surface-50 text-left text-xs text-muted">
+                      <thead className="sticky top-0 z-10 bg-surface-50 text-start text-xs text-muted">
                         <tr>
                           {report.data.columns.map((c) => (
-                            <th key={c.key} scope="col" className={cx('px-3 py-2 font-medium whitespace-nowrap', numeric(c.type) && 'text-right')}>{c.label}</th>
+                            <th key={c.key} scope="col" className={cx('px-3 py-2 font-medium whitespace-nowrap', numeric(c.type) && 'text-end')}>{c.label}</th>
                           ))}
                         </tr>
                       </thead>
@@ -153,7 +153,7 @@ export function ReportsPage() {
                         {report.data.rows.map((r, i) => (
                           <tr key={i} className="border-t border-line hover:bg-surface-50">
                             {report.data!.columns.map((c) => (
-                              <td key={c.key} className={cx('px-3 py-1.5', numeric(c.type) && 'text-right tabular-nums whitespace-nowrap')}>{cell(r[c.key], c.type, cur)}</td>
+                              <td key={c.key} className={cx('px-3 py-1.5', numeric(c.type) && 'text-end tabular-nums whitespace-nowrap')}>{cell(r[c.key], c.type, cur)}</td>
                             ))}
                           </tr>
                         ))}
@@ -162,7 +162,7 @@ export function ReportsPage() {
                         <tfoot className="sticky bottom-0 bg-navy-50 font-semibold">
                           <tr className="border-t-2 border-navy-200">
                             {report.data.columns.map((c) => (
-                              <td key={c.key} className={cx('px-3 py-2', numeric(c.type) && 'text-right tabular-nums whitespace-nowrap')}>{report.data!.totals![c.key] !== undefined ? cell(report.data!.totals![c.key], c.type === 'status' ? 'text' : c.type, cur) : ''}</td>
+                              <td key={c.key} className={cx('px-3 py-2', numeric(c.type) && 'text-end tabular-nums whitespace-nowrap')}>{report.data!.totals![c.key] !== undefined ? cell(report.data!.totals![c.key], c.type === 'status' ? 'text' : c.type, cur) : ''}</td>
                             ))}
                           </tr>
                         </tfoot>

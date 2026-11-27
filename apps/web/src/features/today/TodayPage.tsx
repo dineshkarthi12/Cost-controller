@@ -129,7 +129,7 @@ function SectionCard({ s }: { s: Section }) {
       <ul className="divide-y divide-line">
         {s.items.map((i) => (
           <li key={i.id}>
-            <button type="button" disabled={!i.link} onClick={() => open(i)} className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-left', i.link ? 'hover:bg-slate-50' : 'cursor-default')}>
+            <button type="button" disabled={!i.link} onClick={() => open(i)} className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-start', i.link ? 'hover:bg-slate-50' : 'cursor-default')}>
               {i.overdue ? <AlertTriangle className="h-4 w-4 shrink-0 text-red-500" aria-label={tr('Late')} /> : <span className="h-4 w-4 shrink-0" />}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-ink">{tr(i.title)}</span>

@@ -93,7 +93,7 @@ function DueLabel({ t }: { t: Pick<Tender, 'status' | 'daysLeft' | 'dueDate' | '
   return (
     <span className="whitespace-nowrap">
       {date}
-      <span className={cx('ml-1 block text-xs', t.dueAlert === 'OVERDUE' ? 'font-semibold text-red-600' : t.dueAlert === 'DUE_SOON' ? 'font-semibold text-amber-700' : 'text-muted')}>{text}</span>
+      <span className={cx('ms-1 block text-xs', t.dueAlert === 'OVERDUE' ? 'font-semibold text-red-600' : t.dueAlert === 'DUE_SOON' ? 'font-semibold text-amber-700' : 'text-muted')}>{text}</span>
     </span>
   );
 }
@@ -141,8 +141,8 @@ export function TenderRegisterPage() {
         <Tabs value={status} onValueChange={setStatus} tabs={[{ value: 'ALL', label: 'All' }, ...TENDER_STATUS.map((x) => ({ value: x, label: TENDER_STATUS_LABEL[x] }))]} className="mb-3" />
         <FilterBar className="mb-3 border-b-0 p-0">
           <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <Input aria-label="Search tenders" className="pl-9" placeholder="Search name, number, client, location" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <Input aria-label="Search tenders" className="ps-9" placeholder="Search name, number, client, location" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <Select className="w-48" aria-label="Due" options={[{ value: '', label: 'Any due date' }, { value: 'week', label: 'Due within 7 days' }, { value: 'overdue', label: 'Overdue' }]} value={due} onChange={(e) => setDue(e.target.value)} />
           <Button variant={mine ? 'primary' : 'outline'} onClick={() => setMine(!mine)}>My tenders</Button>
@@ -342,16 +342,16 @@ export function TenderDetailPage() {
 
       {t.convertedAt && t.workspace && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
-          <span><CheckCircle2 className="mr-1 inline h-4 w-4" />Won and handed over: now project <strong>{t.workspace.code}</strong> ({humanize(t.workspace.status)}), contract value {formatMoney(t.workspace.contractValue)}, since {formatDate(t.convertedAt)}.</span>
+          <span><CheckCircle2 className="me-1 inline h-4 w-4" />Won and handed over: now project <strong>{t.workspace.code}</strong> ({humanize(t.workspace.status)}), contract value {formatMoney(t.workspace.contractValue)}, since {formatDate(t.convertedAt)}.</span>
           {t.canOpenWorkspace && <div className="flex gap-2">{can('budget.view') && <Button size="sm" variant="outline" onClick={() => openWorkspace('/budget')}>Budget</Button>}{can('project.view') && <Button size="sm" variant="outline" onClick={() => navigate(`/projects/${t.workspaceId}`)}>Open project</Button>}</div>}
         </div>
       )}
       {t.status === 'WON' && !t.convertedAt && (
-        <p className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"><Trophy className="mr-1 inline h-4 w-4" />Tender won. {can('project.manage') ? 'Convert it into a project: the BOQ, BOM, take-off, rate analysis and documents carry over, and the budget is built from the estimate.' : 'A project manager or director converts it into a project.'}</p>
+        <p className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"><Trophy className="me-1 inline h-4 w-4" />Tender won. {can('project.manage') ? 'Convert it into a project: the BOQ, BOM, take-off, rate analysis and documents carry over, and the budget is built from the estimate.' : 'A project manager or director converts it into a project.'}</p>
       )}
       {t.dueAlert && (
         <p className={cx('mb-4 rounded-lg border px-3 py-2 text-sm', t.dueAlert === 'OVERDUE' ? 'border-red-200 bg-red-50 text-red-800' : 'border-amber-200 bg-amber-50 text-amber-900')}>
-          <AlarmClock className="mr-1 inline h-4 w-4" />
+          <AlarmClock className="me-1 inline h-4 w-4" />
           {t.dueAlert === 'OVERDUE' ? `Submission was due ${formatDate(t.dueDate)} — ${-t.daysLeft} day(s) ago. Mark it submitted, or cancelled if it will not be bid.` : t.daysLeft === 0 ? `Submission is due today${t.dueTime ? ` at ${t.dueTime}` : ''}.` : `Submission is due in ${t.daysLeft} day(s), on ${formatDate(t.dueDate)}${t.dueTime ? ` at ${t.dueTime}` : ''}.`}
         </p>
       )}
@@ -376,9 +376,9 @@ export function TenderDetailPage() {
                   {t.submittedVersion ? (
                     <p>Submitted at <strong>v{t.submittedVersion.versionNo}</strong>{t.submittedVersion.label ? ` (${t.submittedVersion.label})` : ''}: {formatMoney(t.submittedVersion.grandTotal)}</p>
                   ) : t.estimateApproval.approvedVersion ? (
-                    <p className="text-emerald-700"><CheckCircle2 className="mr-1 inline h-4 w-4" />Approved: v{t.estimateApproval.approvedVersion.versionNo} — {formatMoney(t.estimateApproval.approvedVersion.grandTotal)}. Ready to submit.</p>
+                    <p className="text-emerald-700"><CheckCircle2 className="me-1 inline h-4 w-4" />Approved: v{t.estimateApproval.approvedVersion.versionNo} — {formatMoney(t.estimateApproval.approvedVersion.grandTotal)}. Ready to submit.</p>
                   ) : (
-                    <p className="text-amber-800"><AlarmClock className="mr-1 inline h-4 w-4" />No approved estimate yet{t.estimateApproval.needsApproval ? ': needed before the tender is submitted' : ''}.</p>
+                    <p className="text-amber-800"><AlarmClock className="me-1 inline h-4 w-4" />No approved estimate yet{t.estimateApproval.needsApproval ? ': needed before the tender is submitted' : ''}.</p>
                   )}
                   {t.estimateApproval.latestVersion && t.estimateApproval.latestVersion.id !== t.estimateApproval.approvedVersion?.id && (
                     <p className="text-muted">Latest: v{t.estimateApproval.latestVersion.versionNo} <StatusBadge status={t.estimateApproval.latestVersion.status} label={humanize(t.estimateApproval.latestVersion.status)} /> {formatMoney(t.estimateApproval.latestVersion.grandTotal)}</p>
@@ -430,7 +430,7 @@ export function TenderDetailPage() {
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="font-medium">
-                            {cur.docNo && <span className="mr-1 text-muted">{cur.docNo}</span>}
+                            {cur.docNo && <span className="me-1 text-muted">{cur.docNo}</span>}
                             {cur.title} <Badge tone="success">{cur.revision}</Badge> <Badge>{TENDER_DOC_CATEGORIES[cur.category]}</Badge>
                           </p>
                           <p className="text-xs text-muted">{cur.file.originalName} · {fileSize(cur.file.size)} · {cur.uploadedBy.name}, {formatDateTime(cur.createdAt)}{cur.remarks ? ` · ${cur.remarks}` : ''}</p>
@@ -444,7 +444,7 @@ export function TenderDetailPage() {
                       {revs.length > 1 && (
                         <details className="mt-1 text-xs">
                           <summary className="cursor-pointer text-muted">{revs.length - 1} earlier revision(s)</summary>
-                          <ul className="mt-1 space-y-1 pl-3">
+                          <ul className="mt-1 space-y-1 ps-3">
                             {revs.filter((r) => r.id !== cur.id).map((r) => (
                               <li key={r.id} className="flex flex-wrap items-center gap-2">
                                 <Badge>{r.revision}</Badge>

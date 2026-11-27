@@ -8,7 +8,7 @@
   --photo-left: 43vw;
   --fade: 260px;
   /* Eased (smootherstep) fade: no line where the fade starts or ends. */
-  --ease-mask: linear-gradient(90deg, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.009) calc(var(--fade) * 0.1), rgba(0, 0, 0, 0.058) calc(var(--fade) * 0.2), rgba(0, 0, 0, 0.163) calc(var(--fade) * 0.3), rgba(0, 0, 0, 0.317) calc(var(--fade) * 0.4), rgba(0, 0, 0, 0.5) calc(var(--fade) * 0.5), rgba(0, 0, 0, 0.683) calc(var(--fade) * 0.6), rgba(0, 0, 0, 0.837) calc(var(--fade) * 0.7), rgba(0, 0, 0, 0.942) calc(var(--fade) * 0.8), rgba(0, 0, 0, 0.991) calc(var(--fade) * 0.9), #000 var(--fade));
+  --ease-mask: linear-gradient(var(--mask-dir, 90deg), rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.009) calc(var(--fade) * 0.1), rgba(0, 0, 0, 0.058) calc(var(--fade) * 0.2), rgba(0, 0, 0, 0.163) calc(var(--fade) * 0.3), rgba(0, 0, 0, 0.317) calc(var(--fade) * 0.4), rgba(0, 0, 0, 0.5) calc(var(--fade) * 0.5), rgba(0, 0, 0, 0.683) calc(var(--fade) * 0.6), rgba(0, 0, 0, 0.837) calc(var(--fade) * 0.7), rgba(0, 0, 0, 0.942) calc(var(--fade) * 0.8), rgba(0, 0, 0, 0.991) calc(var(--fade) * 0.9), #000 var(--fade));
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -202,9 +202,14 @@
   width: 15px;
   height: 15px;
 }
+.login-langs {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
 .login-lang {
   display: block;
-  margin: 10px auto 0;
   padding: 4px 10px;
   border: 0;
   background: none;
@@ -283,6 +288,41 @@
   font-weight: 500;
 }
 
+/* Right-to-left (Arabic): the card on the right and the artwork on the left, fading the other way. */
+[dir='rtl'] .login-root {
+  --mask-dir: 270deg;
+}
+[dir='rtl'] .login-photo {
+  left: 0;
+  right: var(--photo-left);
+}
+[dir='rtl'] .login-photo::before {
+  background:
+    linear-gradient(0deg, rgba(7, 26, 62, 0.92) 0%, rgba(7, 26, 62, 0.55) 32%, rgba(7, 26, 62, 0.12) 62%, rgba(7, 26, 62, 0) 80%),
+    linear-gradient(90deg, rgba(7, 26, 62, 0.55) 0%, rgba(7, 26, 62, 0) 30%);
+}
+[dir='rtl'] .login-photo::after {
+  left: auto;
+  right: 0;
+  background: linear-gradient(270deg, rgba(226, 237, 251, 0.85) 0%, rgba(226, 237, 251, 0.6) 25%, rgba(226, 237, 251, 0.28) 55%, rgba(226, 237, 251, 0.08) 80%, rgba(226, 237, 251, 0) 100%);
+}
+[dir='rtl'] .login-arc {
+  left: auto;
+  right: -16vw;
+}
+[dir='rtl'] .login-panel {
+  left: auto;
+  right: 0;
+}
+[dir='rtl'] .login-legal {
+  left: auto;
+  right: clamp(24px, 6vw, 96px);
+}
+[dir='rtl'] .login-hero {
+  left: 5vw;
+  right: 57vw;
+}
+
 /*
  * Tablets, phones and phones in "desktop site" mode (about 980 px wide but very tall): the artwork is a banner
  * over the top half that fades into the panel, and the card is centred on the screen over the banner's edge,
@@ -295,8 +335,10 @@
     min-height: 100dvh;
     overflow-x: hidden;
   }
-  .login-photo {
+  .login-photo,
+  [dir='rtl'] .login-photo {
     left: 0;
+    right: 0;
     bottom: auto;
     height: max(300px, 50vh);
     height: max(300px, 50dvh);
@@ -315,7 +357,8 @@
   .login-hero {
     display: none;
   }
-  .login-panel {
+  .login-panel,
+  [dir='rtl'] .login-panel {
     position: relative;
     width: auto;
     min-height: 100vh;
@@ -333,7 +376,8 @@
   .login-card h1 {
     font-size: 26px;
   }
-  .login-legal {
+  .login-legal,
+  [dir='rtl'] .login-legal {
     left: 0;
     right: 0;
     bottom: 22px;

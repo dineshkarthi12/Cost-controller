@@ -180,7 +180,7 @@ export function TeamPage() {
               {RESPONSIBILITY_TEMPLATES.map((t) => (
                 <div key={t.role} className="card p-4">
                   <p className="font-semibold text-navy-800">{t.role}</p>
-                  <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm">{t.items.map((i) => <li key={i}>{i}</li>)}</ul>
+                  <ul className="mt-2 list-disc space-y-0.5 ps-5 text-sm">{t.items.map((i) => <li key={i}>{i}</li>)}</ul>
                 </div>
               ))}
             </div>

@@ -2,6 +2,8 @@
  * Tamil screen texts, keyed by the English text. Document short forms the site uses every day (DPR, MR, PO, GRN,
  * BOQ, RA bill…) stay in English, as they are written on site. Lookup ignores letter case.
  */
+import type { Dictionary } from './i18n';
+
 const T: Record<string, string> = {
   // ── Navigation: groups ──
   Overview: 'கண்ணோட்டம்',
@@ -331,7 +333,6 @@ const T: Record<string, string> = {
   'Cost code': 'செலவுக் குறியீடு',
   Supervisor: 'மேற்பார்வையாளர்',
   Cost: 'செலவு',
-  MR: 'MR (பொருள் கோரிக்கை)',
   'Department / requester area': 'துறை / கோருபவர் பகுதி',
   'Required by': 'தேவைப்படும் தேதி',
   Priority: 'முன்னுரிமை',
@@ -458,11 +459,18 @@ const T: Record<string, string> = {
   Other: 'மற்றவை',
 };
 
-const LOWER = new Map(Object.entries(T).map(([k, v]) => [k.toLowerCase(), v]));
+const patterns: Dictionary['patterns'] = [
+  [/^New (.+)$/, (m, w) => `புதிய ${w(m[1])}`],
+  [/^Save (.+) draft$/, (m, w) => `${w(m[1])} வரைவைச் சேமி`],
+  [/^Save (.+)$/, (m, w) => `${w(m[1])} சேமி`],
+  [/^Add (.+) line$/, (m, w) => `${w(m[1])} வரி சேர்`],
+  [/^(.+) line (\d+)$/, (m, w) => `${w(m[1])} வரி ${m[2]}`],
+  [/^Today's (.+)$/, (m, w) => `இன்றைய ${w(m[1])}`],
+  [/^Same as (.+)$/, (m) => `${m[1]} போல நிரப்பு`],
+  [/^(\d+) late$/, (m) => `${m[1]} தாமதம்`],
+  [/^and (\d+) more$/, (m) => `மேலும் ${m[1]}`],
+  [/^(\d+) things? to do$/, (m) => `${m[1]} வேலைகள் செய்ய வேண்டும்`],
+];
 
-export const TA: Record<string, string> = new Proxy(T, {
-  get(target, key) {
-    if (typeof key !== 'string') return undefined;
-    return target[key] ?? LOWER.get(key.toLowerCase());
-  },
-});
+const dictionary: Dictionary = { words: T, patterns };
+export default dictionary;

@@ -119,8 +119,8 @@ export function MaterialCostPage() {
           )}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-56 flex-1">
-              <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted" />
-              <Input className="pl-9" placeholder="Search materials…" aria-label="Search materials" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <Search className="pointer-events-none absolute top-2.5 start-3 h-4 w-4 text-muted" />
+              <Input className="ps-9" placeholder="Search materials…" aria-label="Search materials" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
             <Select className="w-48" aria-label="Category" options={categories.map((c) => ({ value: c, label: c }))} placeholder="All categories" value={category} onChange={(e) => setCategory(e.target.value)} />
             <Select
@@ -143,16 +143,16 @@ export function MaterialCostPage() {
                 <p className="font-medium text-ink">{r.name}</p>
                 <p className="text-xs text-muted">{r.code} · {r.unit} · {r.category}</p>
                 <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                  <dt className="text-muted">BOM need</dt><dd className="text-right">{q(r.requiredQty)}</dd>
-                  <dt className="text-muted">Ordered</dt><dd className="text-right">{q(r.orderedQty)}</dd>
-                  <dt className="text-muted">Received</dt><dd className="text-right">{q(r.receivedQty)}</dd>
-                  <dt className="text-muted">In stock</dt><dd className="text-right">{q(r.stockQty)}</dd>
-                  <dt className="text-muted">To order</dt><dd className="text-right font-medium">{q(r.toOrderQty)}</dd>
-                  {Number(r.beyondBomQty) > 0 && (<><dt className="text-amber-700">Ordered beyond BOM</dt><dd className="text-right text-amber-700">{formatQty(r.beyondBomQty, 2)}</dd></>)}
-                  <dt className="text-muted">Rate (last / avg)</dt><dd className="text-right">{m(r.lastPurchaseRate)} / {m(r.avgPurchaseRate)}</dd>
-                  <dt className="text-muted">BOM amount</dt><dd className="text-right">{m(r.bomAmount)}</dd>
-                  <dt className="text-muted">Projected</dt><dd className="text-right">{m(r.projectedCost)}</dd>
-                  <dt className="text-muted">Variance</dt><dd className={cx('text-right font-medium', r.variance && Number(r.variance) < 0 && 'text-red-600', r.variance && Number(r.variance) > 0 && 'text-emerald-700')}>{m(r.variance)}</dd>
+                  <dt className="text-muted">BOM need</dt><dd className="text-end">{q(r.requiredQty)}</dd>
+                  <dt className="text-muted">Ordered</dt><dd className="text-end">{q(r.orderedQty)}</dd>
+                  <dt className="text-muted">Received</dt><dd className="text-end">{q(r.receivedQty)}</dd>
+                  <dt className="text-muted">In stock</dt><dd className="text-end">{q(r.stockQty)}</dd>
+                  <dt className="text-muted">To order</dt><dd className="text-end font-medium">{q(r.toOrderQty)}</dd>
+                  {Number(r.beyondBomQty) > 0 && (<><dt className="text-amber-700">Ordered beyond BOM</dt><dd className="text-end text-amber-700">{formatQty(r.beyondBomQty, 2)}</dd></>)}
+                  <dt className="text-muted">Rate (last / avg)</dt><dd className="text-end">{m(r.lastPurchaseRate)} / {m(r.avgPurchaseRate)}</dd>
+                  <dt className="text-muted">BOM amount</dt><dd className="text-end">{m(r.bomAmount)}</dd>
+                  <dt className="text-muted">Projected</dt><dd className="text-end">{m(r.projectedCost)}</dd>
+                  <dt className="text-muted">Variance</dt><dd className={cx('text-end font-medium', r.variance && Number(r.variance) < 0 && 'text-red-600', r.variance && Number(r.variance) > 0 && 'text-emerald-700')}>{m(r.variance)}</dd>
                 </dl>
               </li>
             ))}
@@ -162,11 +162,11 @@ export function MaterialCostPage() {
           <Card bodyClassName="p-0" className="hidden sm:block">
             <div tabIndex={0} className="focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-left text-xs text-muted uppercase">
+                <thead className="bg-slate-50 text-start text-xs text-muted uppercase">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Material</th>
                     {['BOM need', 'Ordered', 'Received', 'Issued', 'In stock', 'To order', 'BOM rate', 'Std rate', 'Last PO rate', 'Avg PO rate', 'BOM amount', 'Ordered value', 'Projected', 'Variance'].map((h) => (
-                      <th key={h} className="px-3 py-2 text-right font-semibold whitespace-nowrap">{h}</th>
+                      <th key={h} className="px-3 py-2 text-end font-semibold whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -178,23 +178,23 @@ export function MaterialCostPage() {
                         <span className="block text-xs text-muted">{r.code} · {r.unit} · {r.category}</span>
                         {r.unitIssues > 0 && <span className="block text-xs text-amber-700">{r.unitIssues} line{r.unitIssues === 1 ? '' : 's'} in a unit that cannot be converted to {r.unit}</span>}
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{q(r.requiredQty)}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{q(r.orderedQty)}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{q(r.receivedQty)}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{q(r.issuedQty)}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{q(r.stockQty)}</td>
-                      <td className={cx('px-3 py-2 text-right whitespace-nowrap', Number(r.toOrderQty) > 0 && 'font-medium text-ink')}>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{q(r.requiredQty)}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{q(r.orderedQty)}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{q(r.receivedQty)}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{q(r.issuedQty)}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{q(r.stockQty)}</td>
+                      <td className={cx('px-3 py-2 text-end whitespace-nowrap', Number(r.toOrderQty) > 0 && 'font-medium text-ink')}>
                         {q(r.toOrderQty)}
                         {Number(r.beyondBomQty) > 0 && <span className="block text-[11px] text-amber-700">{formatQty(r.beyondBomQty, 2)} beyond BOM</span>}
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{m(r.bomRate)}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{m(r.standardRate)}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap" title={r.lastPurchaseRef ? `${r.lastPurchaseRef}, ${formatDate(r.lastPurchaseDate)}` : undefined}>{m(r.lastPurchaseRate)}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{m(r.avgPurchaseRate)}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{m(r.bomAmount)}{r.bomAmount && !r.bomFullyPriced && <span className="block text-[11px] text-amber-700">some lines unpriced</span>}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{Number(r.orderedValue) ? m(r.orderedValue) : '—'}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{m(r.projectedCost)}</td>
-                      <td className={cx('px-3 py-2 text-right font-medium whitespace-nowrap', r.variance && Number(r.variance) < 0 && 'text-red-600', r.variance && Number(r.variance) > 0 && 'text-emerald-700')}>{m(r.variance)}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{m(r.bomRate)}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{m(r.standardRate)}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap" title={r.lastPurchaseRef ? `${r.lastPurchaseRef}, ${formatDate(r.lastPurchaseDate)}` : undefined}>{m(r.lastPurchaseRate)}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{m(r.avgPurchaseRate)}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{m(r.bomAmount)}{r.bomAmount && !r.bomFullyPriced && <span className="block text-[11px] text-amber-700">some lines unpriced</span>}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{Number(r.orderedValue) ? m(r.orderedValue) : '—'}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{m(r.projectedCost)}</td>
+                      <td className={cx('px-3 py-2 text-end font-medium whitespace-nowrap', r.variance && Number(r.variance) < 0 && 'text-red-600', r.variance && Number(r.variance) > 0 && 'text-emerald-700')}>{m(r.variance)}</td>
                     </tr>
                   ))}
                 </tbody>

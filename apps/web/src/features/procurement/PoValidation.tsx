@@ -217,12 +217,12 @@ function QsLines({ d, onChanged, withActions }: { d: PoValidationData; onChanged
       <div className="overflow-x-auto rounded-lg border border-line">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs uppercase tracking-wide text-muted">
-            <tr className="text-left">
+            <tr className="text-start">
               <th className="px-3 py-2">MR / PR</th>
               <th className="px-3 py-2">Item</th>
-              <th className="px-3 py-2 text-right">Approved for PO</th>
-              <th className="px-3 py-2 text-right">On other POs</th>
-              <th className="px-3 py-2 text-right">On this PO</th>
+              <th className="px-3 py-2 text-end">Approved for PO</th>
+              <th className="px-3 py-2 text-end">On other POs</th>
+              <th className="px-3 py-2 text-end">On this PO</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
@@ -244,9 +244,9 @@ function QsLines({ d, onChanged, withActions }: { d: PoValidationData; onChanged
                     {l.mrQty !== null && l.mrQty !== l.approvedQty ? ` · MR qty ${formatQty(l.mrQty)}` : ''}
                   </span>
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums">{l.approvedQty !== null ? formatQty(l.approvedQty) : '—'}</td>
-                <td className="px-3 py-2 text-right tabular-nums" title={l.otherPos.join(', ')}>{Number(l.otherPoQty) ? formatQty(l.otherPoQty) : '—'}</td>
-                <td className="px-3 py-2 text-right font-semibold tabular-nums">{formatQty(l.poQty)}</td>
+                <td className="px-3 py-2 text-end tabular-nums">{l.approvedQty !== null ? formatQty(l.approvedQty) : '—'}</td>
+                <td className="px-3 py-2 text-end tabular-nums" title={l.otherPos.join(', ')}>{Number(l.otherPoQty) ? formatQty(l.otherPoQty) : '—'}</td>
+                <td className="px-3 py-2 text-end font-semibold tabular-nums">{formatQty(l.poQty)}</td>
                 <td className="px-3 py-2">
                   <span title={l.note}>
                     <Badge tone={LINE_BADGE[l.status].tone}>{LINE_BADGE[l.status].label}</Badge>
@@ -343,13 +343,13 @@ export function PoValidationPanel({ projectId, poId, onChanged }: { projectId: s
         <div className="overflow-x-auto rounded-lg border border-line">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-muted">
-              <tr className="text-left">
+              <tr className="text-start">
                 <th className="px-3 py-2">Project</th>
                 <th className="px-3 py-2">MR</th>
                 <th className="px-3 py-2">Item</th>
-                <th className="px-3 py-2 text-right">Qty</th>
-                <th className="px-3 py-2 text-right">Received</th>
-                <th className="px-3 py-2 text-right">Balance</th>
+                <th className="px-3 py-2 text-end">Qty</th>
+                <th className="px-3 py-2 text-end">Received</th>
+                <th className="px-3 py-2 text-end">Balance</th>
               </tr>
             </thead>
             <tbody>
@@ -358,9 +358,9 @@ export function PoValidationPanel({ projectId, poId, onChanged }: { projectId: s
                   <td className="px-3 py-2 font-mono text-xs">{s.project}</td>
                   <td className="px-3 py-2 font-mono text-xs">{s.mr ? <Link className="underline" to={`/procurement/mr/${s.mr.id}`}>{s.mr.number}</Link> : '—'}</td>
                   <td className="px-3 py-2">{s.description}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatQty(s.qty)} {s.unit}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatQty(s.received)}</td>
-                  <td className={cx('px-3 py-2 text-right tabular-nums', Number(s.balance) > 0 && 'font-medium')}>{formatQty(s.balance)}</td>
+                  <td className="px-3 py-2 text-end tabular-nums">{formatQty(s.qty)} {s.unit}</td>
+                  <td className="px-3 py-2 text-end tabular-nums">{formatQty(s.received)}</td>
+                  <td className={cx('px-3 py-2 text-end tabular-nums', Number(s.balance) > 0 && 'font-medium')}>{formatQty(s.balance)}</td>
                 </tr>
               ))}
             </tbody>

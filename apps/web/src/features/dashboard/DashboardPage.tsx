@@ -150,7 +150,7 @@ export function DashboardPage() {
             <summary className="flex cursor-pointer items-center gap-2 font-medium text-ink">
               <Info className="h-4 w-4" /> How these figures are calculated
             </summary>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
+            <ul className="mt-2 list-disc space-y-1 ps-5">
               {Object.values(d.basis).map((b) => (
                 <li key={b}>{b}</li>
               ))}
@@ -210,7 +210,7 @@ function CostSection({ d, k, money, inbox, onOpen }: { d: Dashboard; k: Dashboar
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
             <p className="text-3xl font-bold tracking-tight tabular-nums sm:text-[34px]">
               {money(incurred + committed)}
-              <span className="ml-1.5 text-sm font-semibold text-white/70">of {money(budget)}</span>
+              <span className="ms-1.5 text-sm font-semibold text-white/70">of {money(budget)}</span>
             </p>
             <BulletKey onColour />
           </div>
@@ -264,7 +264,7 @@ function CostSection({ d, k, money, inbox, onOpen }: { d: Dashboard; k: Dashboar
         <GlassCard tone="success" title="Progress" subtitle="vs planned today" icon={<House />} iconClass="text-emerald-700" badge={spi !== null ? <Pill tone={spi < 1 ? 'warn' : 'good'}>SPI {k.spi as string}</Pill> : undefined}>
           <p className="text-3xl font-bold tracking-tight tabular-nums sm:text-[34px]" title={evmHint || 'Weighted activity progress'}>
             {physical === null ? '—' : physical.toFixed(1)}
-            <span className="ml-1 text-sm font-semibold text-muted">% physical</span>
+            <span className="ms-1 text-sm font-semibold text-muted">% physical</span>
           </p>
           <div className="mt-auto space-y-2.5 pt-3">
             <Meter label="Physical" value={physical} planned={planned} barClass="bg-gradient-to-r from-[#1baf7a] to-[#2fc4a8]" />
@@ -303,11 +303,11 @@ function CostSection({ d, k, money, inbox, onOpen }: { d: Dashboard; k: Dashboar
                 <table className="w-full min-w-[560px] text-[12.5px]">
                   <thead>
                     <tr className="text-[11px] text-muted">
-                      <th className="w-32 pb-1 text-left font-medium">Category</th>
+                      <th className="w-32 pb-1 text-start font-medium">Category</th>
                       <th className="pb-1" aria-label="Chart" />
-                      <th className="w-24 pb-1 text-right font-medium">Budget</th>
-                      <th className="w-24 pb-1 text-right font-medium">Forecast</th>
-                      <th className="w-24 pb-1 text-right font-medium">Variance</th>
+                      <th className="w-24 pb-1 text-end font-medium">Budget</th>
+                      <th className="w-24 pb-1 text-end font-medium">Forecast</th>
+                      <th className="w-24 pb-1 text-end font-medium">Variance</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -315,13 +315,13 @@ function CostSection({ d, k, money, inbox, onOpen }: { d: Dashboard; k: Dashboar
                       const over = c.forecast > c.budget;
                       return (
                         <tr key={c.name} className="border-t border-dashed border-slate-200/80">
-                          <td className="truncate py-1.5 pr-3">{c.name}</td>
+                          <td className="truncate py-1.5 pe-3">{c.name}</td>
                           <td className="py-1.5">
                             <Bullet size="sm" incurred={c.actual} committed={c.committed} budget={c.budget} forecast={c.forecast} max={catMax} label={`${c.name}: incurred ${money(c.actual)}, committed ${money(c.committed)}, budget ${money(c.budget)}, forecast ${money(c.forecast)}`} />
                           </td>
-                          <td className="py-1.5 text-right tabular-nums text-muted">{money(c.budget)}</td>
-                          <td className="py-1.5 text-right font-semibold tabular-nums">{money(c.forecast)}</td>
-                          <td className={cx('py-1.5 text-right font-semibold tabular-nums', over ? 'text-red-700' : 'text-emerald-700')}>
+                          <td className="py-1.5 text-end tabular-nums text-muted">{money(c.budget)}</td>
+                          <td className="py-1.5 text-end font-semibold tabular-nums">{money(c.forecast)}</td>
+                          <td className={cx('py-1.5 text-end font-semibold tabular-nums', over ? 'text-red-700' : 'text-emerald-700')}>
                             {over ? '−' : '+'}
                             {money(Math.abs(c.budget - c.forecast))}
                           </td>
@@ -374,7 +374,7 @@ function CostSection({ d, k, money, inbox, onOpen }: { d: Dashboard; k: Dashboar
           icon={<CircleDollarSign />}
           iconClass="text-[#4b3cc0]"
           badge={
-            <span className="text-right leading-tight">
+            <span className="text-end leading-tight">
               <span className="block text-[10.5px] text-muted">Net (period)</span>
               <span className={cx('text-base font-bold tabular-nums', netCash < 0 && 'text-red-700')}>{money(netCash)}</span>
             </span>
@@ -481,14 +481,14 @@ function ApprovalsTile({ inbox, money, onOpen }: { inbox?: InboxItem[]; money: (
           <ul className="mt-2 divide-y divide-slate-200/70">
             {inbox.slice(0, 3).map((a) => (
               <li key={a.id}>
-                <button onClick={() => a.link && onOpen(a.link)} className="flex w-full items-center justify-between gap-3 py-1.5 text-left hover:opacity-80">
+                <button onClick={() => a.link && onOpen(a.link)} className="flex w-full items-center justify-between gap-3 py-1.5 text-start hover:opacity-80">
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-medium">{a.title}</span>
                     <span className="text-[11px] text-muted">
                       {a.currentStepName} · {relativeTime(a.submittedAt)}
                     </span>
                   </span>
-                  <span className="shrink-0 text-right text-xs">
+                  <span className="shrink-0 text-end text-xs">
                     {a.amount && <span className="block font-semibold tabular-nums">{money(a.amount)}</span>}
                     {a.overdue && <Badge tone="danger">Overdue</Badge>}
                   </span>
@@ -568,8 +568,8 @@ function OpsSection({ d, ops, money }: { d?: Dashboard; ops?: Ops; money: (v: un
                   <li key={c.name} className="flex items-center gap-2 text-xs">
                     <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: SERIES[i % SERIES.length] }} aria-hidden />
                     <span className="truncate text-muted">{c.name}</span>
-                    <span className="ml-auto font-semibold tabular-nums">{money(c.amount)}</span>
-                    <span className="w-11 text-right tabular-nums text-muted">{share(c.amount)}</span>
+                    <span className="ms-auto font-semibold tabular-nums">{money(c.amount)}</span>
+                    <span className="w-11 text-end tabular-nums text-muted">{share(c.amount)}</span>
                   </li>
                 ))}
               </ul>
@@ -742,7 +742,7 @@ function MilestoneTimeline({ ops, money, className }: { ops?: Ops; money: (v: un
                     <div className={cx('absolute top-1 h-3 rounded-full', late ? 'bg-red-200' : done ? 'bg-emerald-200' : 'bg-brand-100')} style={{ left: pos(Math.min(m.at, today.getTime())), width: `${(Math.abs(m.at - today.getTime()) / (end - start)) * 100}%` }} />
                     <div className={cx('absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border-2 border-white', late ? 'bg-red-500' : done ? 'bg-emerald-500' : 'bg-brand-600')} style={{ left: pos(m.at) }} />
                   </div>
-                  <span className="text-right text-[10.5px] tabular-nums text-muted">{m.pct.toFixed(0)}%</span>
+                  <span className="text-end text-[10.5px] tabular-nums text-muted">{m.pct.toFixed(0)}%</span>
                 </li>
               );
             })}

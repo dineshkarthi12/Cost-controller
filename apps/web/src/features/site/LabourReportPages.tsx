@@ -411,7 +411,7 @@ function useExcelReader(projectId: string, date: string, onRead: (drafts: Draft[
             {!!result.missingNorms.length && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 <p className="font-medium">{result.missingNorms.length} per-day norm(s) in the file are not in Labour norms yet:</p>
-                <ul className="mt-1 list-disc pl-5 text-xs">
+                <ul className="mt-1 list-disc ps-5 text-xs">
                   {result.missingNorms.map((n) => <li key={n.code}>{n.outputPerDay} {n.unit}/day for {n.masonsPerCrew} mason + {n.helpersPerCrew} helper (e.g. “{n.name}”)</li>)}
                 </ul>
                 <p className="mt-1 text-xs">Without them that work is saved but not measured.</p>
@@ -460,7 +460,7 @@ function useExcelReader(projectId: string, date: string, onRead: (drafts: Draft[
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-medium">
                         {sh.sheet}
-                        {sh.matchesProject ? <span className="ml-2 text-xs font-normal text-muted">matches this project</span> : elsewhere ? <span className="ml-2 text-xs font-normal text-muted">for {sh.project!.name}</span> : null}
+                        {sh.matchesProject ? <span className="ms-2 text-xs font-normal text-muted">matches this project</span> : elsewhere ? <span className="ms-2 text-xs font-normal text-muted">for {sh.project!.name}</span> : null}
                       </p>
                       <span className="text-xs text-muted">{days > 1 ? `${days} days: ${sh.dates.map((d) => formatDate(d.date, { day: '2-digit', month: 'short' })).join(', ')}` : `${sh.gangs.length} rows`}</span>
                     </div>
@@ -582,7 +582,7 @@ function ReportView({ report, projectId, manage, aiConfigured, onEdit, onDeleted
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          {report.status === 'COMPLETED' ? <Badge tone="success"><Sunset className="mr-1 inline h-3.5 w-3.5" />Evening measured</Badge> : <Badge tone="warning"><Sunrise className="mr-1 inline h-3.5 w-3.5" />Morning plan · evening update pending</Badge>}
+          {report.status === 'COMPLETED' ? <Badge tone="success"><Sunset className="me-1 inline h-3.5 w-3.5" />Evening measured</Badge> : <Badge tone="warning"><Sunrise className="me-1 inline h-3.5 w-3.5" />Morning plan · evening update pending</Badge>}
           <span className="text-xs text-muted">Rates: mason {formatMoney(report.masonRate)} · helper {formatMoney(report.helperRate)} per day</span>
         </div>
         {manage && (
@@ -632,7 +632,7 @@ function ReportView({ report, projectId, manage, aiConfigured, onEdit, onDeleted
         </div>
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs text-muted uppercase">
+            <thead className="bg-slate-50 text-start text-xs text-muted uppercase">
               <tr>
                 {['#', 'Work', 'Workers', 'Mason', 'Helper', 'Done', 'Norm / day', 'Output', 'Labour cost', 'Result', 'Profit / loss'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}
               </tr>
@@ -647,10 +647,10 @@ function ReportView({ report, projectId, manage, aiConfigured, onEdit, onDeleted
                   <td className="px-3 py-2 text-center">{g.helpers}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{g.doneQty ? doneText(g) : '—'}</td>
                   <td className="px-3 py-2 text-xs text-muted">{g.norm ? `${Number(g.norm.outputPerDay)} ${g.norm.unit} · ${g.norm.masonsPerCrew}M+${g.norm.helpersPerCrew}H` : '—'}</td>
-                  <td className="px-3 py-2 text-right">{pctText(g.outputPct)}</td>
-                  <td className="px-3 py-2 text-right whitespace-nowrap">{formatMoney(g.labourCost)}</td>
+                  <td className="px-3 py-2 text-end">{pctText(g.outputPct)}</td>
+                  <td className="px-3 py-2 text-end whitespace-nowrap">{formatMoney(g.labourCost)}</td>
                   <td className="px-3 py-2"><Badge tone={RESULT_TONE[g.result]}>{RESULT_LABEL[g.result]}</Badge></td>
-                  <td className={cx('px-3 py-2 text-right whitespace-nowrap', plTone(g.profitLoss))}>{g.result === 'NOT_MEASURED' ? '—' : plText(g.profitLoss)}</td>
+                  <td className={cx('px-3 py-2 text-end whitespace-nowrap', plTone(g.profitLoss))}>{g.result === 'NOT_MEASURED' ? '—' : plText(g.profitLoss)}</td>
                 </tr>
               ))}
             </tbody>
@@ -714,7 +714,7 @@ function ReportEditor({ projectId, date, report, stage, initial, photo, notes, f
             <h2 className="flex items-center gap-2 text-base font-semibold">{evening ? <Sunset className="h-5 w-5 text-amber-700" /> : <Sunrise className="h-5 w-5 text-amber-500" />}{evening ? 'Evening update' : 'Morning allocation'} · {formatDate(date)}</h2>
             <p className="text-sm text-muted">{evening ? 'For each gang, choose the norm and enter the quantity finished. Work that cannot be measured can stay without a quantity.' : 'One row per gang: what they will do and who is in it. Masons and helpers fill in automatically (1 mason, rest helpers); change them if needed.'}</p>
           </div>
-          <div className="text-right text-sm">
+          <div className="text-end text-sm">
             <p>{totals.masonDays} masons · {totals.helperDays} helpers · <strong>{formatMoney(totals.labourCost)}</strong></p>
             {evening && <p className={plTone(totals.profitLoss)}>{totals.result === 'NOT_MEASURED' ? 'Nothing measured yet' : `${pctText(totals.outputPct)} output · ${plText(totals.profitLoss)}`}</p>}
           </div>
@@ -914,7 +914,7 @@ export function LabourSummaryPage() {
             </div>
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-left text-xs text-muted uppercase">
+                <thead className="bg-slate-50 text-start text-xs text-muted uppercase">
                   <tr>{['Project', 'Date', 'Masons', 'Helpers', 'Labour cost', 'Work done (measured)', 'Output', 'Result', 'Profit / loss'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -924,11 +924,11 @@ export function LabourSummaryPage() {
                       <td className="px-3 py-2 whitespace-nowrap">{formatDate(r.date)}</td>
                       <td className="px-3 py-2 text-center">{r.masonDays}</td>
                       <td className="px-3 py-2 text-center">{r.helperDays}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{formatMoney(r.labourCost)}</td>
+                      <td className="px-3 py-2 text-end whitespace-nowrap">{formatMoney(r.labourCost)}</td>
                       <td className="px-3 py-2 text-xs">{Object.entries(r.workDone).map(([u, v]) => `${Number(v)} ${u}`).join(' · ') || '—'}</td>
-                      <td className="px-3 py-2 text-right">{pctText(r.outputPct)}</td>
+                      <td className="px-3 py-2 text-end">{pctText(r.outputPct)}</td>
                       <td className="px-3 py-2"><Badge tone={RESULT_TONE[r.result]}>{RESULT_LABEL[r.result]}</Badge></td>
-                      <td className={cx('px-3 py-2 text-right whitespace-nowrap', plTone(r.profitLoss))}>{r.result === 'NOT_MEASURED' ? '—' : plText(r.profitLoss)}</td>
+                      <td className={cx('px-3 py-2 text-end whitespace-nowrap', plTone(r.profitLoss))}>{r.result === 'NOT_MEASURED' ? '—' : plText(r.profitLoss)}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -119,10 +119,10 @@ export function ApprovalTimeline({ docType, entityId, onChanged }: { docType: st
               Submitted by {h.submittedBy} · {formatDateTime(h.submittedAt)}
             </span>
           </div>
-          <ol className="relative ml-2 space-y-3 border-l border-line pl-5">
+          <ol className="relative ms-2 space-y-3 border-s border-line ps-5">
             {h.actions.map((a) => (
               <li key={a.id} className="relative">
-                <span className="absolute -left-[29px] top-0.5 rounded-full bg-white p-0.5">{ACTION_ICON[a.action] ?? <CircleDot className="h-4 w-4 text-slate-500" />}</span>
+                <span className="absolute -start-[29px] top-0.5 rounded-full bg-white p-0.5">{ACTION_ICON[a.action] ?? <CircleDot className="h-4 w-4 text-slate-500" />}</span>
                 <p className="text-sm text-ink">
                   <span className="font-medium">{a.actorName}</span> {humanize(a.action).toLowerCase()}
                   {a.stepNo > 0 && <span className="text-muted"> · {h.steps.find((s) => s.stepNo === a.stepNo)?.name ?? `step ${a.stepNo}`}</span>}
@@ -199,7 +199,7 @@ export function CommentsPanel({ entityType, entityId }: { entityType: string; en
               </button>
             </Badge>
           ))}
-          <Button size="sm" className="ml-auto" disabled={!body.trim()} loading={post.isPending} onClick={() => post.mutate()}>
+          <Button size="sm" className="ms-auto" disabled={!body.trim()} loading={post.isPending} onClick={() => post.mutate()}>
             Post comment
           </Button>
         </div>
@@ -303,12 +303,12 @@ export function AuditTimeline({ entityType, entityId }: { entityType: string; en
           {a.after && a.before && Object.keys(a.after).length > 0 && (
             <details className="mt-1 text-xs">
               <summary className="cursor-pointer text-brand-600">Changed fields ({Object.keys(a.after).length})</summary>
-              <table className="mt-1 w-full text-left">
+              <table className="mt-1 w-full text-start">
                 <tbody>
                   {Object.keys(a.after).map((k) => (
                     <tr key={k} className="border-t border-line">
-                      <td className="py-1 pr-2 font-medium text-muted">{k}</td>
-                      <td className="py-1 pr-2 text-red-700 line-through">{JSON.stringify(a.before?.[k] ?? null)}</td>
+                      <td className="py-1 pe-2 font-medium text-muted">{k}</td>
+                      <td className="py-1 pe-2 text-red-700 line-through">{JSON.stringify(a.before?.[k] ?? null)}</td>
                       <td className="py-1 text-emerald-700">{JSON.stringify(a.after?.[k] ?? null)}</td>
                     </tr>
                   ))}

@@ -291,7 +291,7 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
             );
           })}
         {views.map((v) => (
-          <span key={v.name} className={cx(tabCls(v.query === currentQuery), 'pr-1')}>
+          <span key={v.name} className={cx(tabCls(v.query === currentQuery), 'pe-1')}>
             <button aria-pressed={v.query === currentQuery} onClick={() => setViewParams(new URLSearchParams(v.query), { replace: true })}>
               {v.name}
             </button>
@@ -329,9 +329,9 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
 
       <div className="flex flex-wrap items-center gap-2 border-b border-[#e9edf3] px-3 py-2.5">
         <form className="relative w-full sm:w-64" onSubmit={(e) => (e.preventDefault(), update({ q: search }))}>
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-          <Input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} onBlur={() => search !== state.q && update({ q: search })} placeholder="Search…" className="h-8 py-1 pl-8 pr-8 text-[13px]" aria-label={`Search ${lowerLabel(def.plural)}`} />
-          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2">
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <Input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} onBlur={() => search !== state.q && update({ q: search })} placeholder="Search…" className="h-8 py-1 ps-8 pe-8 text-[13px]" aria-label={`Search ${lowerLabel(def.plural)}`} />
+          <span className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2">
             <Kbd>/</Kbd>
           </span>
         </form>
@@ -382,7 +382,7 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
             </button>
           </span>
         ))}
-        <div className="ml-auto hidden items-center gap-2 md:flex">
+        <div className="ms-auto hidden items-center gap-2 md:flex">
           <button className={tbBtn} onClick={() => { const d = density === 'comfort' ? 'compact' : 'comfort'; setDensity(d); writeLs(DENSITY_KEY, d); }} aria-label={`Density: ${density === 'comfort' ? 'comfortable' : 'compact'}`}>
             <Rows3 className="h-3.5 w-3.5" /> {density === 'comfort' ? 'Density' : 'Compact'}
           </button>
@@ -437,7 +437,7 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
               <p className="truncate text-sm font-semibold text-navy-800">{renderValue(titleField, r, project?.currency)}</p>
               <p className="mt-0.5 truncate text-xs text-muted">{listFields.slice(1, 3).map((f) => (f.type === 'ref' ? r._labels?.[f.name] : f.type === 'date' ? formatDate(String(r[f.name] ?? '')) : f.type === 'boolean' ? (r[f.name] ? f.label : `Not ${lowerLabel(f.label)}`) : r[f.name] ? humanize(String(r[f.name])) : null)).filter(Boolean).join(' · ')}</p>
             </div>
-            <div className="shrink-0 text-right text-sm">
+            <div className="shrink-0 text-end text-sm">
               {headMoney && r[headMoney.name] != null && <p className="mb-0.5 font-semibold tabular-nums">{formatMoneyShort(String(r[headMoney.name]), project?.currency)}</p>}
               {hasDue && isOverdue(r) ? <p className="text-xs font-semibold text-red-600">{overdueText(r)}</p> : 'status' in r ? <StatusBadge status={String(r.status)} quiet /> : null}
             </div>
@@ -465,7 +465,7 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
               Overdue <b className="tabular-nums text-red-600">{formatMoneyShort(sumOf(overdue), project?.currency)}</b>
             </span>
           )}
-          <span className="ml-auto hidden items-center gap-1 lg:flex">
+          <span className="ms-auto hidden items-center gap-1 lg:flex">
             <Kbd>↑</Kbd> <Kbd>↓</Kbd> move · <Kbd>Space</Kbd> select · <Kbd>Enter</Kbd> open
           </span>
         </div>
@@ -478,7 +478,7 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
           onPage={(p) => update({ page: p })}
           extra={
             <Select
-              className="h-8 w-auto py-1 pr-8 text-xs"
+              className="h-8 w-auto py-1 pe-8 text-xs"
               aria-label="Rows per page"
               options={[...new Set([25, 50, 100, 500, def.pageSize ?? 25])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: `${n} / page` })).concat([{ value: '1000', label: 'Show all' }])}
               value={String(state.pageSize)}
@@ -489,7 +489,7 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
       )}
 
       {selectedRows.length > 0 && (
-        <div className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 lg:bottom-20 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0f172a] py-2 pl-3.5 pr-2 text-[12.5px] text-white shadow-[0_14px_30px_-10px_rgba(15,23,42,0.55)]" role="toolbar" aria-label="Bulk actions">
+        <div className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 lg:bottom-20 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0f172a] py-2 ps-3.5 pe-2 text-[12.5px] text-white shadow-[0_14px_30px_-10px_rgba(15,23,42,0.55)]" role="toolbar" aria-label="Bulk actions">
           <span>
             {selectedRows.length} selected{headMoney ? <> · <b className="tabular-nums">{formatMoneyShort(sumOf(selectedRows), project?.currency)}</b></> : null}
           </span>
@@ -731,9 +731,9 @@ export function LinesTable({ field, rows, currency }: { field: FieldDef; rows: R
       <table className="w-full text-sm">
         <thead className="bg-slate-50">
           <tr>
-            <th className="px-3 py-2 text-left text-xs font-semibold text-muted">#</th>
+            <th className="px-3 py-2 text-start text-xs font-semibold text-muted">#</th>
             {cols.map((c) => (
-              <th key={c.name} className={cx('whitespace-nowrap px-3 py-2 text-xs font-semibold text-muted', ['money', 'decimal', 'int', 'percent'].includes(c.type) ? 'text-right' : 'text-left')}>
+              <th key={c.name} className={cx('whitespace-nowrap px-3 py-2 text-xs font-semibold text-muted', ['money', 'decimal', 'int', 'percent'].includes(c.type) ? 'text-end' : 'text-start')}>
                 {c.label}
               </th>
             ))}
@@ -744,7 +744,7 @@ export function LinesTable({ field, rows, currency }: { field: FieldDef; rows: R
             <tr key={r.id ?? i} className="border-t border-line">
               <td className="px-3 py-2 text-muted">{i + 1}</td>
               {cols.map((c) => (
-                <td key={c.name} className={cx('px-3 py-2', ['money', 'decimal', 'int', 'percent'].includes(c.type) && 'text-right tabular-nums')}>
+                <td key={c.name} className={cx('px-3 py-2', ['money', 'decimal', 'int', 'percent'].includes(c.type) && 'text-end tabular-nums')}>
                   {renderValue(c, r, currency)}
                 </td>
               ))}

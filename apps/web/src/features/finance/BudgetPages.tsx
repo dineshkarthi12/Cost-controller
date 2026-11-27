@@ -149,12 +149,12 @@ function FillFromBom({ projectId, currency, onApply }: { projectId: string; curr
             )}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted uppercase">
+                <thead className="text-start text-xs text-muted uppercase">
                   <tr>
                     <th className="px-2 py-1.5 font-semibold">Cost code</th>
-                    <th className="px-2 py-1.5 text-right font-semibold">Current</th>
-                    <th className="px-2 py-1.5 text-right font-semibold">From BOM</th>
-                    <th className="px-2 py-1.5 text-right font-semibold">New budget</th>
+                    <th className="px-2 py-1.5 text-end font-semibold">Current</th>
+                    <th className="px-2 py-1.5 text-end font-semibold">From BOM</th>
+                    <th className="px-2 py-1.5 text-end font-semibold">New budget</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -168,9 +168,9 @@ function FillFromBom({ projectId, currency, onApply }: { projectId: string; curr
                           {r.unpricedLines ? ` · ${r.unpricedLines} unpriced` : ''}
                         </span>
                       </td>
-                      <td className="px-2 py-1.5 text-right tabular-nums">{formatMoney(r.currentBudget, currency)}</td>
-                      <td className="px-2 py-1.5 text-right tabular-nums">{formatMoney(r.bom.toFixed(2), currency)}</td>
-                      <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{formatMoney(r.next.toFixed(2), currency)}</td>
+                      <td className="px-2 py-1.5 text-end tabular-nums">{formatMoney(r.currentBudget, currency)}</td>
+                      <td className="px-2 py-1.5 text-end tabular-nums">{formatMoney(r.bom.toFixed(2), currency)}</td>
+                      <td className="px-2 py-1.5 text-end font-semibold tabular-nums">{formatMoney(r.next.toFixed(2), currency)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -276,14 +276,14 @@ export function BudgetPage() {
           footer={
             <tr className="bg-slate-50 font-semibold">
               <td className="px-3 py-2" colSpan={2}>Total</td>
-              <td className="px-3 py-2 text-right tabular-nums">{inLakh(editing ? String(draftTotal) : t.originalBudget, cur)}</td>
-              <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{inLakh(t.contingency, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{inLakh(t.approvedBudget, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{inLakh(t.incurred, cur)}</td>
-              <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{inLakh(t.openCommitments, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{inLakh(t.remainingBudget, cur)}</td>
+              <td className="px-3 py-2 text-end tabular-nums">{inLakh(editing ? String(draftTotal) : t.originalBudget, cur)}</td>
+              <td className="hidden px-3 py-2 text-end tabular-nums md:table-cell">{inLakh(t.contingency, cur)}</td>
+              <td className="px-3 py-2 text-end tabular-nums">{inLakh(t.approvedBudget, cur)}</td>
+              <td className="px-3 py-2 text-end tabular-nums">{inLakh(t.incurred, cur)}</td>
+              <td className="hidden px-3 py-2 text-end tabular-nums md:table-cell">{inLakh(t.openCommitments, cur)}</td>
+              <td className="px-3 py-2 text-end tabular-nums">{inLakh(t.remainingBudget, cur)}</td>
               <td className="hidden px-3 py-2 md:table-cell" />
-              <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{inLakh(t.eac, cur)}</td>
+              <td className="hidden px-3 py-2 text-end tabular-nums md:table-cell">{inLakh(t.eac, cur)}</td>
               <td className="px-3 py-2"><StatusBadge status={t.alert} /></td>
             </tr>
           }
@@ -319,7 +319,7 @@ interface ForecastResp extends BudgetResp {
 
 export function ForecastPage() {
   const projectId = useProjectId();
-  const { can } = useAuth();
+  const { can, project } = useAuth();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['p', 'forecast', projectId], queryFn: () => api.get<ForecastResp>(`/projects/${projectId}/forecast`) });
   const [edit, setEdit] = useState<{ row: Row; method: string; etc: string; assumptions: string } | null>(null);
@@ -331,7 +331,8 @@ export function ForecastPage() {
   if (!can('forecast.view')) return <PermissionDenied />;
   if (q.error) return <ErrorState error={q.error} />;
   if (!q.data) return <LoadingBlock rows={8} />;
-  const { total: t, evm, currency: cur } = q.data;
+  const { total: t, evm } = q.data;
+  const cur = q.data.currency ?? project?.currency ?? 'INR'; // the forecast endpoint does not send the currency
   return (
     <>
       <PageHeader title="Cost forecasting" subtitle={`ETC = open commitments + forecast uncommitted cost. EAC = cost incurred + ETC. Entries are recorded for period ${q.data.currentPeriod} and kept as history.`} />
@@ -360,7 +361,7 @@ export function ForecastPage() {
               { key: 'unc', header: 'Uncommitted ETC', align: 'right', cell: (r) => lakh(r.position.uncommittedEtc, cur) },
               { key: 'eac', header: 'EAC', align: 'right', cell: (r) => lakh(r.position.eac, cur) },
               { key: 'cv', header: 'Variance', align: 'right', cell: (r) => <span className={cx(Number(r.position.costVariance) < 0 && 'font-semibold text-red-600')}>{lakh(r.position.costVariance, cur)}</span> },
-              { key: 'm', header: 'Method', cell: (r) => <span title={r.forecastAssumptions ?? undefined}><Badge tone={r.position.forecastMethod === 'MANUAL' ? 'primary' : 'neutral'}>{r.position.forecastMethod === 'MANUAL' ? 'Manual' : 'Remaining budget'}</Badge>{r.forecastPeriod && <span className="ml-1 text-xs text-muted">{r.forecastPeriod}</span>}</span> },
+              { key: 'm', header: 'Method', cell: (r) => <span title={r.forecastAssumptions ?? undefined}><Badge tone={r.position.forecastMethod === 'MANUAL' ? 'primary' : 'neutral'}>{r.position.forecastMethod === 'MANUAL' ? 'Manual' : 'Remaining budget'}</Badge>{r.forecastPeriod && <span className="ms-1 text-xs text-muted">{r.forecastPeriod}</span>}</span> },
             ]}
           />
         </Card>
@@ -519,7 +520,7 @@ export function LedgerPage() {
           <Select className="w-44" aria-label="Kind" options={['ACTUAL', 'ACCRUAL', 'COMMITMENT']} placeholder="All kinds" value={filters.kind} onChange={(e) => set('kind', e.target.value)} />
           <Select className="w-52" aria-label="Source" options={['PO', 'GRN', 'SUPPLIER_INVOICE', 'SUBCONTRACT', 'CONTRACTOR_BILL', 'EXPENSE', 'MPR', 'EQUIPMENT_LOG']} placeholder="All sources" value={filters.sourceType} onChange={(e) => set('sourceType', e.target.value)} />
           {q.data && (
-            <div className="ml-auto flex flex-wrap gap-2 text-xs">
+            <div className="ms-auto flex flex-wrap gap-2 text-xs">
               {Object.entries(q.data.totals).map(([k, v]) => <Badge key={k}>{humanize(k)}: {formatMoneyCompact(v, cur)}</Badge>)}
             </div>
           )}
@@ -581,22 +582,22 @@ function BudgetFromBoqDialog({ projectId, onClose }: { projectId: string; onClos
     >
       {!p ? <LoadingBlock rows={5} /> : (
         <div className="space-y-3">
-          {p.warnings.map((w) => <p key={w} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"><TriangleAlert className="mr-1 inline h-4 w-4" />{w}</p>)}
+          {p.warnings.map((w) => <p key={w} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"><TriangleAlert className="me-1 inline h-4 w-4" />{w}</p>)}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
-              <thead><tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted"><th className="py-2">Cost code</th><th className="py-2 text-right">Items</th><th className="py-2 text-right">Direct cost</th><th className="py-2 text-right">Contingency ({pct(p.markups.contingencyPct)})</th><th className="py-2 text-right">Overhead ({pct(p.markups.overheadPct)})</th><th className="py-2 text-right">Budget</th></tr></thead>
+              <thead><tr className="border-b border-line text-start text-[11px] uppercase tracking-wide text-muted"><th className="py-2">Cost code</th><th className="py-2 text-end">Items</th><th className="py-2 text-end">Direct cost</th><th className="py-2 text-end">Contingency ({pct(p.markups.contingencyPct)})</th><th className="py-2 text-end">Overhead ({pct(p.markups.overheadPct)})</th><th className="py-2 text-end">Budget</th></tr></thead>
               <tbody>
                 {p.lines.map((l) => (
                   <tr key={l.code} className="border-b border-line/60">
-                    <td className="py-1.5"><span className="font-medium">{l.code}</span> {l.name}{!l.costCodeId && <Badge tone="warning" className="ml-1">new</Badge>}</td>
-                    <td className="py-1.5 text-right">{l.items || '—'}</td>
-                    <td className="py-1.5 text-right tabular-nums">{formatMoney(l.direct)}</td>
-                    <td className="py-1.5 text-right tabular-nums">{formatMoney(l.contingency)}</td>
-                    <td className="py-1.5 text-right tabular-nums">{formatMoney(l.overhead)}</td>
-                    <td className="py-1.5 text-right font-medium tabular-nums">{formatMoney(l.total)}</td>
+                    <td className="py-1.5"><span className="font-medium">{l.code}</span> {l.name}{!l.costCodeId && <Badge tone="warning" className="ms-1">new</Badge>}</td>
+                    <td className="py-1.5 text-end">{l.items || '—'}</td>
+                    <td className="py-1.5 text-end tabular-nums">{formatMoney(l.direct)}</td>
+                    <td className="py-1.5 text-end tabular-nums">{formatMoney(l.contingency)}</td>
+                    <td className="py-1.5 text-end tabular-nums">{formatMoney(l.overhead)}</td>
+                    <td className="py-1.5 text-end font-medium tabular-nums">{formatMoney(l.total)}</td>
                   </tr>
                 ))}
-                <tr className="font-semibold"><td className="py-2">Total</td><td className="py-2 text-right">{p.items}</td><td className="py-2 text-right tabular-nums">{formatMoney(p.totals.direct)}</td><td className="py-2 text-right tabular-nums">{formatMoney(p.totals.contingency)}</td><td className="py-2 text-right tabular-nums">{formatMoney(p.totals.overhead)}</td><td className="py-2 text-right tabular-nums">{formatMoney(p.totals.budget)}</td></tr>
+                <tr className="font-semibold"><td className="py-2">Total</td><td className="py-2 text-end">{p.items}</td><td className="py-2 text-end tabular-nums">{formatMoney(p.totals.direct)}</td><td className="py-2 text-end tabular-nums">{formatMoney(p.totals.contingency)}</td><td className="py-2 text-end tabular-nums">{formatMoney(p.totals.overhead)}</td><td className="py-2 text-end tabular-nums">{formatMoney(p.totals.budget)}</td></tr>
               </tbody>
             </table>
           </div>

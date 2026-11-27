@@ -32,14 +32,14 @@ export function BoqSheet() {
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
-          <thead className="sticky top-0 bg-slate-100 text-left text-xs uppercase text-muted">
+          <thead className="sticky top-0 bg-slate-100 text-start text-xs uppercase text-muted">
             <tr>
               <th className="w-20 px-3 py-2">Sl. No</th>
               <th className="px-3 py-2">Description of works</th>
-              <th className="px-3 py-2 text-right">Qty</th>
+              <th className="px-3 py-2 text-end">Qty</th>
               <th className="px-3 py-2">Unit</th>
-              <th className="px-3 py-2 text-right">Rate</th>
-              <th className="px-3 py-2 text-right">Total</th>
+              <th className="px-3 py-2 text-end">Rate</th>
+              <th className="px-3 py-2 text-end">Total</th>
             </tr>
           </thead>
           <tbody>
@@ -56,24 +56,24 @@ export function BoqSheet() {
                 </tr>
               ) : r.kind === 'ITEM' ? (
                 <tr key={r.key} className="cursor-pointer border-t border-line/60 align-top hover:bg-brand-50/40" onClick={() => navigate(`/boq/${r.item.id}`)}>
-                  <td className="whitespace-nowrap px-3 py-1.5 pl-6 text-muted">{r.code}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5 ps-6 text-muted">{r.code}</td>
                   <td className="px-3 py-1.5">{r.text}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{qtyText(r.qty)}</td>
+                  <td className="px-3 py-1.5 text-end tabular-nums">{qtyText(r.qty)}</td>
                   <td className="px-3 py-1.5">{r.item.unit}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(r.rate)}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(r.amount)}</td>
+                  <td className="px-3 py-1.5 text-end tabular-nums">{formatMoney(r.rate)}</td>
+                  <td className="px-3 py-1.5 text-end tabular-nums">{formatMoney(r.amount)}</td>
                 </tr>
               ) : r.kind === 'TOTAL' ? (
                 <tr key={r.key} className="border-t border-line bg-amber-50/60">
                   <td />
-                  <td colSpan={4} className="px-3 py-2 text-right text-xs font-semibold uppercase">{r.title}</td>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums">{formatMoney(r.amount)}</td>
+                  <td colSpan={4} className="px-3 py-2 text-end text-xs font-semibold uppercase">{r.title}</td>
+                  <td className="px-3 py-2 text-end font-semibold tabular-nums">{formatMoney(r.amount)}</td>
                 </tr>
               ) : (
                 <tr key={r.key} className={cx('border-t-2 border-navy-300 bg-navy-800 text-white')}>
                   <td />
-                  <td colSpan={4} className="px-3 py-2 text-right font-semibold uppercase">Total amount ({r.items} items)</td>
-                  <td className="px-3 py-2 text-right font-bold tabular-nums">{formatMoney(r.amount)}</td>
+                  <td colSpan={4} className="px-3 py-2 text-end font-semibold uppercase">Total amount ({r.items} items)</td>
+                  <td className="px-3 py-2 text-end font-bold tabular-nums">{formatMoney(r.amount)}</td>
                 </tr>
               ),
             )}
