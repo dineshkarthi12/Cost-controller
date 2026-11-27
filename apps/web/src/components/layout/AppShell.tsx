@@ -220,7 +220,7 @@ function NotificationBell() {
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-ink">{n.title}</span>
                     {n.body && <span className="line-clamp-2 block text-xs text-muted">{n.body}</span>}
-                    <span className="text-[11px] text-slate-400">{relativeTime(n.createdAt)}</span>
+                    <span className="text-[11px] text-slate-500">{relativeTime(n.createdAt)}</span>
                   </span>
                 </button>
               </li>

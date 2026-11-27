@@ -36,7 +36,7 @@ const ACTION_ICON: Record<string, JSX.Element> = {
   RESUBMIT: <Send className="h-4 w-4 text-sky-600" />,
   APPROVE: <CheckCircle2 className="h-4 w-4 text-emerald-600" />,
   REJECT: <XCircle className="h-4 w-4 text-red-600" />,
-  RETURN: <CornerUpLeft className="h-4 w-4 text-amber-600" />,
+  RETURN: <CornerUpLeft className="h-4 w-4 text-amber-700" />,
   ESCALATE: <AlertTriangle className="h-4 w-4 text-red-500" />,
   CANCEL: <XCircle className="h-4 w-4 text-slate-500" />,
 };
@@ -122,7 +122,7 @@ export function ApprovalTimeline({ docType, entityId, onChanged }: { docType: st
           <ol className="relative ml-2 space-y-3 border-l border-line pl-5">
             {h.actions.map((a) => (
               <li key={a.id} className="relative">
-                <span className="absolute -left-[29px] top-0.5 rounded-full bg-white p-0.5">{ACTION_ICON[a.action] ?? <CircleDot className="h-4 w-4 text-slate-400" />}</span>
+                <span className="absolute -left-[29px] top-0.5 rounded-full bg-white p-0.5">{ACTION_ICON[a.action] ?? <CircleDot className="h-4 w-4 text-slate-500" />}</span>
                 <p className="text-sm text-ink">
                   <span className="font-medium">{a.actorName}</span> {humanize(a.action).toLowerCase()}
                   {a.stepNo > 0 && <span className="text-muted"> · {h.steps.find((s) => s.stepNo === a.stepNo)?.name ?? `step ${a.stepNo}`}</span>}

@@ -92,7 +92,7 @@ function Calendar({ tasks, onOpen }: { tasks: TaskCard[]; onOpen: (t: TaskCard) 
           const items = byDay[key(d)] ?? [];
           const isToday = key(d) === key(new Date());
           return (
-            <div key={key(d)} className={cx('min-h-[84px] bg-white p-1.5', d.getMonth() !== month.getMonth() && 'bg-slate-50/70 text-slate-400')}>
+            <div key={key(d)} className={cx('min-h-[84px] bg-white p-1.5', d.getMonth() !== month.getMonth() && 'bg-slate-50/70 text-slate-500')}>
               <span className={cx('inline-flex h-5 w-5 items-center justify-center rounded-full', isToday && 'bg-navy-800 text-white')}>{d.getDate()}</span>
               <ul className="mt-1 space-y-0.5">
                 {items.slice(0, 3).map((t) => (

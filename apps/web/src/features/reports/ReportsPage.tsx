@@ -28,7 +28,7 @@ interface ReportData {
 }
 
 export function cell(v: unknown, type: ColType | undefined, currency?: string) {
-  if (v === null || v === undefined || v === '') return <span className="text-slate-400">—</span>;
+  if (v === null || v === undefined || v === '') return <span className="text-slate-500">—</span>;
   // A value that is not a number in a numeric column is shown as it is, never as a crash.
   if ((type === 'money' || type === 'qty' || type === 'pct') && !/^-?\d+(\.\d+)?(e-?\d+)?$/i.test(String(v).trim())) return String(v);
   switch (type) {
@@ -139,7 +139,7 @@ export function ReportsPage() {
                 <EmptyState title="No data for this report" description={report.data.notes?.join(' ') || 'Nothing has been recorded yet for the selected filters.'} />
               ) : report.data ? (
                 <>
-                  <div className="max-h-[70vh] overflow-auto">
+                  <div tabIndex={0} className="focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 max-h-[70vh] overflow-auto">
                     <table className="w-full text-sm">
                       <caption className="sr-only">{def.title}</caption>
                       <thead className="sticky top-0 z-10 bg-surface-50 text-left text-xs text-muted">

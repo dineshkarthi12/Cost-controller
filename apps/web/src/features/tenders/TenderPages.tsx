@@ -93,7 +93,7 @@ function DueLabel({ t }: { t: Pick<Tender, 'status' | 'daysLeft' | 'dueDate' | '
   return (
     <span className="whitespace-nowrap">
       {date}
-      <span className={cx('ml-1 block text-xs', t.dueAlert === 'OVERDUE' ? 'font-semibold text-red-600' : t.dueAlert === 'DUE_SOON' ? 'font-semibold text-amber-600' : 'text-muted')}>{text}</span>
+      <span className={cx('ml-1 block text-xs', t.dueAlert === 'OVERDUE' ? 'font-semibold text-red-600' : t.dueAlert === 'DUE_SOON' ? 'font-semibold text-amber-700' : 'text-muted')}>{text}</span>
     </span>
   );
 }

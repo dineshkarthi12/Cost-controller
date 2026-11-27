@@ -88,7 +88,7 @@ export function CloseoutPage() {
                 {c.items.map((i) => (
                   <li key={i.key} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                     <div className="flex min-w-0 items-start gap-2">
-                      {i.status === 'DONE' ? <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-600" /> : i.status === 'NOT_APPLICABLE' ? <MinusCircle className="mt-0.5 h-4 w-4 text-amber-600" /> : <CircleDashed className="mt-0.5 h-4 w-4 text-slate-400" />}
+                      {i.status === 'DONE' ? <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-600" /> : i.status === 'NOT_APPLICABLE' ? <MinusCircle className="mt-0.5 h-4 w-4 text-amber-700" /> : <CircleDashed className="mt-0.5 h-4 w-4 text-slate-500" />}
                       <div>
                         <p className="text-sm">{i.label}</p>
                         {(i.note || i.completedAt) && <p className="text-xs text-muted">{i.note}{i.completedAt && ` · ${formatDateTime(i.completedAt)}`}</p>}
@@ -113,7 +113,7 @@ export function CloseoutPage() {
             </Card>
           )}
           <Card title="Final cost by category" bodyClassName="p-0">
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-surface-50 text-left text-xs text-muted">
                   <tr>

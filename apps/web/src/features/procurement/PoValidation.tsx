@@ -163,8 +163,8 @@ export function PoValidationPage() {
 
 const STAGE_STYLE: Record<Stage['state'], { box: string; icon: React.ReactNode; text: string }> = {
   done: { box: 'border-emerald-200 bg-emerald-50/60', icon: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />, text: '' },
-  current: { box: 'border-amber-300 bg-amber-50 ring-1 ring-amber-200', icon: <Clock className="h-3.5 w-3.5 text-amber-600" />, text: 'waiting' },
-  waiting: { box: 'border-line bg-slate-50 text-muted', icon: <CircleDashed className="h-3.5 w-3.5 text-slate-400" />, text: 'not yet' },
+  current: { box: 'border-amber-300 bg-amber-50 ring-1 ring-amber-200', icon: <Clock className="h-3.5 w-3.5 text-amber-700" />, text: 'waiting' },
+  waiting: { box: 'border-line bg-slate-50 text-muted', icon: <CircleDashed className="h-3.5 w-3.5 text-slate-500" />, text: 'not yet' },
   returned: { box: 'border-amber-300 bg-amber-50', icon: <CornerUpLeft className="h-3.5 w-3.5 text-amber-700" />, text: 'sent back' },
   rejected: { box: 'border-red-200 bg-red-50', icon: <XCircle className="h-3.5 w-3.5 text-red-600" />, text: 'rejected' },
 };

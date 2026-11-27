@@ -31,8 +31,22 @@ test('daily pages of a project manager', async ({ page }) => {
     ['New MR', '/procurement/mr/new'],
     ['Budget', '/budget'],
     ['Daily labour report', '/manpower/daily'],
+    ['Team', '/team'],
+    ['Schedule', '/schedule'],
+    ['Tender register', '/tenders'],
+    ['Notifications', '/notifications'],
+    ['My account', '/account'],
+    ['Project closeout', '/closeout'],
   ] as const) {
     await page.goto(path);
     await audit(page, name);
   }
+});
+
+test('sign-in page in Tamil', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'தமிழில் பார்க்க' }).click();
+  await expect(page.getByRole('heading', { name: 'உள்நுழை' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ta');
+  await audit(page, 'Login (Tamil)');
 });

@@ -34,7 +34,7 @@ export function resourcePath(def: ResourceDef, projectId: string, id?: string) {
 /** `list` mode is for table cells: whole-rupee money and quiet statuses. */
 export function renderValue(f: FieldDef, rec: Rec, currency = 'INR', mode?: 'list'): ReactNode {
   const v = rec[f.name];
-  if (v === null || v === undefined || v === '') return <span className="text-slate-400">—</span>;
+  if (v === null || v === undefined || v === '') return <span className="text-slate-500">—</span>;
   switch (f.type) {
     case 'money':
       return mode === 'list' ? <span className="tabular-nums" title={formatMoney(String(v), currency)}>{formatMoneyShort(String(v), currency)}</span> : <span className="tabular-nums">{formatMoney(String(v), currency)}</span>;
@@ -59,7 +59,7 @@ export function renderValue(f: FieldDef, rec: Rec, currency = 'INR', mode?: 'lis
       return v ? 'Yes' : 'No';
     case 'ref': {
       const label = rec._labels?.[f.name];
-      if (!label) return <span className="text-slate-400">{String(v).slice(0, 8)}…</span>;
+      if (!label) return <span className="text-slate-500">{String(v).slice(0, 8)}…</span>;
       // In tables a cost code reads as its code ("01-100"); the name is in the cell tooltip.
       return mode === 'list' && f.ref === 'costCodes' ? label.split(' — ')[0] : label;
     }
@@ -286,7 +286,7 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
             return (
               <button key={v || 'all'} aria-pressed={on} onClick={() => update({ status: v })} className={tabCls(on)}>
                 {v === '' ? 'All' : statusLabel(v)}
-                {n !== undefined && <span className={cx('text-[11.5px] font-medium', on ? 'text-muted' : 'text-slate-400', ['OVERDUE', 'REJECTED', 'EXCEPTION', 'DISPUTED'].includes(v) && n > 0 && 'font-bold text-red-600')}>{n.toLocaleString('en-IN')}</span>}
+                {n !== undefined && <span className={cx('text-[11.5px] font-medium', on ? 'text-muted' : 'text-slate-500', ['OVERDUE', 'REJECTED', 'EXCEPTION', 'DISPUTED'].includes(v) && n > 0 && 'font-bold text-red-600')}>{n.toLocaleString('en-IN')}</span>}
               </button>
             );
           })}
@@ -297,7 +297,7 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
             </button>
             <button
               aria-label={`Delete view ${v.name}`}
-              className="rounded p-0.5 text-slate-400 hover:text-red-600"
+              className="rounded p-0.5 text-slate-500 hover:text-red-600"
               onClick={() => {
                 const next = views.filter((x) => x.name !== v.name);
                 setViews(next);

@@ -106,7 +106,7 @@ export function PeriodDetailPage() {
             {p.checklist.map((c) => (
               <li key={c.key} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                 <div className="flex min-w-0 items-start gap-2">
-                  {c.status === 'DONE' ? <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-600" /> : c.status === 'WAIVED' ? <MinusCircle className="mt-0.5 h-4 w-4 text-amber-600" /> : <CircleDashed className="mt-0.5 h-4 w-4 text-slate-400" />}
+                  {c.status === 'DONE' ? <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-600" /> : c.status === 'WAIVED' ? <MinusCircle className="mt-0.5 h-4 w-4 text-amber-700" /> : <CircleDashed className="mt-0.5 h-4 w-4 text-slate-500" />}
                   <div>
                     <p className="text-sm">{c.label}</p>
                     <p className="text-xs text-muted">

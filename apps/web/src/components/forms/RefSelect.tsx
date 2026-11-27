@@ -85,7 +85,7 @@ export function RefSelect({ source, value, onChange, label, initialLabel, placeh
           aria-label={label}
           aria-haspopup="listbox"
           aria-expanded={open}
-          className={cx('input flex items-center justify-between gap-2 text-left', !value && 'text-slate-400', invalid && 'border-red-400')}
+          className={cx('input flex items-center justify-between gap-2 text-left', !value && 'text-slate-500', invalid && 'border-red-400')}
         >
           <span className="truncate">{value ? display : tr(placeholder)}</span>
           <span className="flex items-center gap-1">
@@ -94,7 +94,7 @@ export function RefSelect({ source, value, onChange, label, initialLabel, placeh
                 role="button"
                 tabIndex={-1}
                 aria-label="Clear"
-                className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-ink"
+                className="rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-ink"
                 onClick={(e) => {
                   e.stopPropagation();
                   choose(null);

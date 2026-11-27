@@ -64,7 +64,7 @@ export function NotificationsPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-medium">{n.title}</span>
                         {n.body && <span className="block text-sm text-muted">{n.body}</span>}
-                        <span className="text-xs text-slate-400">
+                        <span className="text-xs text-slate-500">
                           {humanize(n.type)} · {formatDateTime(n.createdAt)}
                         </span>
                       </span>

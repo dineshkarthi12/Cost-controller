@@ -160,7 +160,7 @@ export function MaterialCostPage() {
 
           {/* Desktop: table, scrolling sideways inside the card when narrow */}
           <Card bodyClassName="p-0" className="hidden sm:block">
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-left text-xs text-muted uppercase">
                   <tr>

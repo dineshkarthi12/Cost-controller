@@ -140,7 +140,7 @@ export function InventoryPage() {
                 { key: 'w', header: 'Wastage/damage', align: 'right', cell: (r) => formatQty(r.wastage, 3) },
                 { key: 'adj', header: 'Adjustments', align: 'right', cell: (r) => formatQty(r.adjustments, 3), hideOnMobile: true },
                 { key: 'bal', header: 'Balance', align: 'right', cell: (r) => `${formatQty(r.balance, 3)} ${r.unit}` },
-                { key: 'th', header: 'Theoretical', align: 'right', cell: (r) => (r.theoreticalConsumption ? formatQty(r.theoreticalConsumption, 3) : <span title={r.note ?? ''} className="text-slate-400">n/a</span>) },
+                { key: 'th', header: 'Theoretical', align: 'right', cell: (r) => (r.theoreticalConsumption ? formatQty(r.theoreticalConsumption, 3) : <span title={r.note ?? ''} className="text-slate-500">n/a</span>) },
                 { key: 'var', header: 'Variance', align: 'right', cell: (r) => (r.consumptionVariance ? <span className={cx(Number(r.consumptionVariance) > 0 && 'font-semibold text-red-600')}>{formatQty(r.consumptionVariance, 3)} ({(Number(r.consumptionVariancePct) * 100).toFixed(1)}%)</span> : '—') },
               ]}
             />

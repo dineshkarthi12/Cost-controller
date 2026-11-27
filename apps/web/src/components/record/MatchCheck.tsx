@@ -82,7 +82,7 @@ export function approveBlockedReason(m: MatchResult | null | undefined, comment:
 
 const ICON: Record<CheckStatus, ReactNode> = {
   ok: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />,
-  diff: <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />,
+  diff: <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />,
   block: <Ban className="h-3.5 w-3.5 text-red-600" />,
   info: <Info className="h-3.5 w-3.5 text-sky-600" />,
 };

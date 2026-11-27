@@ -711,7 +711,7 @@ function ReportEditor({ projectId, date, report, stage, initial, photo, notes, f
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-semibold">{evening ? <Sunset className="h-5 w-5 text-amber-600" /> : <Sunrise className="h-5 w-5 text-amber-500" />}{evening ? 'Evening update' : 'Morning allocation'} · {formatDate(date)}</h2>
+            <h2 className="flex items-center gap-2 text-base font-semibold">{evening ? <Sunset className="h-5 w-5 text-amber-700" /> : <Sunrise className="h-5 w-5 text-amber-500" />}{evening ? 'Evening update' : 'Morning allocation'} · {formatDate(date)}</h2>
             <p className="text-sm text-muted">{evening ? 'For each gang, choose the norm and enter the quantity finished. Work that cannot be measured can stay without a quantity.' : 'One row per gang: what they will do and who is in it. Masons and helpers fill in automatically (1 mason, rest helpers); change them if needed.'}</p>
           </div>
           <div className="text-right text-sm">

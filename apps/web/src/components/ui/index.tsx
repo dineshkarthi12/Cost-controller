@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { createContext, forwardRef, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import clsx from 'clsx';
 import * as RDialog from '@radix-ui/react-dialog';
 import * as RMenu from '@radix-ui/react-dropdown-menu';
@@ -58,7 +58,18 @@ export function IconButton({ label, className, children, ...rest }: ButtonHTMLAt
 }
 
 // ───────── Inputs ─────────
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(function Input({ className, invalid, ...rest }, ref) {
+/**
+ * The label id of the surrounding <Field> when the field has no htmlFor: its controls name themselves after it
+ * (aria-labelledby), so every input, select and text area is announced with its label.
+ */
+const FieldLabelContext = createContext<string | null>(null);
+function useFieldName<T extends { id?: string; 'aria-label'?: string; 'aria-labelledby'?: string }>(props: T): T {
+  const labelId = useContext(FieldLabelContext);
+  return labelId && !props.id && !props['aria-label'] && !props['aria-labelledby'] ? { ...props, 'aria-labelledby': labelId } : props;
+}
+
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(function Input({ className, invalid, ...props }, ref) {
+  const rest = useFieldName(props);
   if (rest.type === 'date') return <DateInput ref={ref} className={className} invalid={invalid} {...rest} />;
   return <input ref={ref} className={cx('input', invalid && 'border-red-400 focus:border-red-500 focus:ring-red-100', className)} aria-invalid={invalid || undefined} {...rest} />;
 });
@@ -182,11 +193,13 @@ const DateInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElem
   );
 });
 
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(function Textarea({ className, invalid, ...rest }, ref) {
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(function Textarea({ className, invalid, ...props }, ref) {
+  const rest = useFieldName(props);
   return <textarea ref={ref} rows={3} className={cx('input min-h-[72px]', invalid && 'border-red-400', className)} aria-invalid={invalid || undefined} {...rest} />;
 });
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean; options: ReadonlyArray<string | { value: string; label: string }>; placeholder?: string }>(function Select({ className, invalid, options, placeholder, ...rest }, ref) {
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean; options: ReadonlyArray<string | { value: string; label: string }>; placeholder?: string }>(function Select({ className, invalid, options, placeholder, ...props }, ref) {
+  const rest = useFieldName(props);
   return (
     <select ref={ref} className={cx('input pr-8', invalid && 'border-red-400', className)} aria-invalid={invalid || undefined} {...rest}>
       {placeholder !== undefined && <option value="">{tr(placeholder)}</option>}
@@ -213,13 +226,14 @@ export function Checkbox({ label, ...rest }: InputHTMLAttributes<HTMLInputElemen
 }
 
 export function Field({ label, htmlFor, error, help, required, children, className }: { label: ReactNode; htmlFor?: string; error?: string; help?: string; required?: boolean; children: ReactNode; className?: string }) {
+  const labelId = useId();
   return (
     <div className={className}>
-      <label htmlFor={htmlFor} className="label">
+      <label id={labelId} htmlFor={htmlFor} className="label">
         {trNode(label)}
         {required && <span className="ml-0.5 text-red-500">*</span>}
       </label>
-      {children}
+      <FieldLabelContext.Provider value={htmlFor ? null : labelId}>{children}</FieldLabelContext.Provider>
       {help && !error && <p className="mt-1 text-xs text-muted">{help}</p>}
       {error && (
         <p className="mt-1 text-xs text-red-600" role="alert">
@@ -493,7 +507,7 @@ export function Tabs({ value, onValueChange, tabs, children, className }: { valu
     <RTabs.Root value={value} onValueChange={onValueChange} className={className}>
       <RTabs.List className="-mb-px flex gap-1 overflow-x-auto border-b border-line" aria-label="Sections">
         {tabs.map((t) => (
-          <RTabs.Trigger key={t.value} value={t.value} className="whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted hover:text-ink data-[state=active]:border-navy-800 data-[state=active]:text-navy-800">
+          <RTabs.Trigger key={t.value} value={t.value} {...(children ? {} : { 'aria-controls': undefined })} className="whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted hover:text-ink data-[state=active]:border-navy-800 data-[state=active]:text-navy-800">
             {trNode(t.label)}
             {t.count !== undefined && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{t.count}</span>}
           </RTabs.Trigger>

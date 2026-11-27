@@ -75,7 +75,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, o
           ))}
         </ul>
       )}
-      <div className={cx('overflow-auto', scroll && !maxHeight && 'max-h-[calc(100dvh-15rem)]', scroll && 'min-h-[12rem]', mobileCard && 'hidden sm:block')} style={scroll && maxHeight ? { maxHeight } : undefined}>
+      <div tabIndex={0} className={cx('overflow-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200', scroll && !maxHeight && 'max-h-[calc(100dvh-15rem)]', scroll && 'min-h-[12rem]', mobileCard && 'hidden sm:block')} style={scroll && maxHeight ? { maxHeight } : undefined}>
         <table className="w-full border-separate border-spacing-0 text-[13px]">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead className="sticky top-0 z-20">
