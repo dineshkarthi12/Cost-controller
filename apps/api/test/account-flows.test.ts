@@ -93,3 +93,28 @@ describe('invitation', () => {
     expect((await post(agent(), '/auth/invitations/accept', { token, password: NEW_PASSWORD })).status).toBe(400);
   });
 });
+
+describe('two-step sign-in required for chosen roles', () => {
+  it('lets a finance user only set it up, then everything opens', async () => {
+    expect((await w.c.admin.put('/admin/settings', { settings: { mfaRequiredRoles: ['NO_SUCH_ROLE'] } })).status).toBe(422);
+    await w.c.admin.ok.put('/admin/settings', { settings: { mfaRequiredRoles: ['FINANCE_OFFICER'] } });
+    const a = agent();
+    expect((await signIn(a, w.users.fin.email)).body).toEqual({ mfaRequired: false });
+    const blocked = await a.get('/api/projects').set('X-Requested-With', 'toprock');
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.code).toBe('MFA_ENROLMENT_REQUIRED');
+    const me = await a.get('/api/auth/me').set('X-Requested-With', 'toprock');
+    expect(me.status).toBe(200);
+    expect(me.body.mfaEnrolmentRequired).toBe(true);
+    // Other roles are not affected.
+    const pm = agent();
+    await signIn(pm, w.users.pm.email);
+    expect((await pm.get('/api/projects').set('X-Requested-With', 'toprock')).status).toBe(200);
+
+    const setup = await post(a, '/auth/mfa/setup');
+    expect((await post(a, '/auth/mfa/enable', { code: totp(setup.body.secret) })).status).toBe(200);
+    expect((await a.get('/api/projects').set('X-Requested-With', 'toprock')).status).toBe(200);
+    expect((await a.get('/api/auth/me').set('X-Requested-With', 'toprock')).body.mfaEnrolmentRequired).toBe(false);
+    await w.c.admin.ok.put('/admin/settings', { settings: { mfaRequiredRoles: [] } });
+  });
+});

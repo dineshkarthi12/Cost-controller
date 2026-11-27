@@ -7,6 +7,7 @@ export interface AuthUser {
   orgId: string;
   email: string;
   name: string;
+  mfaEnabled: boolean;
 }
 
 /** Everything the API needs to authorise a request. Built once per request. */
@@ -32,6 +33,7 @@ export async function loadAccessContext(userId: string, sessionId: string, req?:
       orgId: true,
       email: true,
       name: true,
+      mfaEnabled: true,
       roles: { select: { projectId: true, role: { select: { code: true, permissions: { select: { permissionCode: true } } } } } },
       memberships: { where: { isActive: true }, select: { projectId: true } },
     },
@@ -54,7 +56,7 @@ export async function loadAccessContext(userId: string, sessionId: string, req?:
     }
   }
   return {
-    user: { id: user.id, orgId: user.orgId, email: user.email, name: user.name },
+    user: { id: user.id, orgId: user.orgId, email: user.email, name: user.name, mfaEnabled: user.mfaEnabled },
     orgId: user.orgId,
     sessionId,
     orgRoleCodes,

@@ -209,7 +209,12 @@ export function AccountPage() {
             </Button>
           </div>
         </Card>
-        <Card title="Two-step verification" subtitle="Optional TOTP (authenticator app) for sign-in.">
+        <Card title="Two-step verification" subtitle={me.mfaEnrolmentRequired ? 'Required for your role: set it up to continue.' : 'Optional TOTP (authenticator app) for sign-in.'} className={me.mfaEnrolmentRequired ? 'ring-2 ring-amber-400' : undefined}>
+          {me.mfaEnrolmentRequired && (
+            <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+              Your role requires two-step sign-in. Install an authenticator app (Google Authenticator, Microsoft Authenticator…), press Set up, add the secret and enter the 6-digit code. The rest of the system opens once it is enabled.
+            </p>
+          )}
           {me.user.mfaEnabled ? (
             <Badge tone="success">Enabled</Badge>
           ) : mfa ? (

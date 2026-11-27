@@ -7,7 +7,7 @@ import { conflict, forbidden, notFound, validationError } from '../lib/errors.js
 import { randomToken, sha256 } from '../lib/crypto.js';
 import { config } from '../config.js';
 import { logger } from '../lib/logger.js';
-import { ctxOf } from '../middleware/auth.js';
+import { clearMfaRolesCache, ctxOf } from '../middleware/auth.js';
 import { accessibleProjectIds, assertCan, can } from '../services/access.js';
 import { refreshAndLog } from '../services/rates.js';
 import { audit, diff } from '../services/audit.js';
@@ -267,6 +267,11 @@ adminRouter.put('/settings', async (req, res) => {
     const sent = (req.body?.settings ?? {}) as Record<string, unknown>;
     const changed = Object.fromEntries(Object.entries(body.settings ?? {}).filter(([k]) => k in sent));
     const next = orgSettingsSchema.parse({ ...before, ...changed });
+    if ('mfaRequiredRoles' in changed) {
+      const known = new Set((await tx.role.findMany({ where: { orgId: ctx.orgId }, select: { code: true } })).map((r) => r.code));
+      const unknown = next.mfaRequiredRoles.filter((r) => !known.has(r));
+      if (unknown.length) throw validationError(`Unknown role: ${unknown.join(', ')}`);
+    }
     const org = await tx.organisation.update({ where: { id: ctx.orgId }, data: { name: body.name, baseCurrency: body.baseCurrency, timezone: body.timezone, settings: next as never } });
     const d = diff(before as never, next as never);
     await audit(tx, ctx, { action: 'SETTINGS_UPDATED', entityType: 'organisation', entityId: ctx.orgId, before: d.before, after: d.after });
@@ -276,6 +281,7 @@ adminRouter.put('/settings', async (req, res) => {
     }
     return { org, settings: next };
   });
+  clearMfaRolesCache(ctx.orgId);
   res.json(out);
 });
 

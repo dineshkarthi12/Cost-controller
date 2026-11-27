@@ -8,7 +8,7 @@ import { emailConfigured, sendEmail } from '../services/email.js';
 import { parseBody } from '../lib/http.js';
 import { badRequest, unauthorized, validationError, forbidden } from '../lib/errors.js';
 import { hashPassword, verifyPassword, randomToken, sha256, passwordPolicyErrors, generateTotpSecret, verifyTotp } from '../lib/crypto.js';
-import { requireAuth, ctxOf } from '../middleware/auth.js';
+import { requireAuth, ctxOf, mfaEnrolmentRequired } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
 import { permissionsFor, roleCodesFor, accessibleProjectIds } from '../services/access.js';
 import { getOrgSettings } from '../services/settings.js';
@@ -151,6 +151,7 @@ authRouter.get('/me', requireAuth, async (req, res) => {
     org,
     projects,
     defaultProjectId,
+    mfaEnrolmentRequired: await mfaEnrolmentRequired(ctx),
     permissions: permissionsFor(ctx, validProject),
     roles: roleCodesFor(ctx, validProject),
     visibleModules: settings.visibleModules.filter((k) => MODULES.some((m) => m.key === k)),

@@ -77,6 +77,7 @@ function RequireAuth() {
   const location = useLocation();
   if (loading) return <div className="p-8"><LoadingBlock rows={6} /></div>;
   if (!me) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+  if (me.mfaEnrolmentRequired && location.pathname !== '/account') return <Navigate to="/account?mfa=required" replace />;
   return <Outlet />;
 }
 

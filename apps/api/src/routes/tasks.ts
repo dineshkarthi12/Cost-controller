@@ -138,7 +138,7 @@ export async function generateRecurringTasks() {
     const project = await prisma.project.findUniqueOrThrow({ where: { id: t.projectId } });
     const creator = await prisma.user.findUnique({ where: { id: t.createdById } });
     if (!creator) continue;
-    const ctx = { user: { id: creator.id, name: creator.name, email: creator.email, orgId: project.orgId }, orgId: project.orgId, orgPermissions: new Set(['task.manage']), projectPermissions: new Map(), projectRoleCodes: new Map(), orgRoleCodes: [], memberProjectIds: new Set([t.projectId]), allProjects: false, sessionId: 'system' };
+    const ctx = { user: { id: creator.id, name: creator.name, email: creator.email, orgId: project.orgId, mfaEnabled: creator.mfaEnabled }, orgId: project.orgId, orgPermissions: new Set(['task.manage']), projectPermissions: new Map(), projectRoleCodes: new Map(), orgRoleCodes: [], memberProjectIds: new Set([t.projectId]), allProjects: false, sessionId: 'system' };
     const next = await createResource(ctx, RESOURCES.tasks, { orgId: project.orgId, projectId: t.projectId }, {
       title: t.title,
       description: t.description ?? undefined,

@@ -473,6 +473,7 @@ interface OrgSettings {
   dailyPackTime: string;
   reportReminders: boolean;
   reportReminderTime: string;
+  mfaRequiredRoles: string[];
 }
 interface SettingsResp {
   org: { id: string; name: string; code: string; baseCurrency: string; timezone: string; isDemo: boolean };
@@ -532,6 +533,34 @@ function useSettings() {
   return useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api.get<SettingsResp>('/admin/settings') });
 }
 
+/** Roles whose users must set up two-step sign-in before they can use the system. */
+function MfaRolesCard({ value, readOnly, onChange }: { value: string[]; readOnly: boolean; onChange: (v: string[]) => void }) {
+  const roles = useRoles();
+  const recommended = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'PROJECT_DIRECTOR', 'FINANCE_OFFICER', 'COST_CONTROL_LEAD'];
+  const list = roles.data?.roles ?? [];
+  return (
+    <Card title="Two-step sign-in" subtitle="People holding these roles must set up an authenticator app before they can use the system.">
+      {roles.isLoading ? (
+        <LoadingBlock rows={3} />
+      ) : (
+        <div className="space-y-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {list.map((r) => (
+              <Checkbox key={r.code} label={r.name} checked={value.includes(r.code)} disabled={readOnly} onChange={(e) => onChange(e.target.checked ? [...value, r.code] : value.filter((c) => c !== r.code))} />
+            ))}
+          </div>
+          {!readOnly && (
+            <Button variant="outline" size="sm" onClick={() => onChange([...new Set([...value, ...recommended.filter((c) => list.some((r) => r.code === c))])])}>
+              Tick the recommended roles (administrators, directors, finance, cost control)
+            </Button>
+          )}
+          <p className="text-xs text-muted">Users in these roles who have not set it up are taken to My account on their next request; nothing else opens until they do.</p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function GeneralSettings() {
   const { can, refresh } = useAuth();
   const qc = useQueryClient();
@@ -575,6 +604,7 @@ function GeneralSettings() {
           </div>
         </div>
       </Card>
+      <MfaRolesCard value={d.settings.mfaRequiredRoles ?? []} readOnly={ro} onChange={(v) => ss({ mfaRequiredRoles: v })} />
       <Card title="Site data rules">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Manpower report uniqueness"><Select options={[{ value: 'PROJECT_DATE_SHIFT_CONTRACTOR', label: 'Project + date + shift + contractor' }, { value: 'PROJECT_DATE_SHIFT', label: 'Project + date + shift' }]} value={d.settings.manpowerUniqueness} disabled={ro} onChange={(e) => ss({ manpowerUniqueness: e.target.value })} /></Field>

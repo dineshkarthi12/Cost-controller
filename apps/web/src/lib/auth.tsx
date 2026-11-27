@@ -24,6 +24,8 @@ export interface Me {
   /** Sidebar of the user's roles; null = every module they may open. */
   menuModules: string[] | null;
   whatsappContacts?: Array<{ name: string; role: string; phone: string }>;
+  /** The person's role requires two-step sign-in and it is not set up yet: only My account opens. */
+  mfaEnrolmentRequired?: boolean;
 }
 
 interface AuthState {

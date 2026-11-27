@@ -59,6 +59,8 @@ export const orgSettingsSchema = z.object({
   /** Evening reminders to site engineers (DPR, MPR, daily labour report) and the QS team (daily work report) for reports still missing today. */
   reportReminders: z.boolean().default(true),
   reportReminderTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM, e.g. 18:00').default('18:00'),
+  /** Roles whose users must set up two-step sign-in (authenticator app) before they can use the system. */
+  mfaRequiredRoles: z.array(z.string().max(60)).max(60).default([]),
 });
 
 export type OrgSettings = z.infer<typeof orgSettingsSchema>;
