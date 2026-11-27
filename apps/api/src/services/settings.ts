@@ -61,6 +61,8 @@ export const orgSettingsSchema = z.object({
   reportReminderTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM, e.g. 18:00').default('18:00'),
   /** Roles whose users must set up two-step sign-in (authenticator app) before they can use the system. */
   mfaRequiredRoles: z.array(z.string().max(60)).max(60).default([]),
+  /** Ledger names used in the Tally export (empty = the defaults in services/tally.ts). */
+  tallyLedgers: z.record(z.string(), z.string().trim().max(120)).default({}),
 });
 
 export type OrgSettings = z.infer<typeof orgSettingsSchema>;

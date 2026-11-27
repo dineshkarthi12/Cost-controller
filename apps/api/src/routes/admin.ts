@@ -8,6 +8,7 @@ import { randomToken, sha256 } from '../lib/crypto.js';
 import { config } from '../config.js';
 import { logger } from '../lib/logger.js';
 import { clearMfaRolesCache, ctxOf } from '../middleware/auth.js';
+import { DEFAULT_TALLY_LEDGERS } from '../services/tally.js';
 import { accessibleProjectIds, assertCan, can } from '../services/access.js';
 import { refreshAndLog } from '../services/rates.js';
 import { audit, diff } from '../services/audit.js';
@@ -254,7 +255,7 @@ adminRouter.delete('/roles/:id', async (req, res) => {
 adminRouter.get('/settings', async (req, res) => {
   const ctx = ctxOf(req);
   const org = await prisma.organisation.findUniqueOrThrow({ where: { id: ctx.orgId } });
-  res.json({ org: { id: org.id, name: org.name, code: org.code, baseCurrency: org.baseCurrency, timezone: org.timezone, isDemo: org.isDemo }, settings: await getOrgSettings(prisma, ctx.orgId) });
+  res.json({ org: { id: org.id, name: org.name, code: org.code, baseCurrency: org.baseCurrency, timezone: org.timezone, isDemo: org.isDemo }, settings: await getOrgSettings(prisma, ctx.orgId), tallyDefaults: DEFAULT_TALLY_LEDGERS });
 });
 
 adminRouter.put('/settings', async (req, res) => {

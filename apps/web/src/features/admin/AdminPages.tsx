@@ -474,10 +474,12 @@ interface OrgSettings {
   reportReminders: boolean;
   reportReminderTime: string;
   mfaRequiredRoles: string[];
+  tallyLedgers: Record<string, string>;
 }
 interface SettingsResp {
   org: { id: string; name: string; code: string; baseCurrency: string; timezone: string; isDemo: boolean };
   settings: OrgSettings;
+  tallyDefaults?: Record<string, string>;
 }
 interface DocType {
   id: string;
@@ -532,6 +534,25 @@ export function SettingsPage() {
 function useSettings() {
   return useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api.get<SettingsResp>('/admin/settings') });
 }
+
+const TALLY_LEDGER_LABELS: Record<string, string> = {
+  company: 'Tally company name (optional)',
+  purchases: 'Purchases',
+  inputGst: 'Input GST',
+  subcontract: 'Sub-contract charges',
+  retentionPayable: 'Retention payable',
+  contractorAdvance: 'Advance to sub-contractors',
+  tdsPayable: 'TDS payable',
+  otherDeductions: 'Recoveries from sub-contractors',
+  expensesPrefix: 'Expense ledgers start with',
+  cash: 'Cash',
+  bank: 'Bank',
+  sales: 'Contract revenue',
+  outputGst: 'Output GST',
+  retentionReceivable: 'Retention receivable',
+  clientAdvance: 'Advance from client',
+  clientDeductions: 'Client deductions',
+};
 
 /** Roles whose users must set up two-step sign-in before they can use the system. */
 function MfaRolesCard({ value, readOnly, onChange }: { value: string[]; readOnly: boolean; onChange: (v: string[]) => void }) {
@@ -605,6 +626,15 @@ function GeneralSettings() {
         </div>
       </Card>
       <MfaRolesCard value={d.settings.mfaRequiredRoles ?? []} readOnly={ro} onChange={(v) => ss({ mfaRequiredRoles: v })} />
+      <Card title="Tally ledgers" subtitle="Ledger names used by Accounts payable → Export to Tally. Leave a box empty to use the name shown in grey; names must match the ledgers in your Tally company.">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {Object.entries(TALLY_LEDGER_LABELS).map(([k, label]) => (
+            <Field key={k} label={label}>
+              <Input value={d.settings.tallyLedgers?.[k] ?? ''} placeholder={q.data.tallyDefaults?.[k] ?? ''} disabled={ro} onChange={(e) => ss({ tallyLedgers: { ...(d.settings.tallyLedgers ?? {}), [k]: e.target.value } })} />
+            </Field>
+          ))}
+        </div>
+      </Card>
       <Card title="Site data rules">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Manpower report uniqueness"><Select options={[{ value: 'PROJECT_DATE_SHIFT_CONTRACTOR', label: 'Project + date + shift + contractor' }, { value: 'PROJECT_DATE_SHIFT', label: 'Project + date + shift' }]} value={d.settings.manpowerUniqueness} disabled={ro} onChange={(e) => ss({ manpowerUniqueness: e.target.value })} /></Field>

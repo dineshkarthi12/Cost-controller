@@ -24,6 +24,7 @@ import { measurementsRouter } from './routes/measurements.js';
 import { procurementRouter } from './routes/procurement.js';
 import { stockRouter } from './routes/stock.js';
 import { billingRouter } from './routes/billing.js';
+import { accountingRouter } from './routes/accounting.js';
 import { filesRouter, projectFilesRouter } from './routes/files.js';
 import { myTasksRouter, projectTasksRouter } from './routes/tasks.js';
 import { documentsRouter } from './routes/documents.js';
@@ -115,6 +116,7 @@ export function createApp() {
   api.use('/projects/:projectId/procurement', procurementRouter);
   api.use('/projects/:projectId/stock', stockRouter);
   api.use('/projects/:projectId/billing', billingRouter);
+  api.use('/projects/:projectId/accounting', accountingRouter);
   api.use('/projects/:projectId', projectFilesRouter);
   api.use('/projects/:projectId/tasks', projectTasksRouter);
   api.use('/projects/:projectId', documentsRouter);

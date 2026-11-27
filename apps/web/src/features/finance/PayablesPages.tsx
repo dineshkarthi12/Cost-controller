@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Plus } from 'lucide-react';
+import { FileDown, Plus } from 'lucide-react';
 import { RESOURCES } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
 import { formatDate, formatMoney, formatMoneyCompact, todayIso, formatMoneyShort } from '../../lib/format';
-import { Button, Card, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, Textarea } from '../../components/ui';
+import { Button, Card, Checkbox, Dialog, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, Textarea } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
 import { ResourceForm } from '../../components/forms/ResourceForm';
@@ -20,10 +20,81 @@ interface ReportResult {
   totals?: Record<string, string>;
 }
 
+const TALLY_KINDS = [
+  { key: 'purchase', label: 'Supplier invoices (Purchase)' },
+  { key: 'subcontract', label: 'Certified RA bills (Journal, with TDS & retention)' },
+  { key: 'expense', label: 'Approved expenses (Journal)' },
+  { key: 'payment', label: 'Payments & receipts' },
+  { key: 'sales', label: 'Client bills (Sales)' },
+];
+
+/** Downloads approved documents of a period as Tally XML (party ledgers first, then vouchers). */
+function TallyExportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const projectId = useProjectId();
+  const today = todayIso();
+  const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
+  const [to, setTo] = useState(today);
+  const [kinds, setKinds] = useState<string[]>(TALLY_KINDS.map((k) => k.key));
+  const params = { from, to, kinds: kinds.join(',') };
+  const ok = !!from && !!to && from <= to && kinds.length > 0;
+  const preview = useQuery({
+    queryKey: ['p', 'tally-preview', projectId, params],
+    queryFn: () => api.get<{ vouchers: number; parties: number; byType: Array<{ type: string; count: number; amount: string }> }>(`/projects/${projectId}/accounting/tally/preview`, params),
+    enabled: open && ok,
+  });
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Export to Tally"
+      description="Approved documents of the period as Tally XML. In Tally: Gateway → Import → Masters (party ledgers file) first, then Import → Vouchers. Importing the same period again updates the vouchers instead of duplicating them."
+      footer={
+        <>
+          <Button variant="outline" icon={<FileDown className="h-4 w-4" />} disabled={!ok} onClick={() => window.location.assign(api.url(`/projects/${projectId}/accounting/tally/masters`, params))}>
+            Party ledgers
+          </Button>
+          <Button icon={<FileDown className="h-4 w-4" />} disabled={!ok || !preview.data?.vouchers} onClick={() => window.location.assign(api.url(`/projects/${projectId}/accounting/tally`, params))}>
+            Vouchers
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="From" htmlFor="tally-from"><Input id="tally-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+          <Field label="To" htmlFor="tally-to"><Input id="tally-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+        </div>
+        <div className="space-y-2">
+          {TALLY_KINDS.map((k) => (
+            <Checkbox key={k.key} label={k.label} checked={kinds.includes(k.key)} onChange={(e) => setKinds(e.target.checked ? [...kinds, k.key] : kinds.filter((x) => x !== k.key))} />
+          ))}
+        </div>
+        <div className="rounded-lg border border-line bg-slate-50 p-3 text-sm">
+          {!ok ? (
+            <span className="text-muted">Choose a period and at least one kind of document.</span>
+          ) : preview.isLoading ? (
+            <span className="text-muted">Counting…</span>
+          ) : preview.data?.vouchers ? (
+            <ul className="space-y-1">
+              {preview.data.byType.map((t) => (
+                <li key={t.type} className="flex justify-between"><span>{t.type}: {t.count}</span><span className="num">{formatMoney(t.amount)}</span></li>
+              ))}
+              <li className="pt-1 text-xs text-muted">{preview.data.parties} party ledger(s). Ledger names can be changed in Settings → Tally ledgers.</li>
+            </ul>
+          ) : (
+            <span className="text-muted">No approved documents in this period.</span>
+          )}
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 export function PayablesOverview() {
   const projectId = useProjectId();
   const { can, project } = useAuth();
   const navigate = useNavigate();
+  const [tally, setTally] = useState(false);
   const q = useQuery({ queryKey: ['p', 'report', 'ap-aging', projectId], queryFn: () => api.get<ReportResult>(`/projects/${projectId}/reports/ap-aging`) });
   const cur = project?.currency;
   if (!can('payable.view')) return <PermissionDenied />;
@@ -35,11 +106,13 @@ export function PayablesOverview() {
         subtitle="Approved supplier invoices and certified contractor bills awaiting payment. Approving an invoice is not payment; payments never change cost."
         actions={
           <>
+            <Button variant="outline" icon={<FileDown className="h-4 w-4" />} onClick={() => setTally(true)}>Export to Tally</Button>
             {can('payable.manage') && <Button variant="outline" icon={<Plus className="h-4 w-4" />} onClick={() => navigate('/payables/invoices/new')}>Record invoice</Button>}
             {can('payable.manage') && <Button icon={<Plus className="h-4 w-4" />} onClick={() => navigate('/payables/payments/new')}>New payment</Button>}
           </>
         }
       />
+      {tally && <TallyExportDialog open={tally} onOpenChange={setTally} />}
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <KpiCard label="Total outstanding" value={formatMoneyCompact(q.data?.totals?.outstanding ?? '0', cur)} />
         {buckets.map((b) => (
