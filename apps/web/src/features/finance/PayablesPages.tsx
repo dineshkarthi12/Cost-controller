@@ -314,3 +314,88 @@ export function PaymentNewPage() {
     </Page>
   );
 }
+
+interface Gstr2bResult {
+  sheet: string;
+  from?: string;
+  to?: string;
+  portalRows: number;
+  booksRows: number;
+  withoutGstin: number;
+  summary: { matched: number; amountDiffers: number; notIn2b: number; notInBooks: number; itcAtRisk: number };
+  results: Array<{
+    status: 'MATCHED' | 'AMOUNT_DIFFERS' | 'NOT_IN_2B' | 'NOT_IN_BOOKS';
+    taxDiff?: number;
+    book?: { number: string; projectCode: string; supplierName: string; supplierGstin: string | null; invoiceNo: string; invoiceDate: string | null; tax: number; total: number };
+    portal?: { gstin: string; name: string; invoiceNo: string; invoiceDate: string | null; tax: number; invoiceValue: number };
+  }>;
+}
+
+const MATCH_LABEL: Record<string, { label: string; tone: string }> = {
+  MATCHED: { label: 'Matched', tone: 'bg-emerald-50 text-emerald-800' },
+  AMOUNT_DIFFERS: { label: 'Tax differs', tone: 'bg-amber-50 text-amber-900' },
+  NOT_IN_2B: { label: 'Not in GSTR-2B', tone: 'bg-red-50 text-red-800' },
+  NOT_IN_BOOKS: { label: 'Not in our books', tone: 'bg-slate-100 text-slate-700' },
+};
+
+/** Upload GSTR-2B from the GST portal and see which supplier invoices the input tax credit is safe for. */
+export function Gstr2bPage() {
+  const { can } = useAuth();
+  const [file, setFile] = useState<File | null>(null);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [filter, setFilter] = useState('');
+  const run = useMutation({
+    mutationFn: () => {
+      const fd = new FormData();
+      fd.append('file', file!);
+      if (from) fd.append('from', from);
+      if (to) fd.append('to', to);
+      return api.upload<Gstr2bResult>('/gst/gstr2b', fd);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  if (!can('payable.view')) return <PermissionDenied />;
+  const r = run.data;
+  const rows = (r?.results ?? []).filter((x) => !filter || x.status === filter);
+  return (
+    <>
+      <PageHeader title="GSTR-2B match" subtitle="Upload GSTR-2B (Excel from the GST portal → Returns → GSTR-2B → Download). Its B2B invoices are matched with approved supplier invoices on your projects by supplier GSTIN and invoice number." />
+      <Card className="mb-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="GSTR-2B Excel" htmlFor="g2b-file"><input id="g2b-file" type="file" accept=".xlsx" className="text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
+          <Field label="Invoices from (optional)" htmlFor="g2b-from"><Input id="g2b-from" type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+          <Field label="to" htmlFor="g2b-to"><Input id="g2b-to" type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+          <Button loading={run.isPending} disabled={!file} onClick={() => run.mutate()}>Match</Button>
+        </div>
+        <p className="mt-2 text-xs text-muted">Without dates, the period of the GSTR-2B invoices is used. Suppliers need their GSTIN on the party record to be matched.</p>
+      </Card>
+      {r && (
+        <>
+          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
+            <KpiCard label="Matched" value={String(r.summary.matched)} tone="success" />
+            <KpiCard label="Tax differs" value={String(r.summary.amountDiffers)} tone={r.summary.amountDiffers ? 'warning' : 'neutral'} />
+            <KpiCard label="Not in GSTR-2B" value={String(r.summary.notIn2b)} tone={r.summary.notIn2b ? 'danger' : 'neutral'} />
+            <KpiCard label="Not in our books" value={String(r.summary.notInBooks)} />
+            <KpiCard label="Input credit at risk" value={formatMoney(String(r.summary.itcAtRisk))} tone={r.summary.itcAtRisk ? 'danger' : 'neutral'} />
+          </div>
+          {r.withoutGstin > 0 && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{r.withoutGstin} supplier invoice(s) are from suppliers without a GSTIN on record, so they cannot match.</p>}
+          <Card bodyClassName="p-0" title={`${r.portalRows} GSTR-2B line(s) on sheet "${r.sheet}" · ${r.booksRows} supplier invoice(s) ${r.from ?? ''} to ${r.to ?? ''}`} actions={<Select aria-label="Show" options={[{ value: '', label: 'All' }, ...Object.entries(MATCH_LABEL).map(([value, v]) => ({ value, label: v.label }))]} value={filter} onChange={(e) => setFilter(e.target.value)} />}>
+            <DataTable
+              rows={rows.map((x, i) => ({ ...x, id: String(i) }))}
+              rowKey={(x) => x.id}
+              columns={[
+                { key: 's', header: 'Result', cell: (x) => <span className={`rounded px-2 py-0.5 text-xs font-medium ${MATCH_LABEL[x.status].tone}`}>{MATCH_LABEL[x.status].label}</span> },
+                { key: 'sup', header: 'Supplier', cell: (x) => <span>{x.book?.supplierName ?? x.portal?.name}<span className="block font-mono text-xs text-muted">{x.book?.supplierGstin ?? x.portal?.gstin}</span></span> },
+                { key: 'inv', header: 'Invoice', cell: (x) => <span>{x.book?.invoiceNo ?? x.portal?.invoiceNo}<span className="block text-xs text-muted">{formatDate(x.book?.invoiceDate ?? x.portal?.invoiceDate)}</span></span> },
+                { key: 'doc', header: 'Our record', cell: (x) => (x.book ? `${x.book.projectCode} · ${x.book.number}` : '—') },
+                { key: 'tb', header: 'Tax in books', align: 'right', cell: (x) => (x.book ? formatMoney(String(x.book.tax)) : '—') },
+                { key: 'tp', header: 'Tax in 2B', align: 'right', cell: (x) => (x.portal ? formatMoney(String(x.portal.tax)) : '—') },
+              ]}
+            />
+          </Card>
+        </>
+      )}
+    </>
+  );
+}

@@ -2111,6 +2111,10 @@ model ClientBill {
   invoiceNo        String?
   invoiceDate      DateTime? @db.Date
   dueDate          DateTime? @db.Date
+  /// GST e-invoice: IRN and acknowledgement from the invoice registration portal, recorded after upload.
+  irn              String?
+  irnAckNo         String?
+  irnAckDate       DateTime?
   disputeNotes     String?
   status           String    @default("DRAFT")
   certifiedAt      DateTime?

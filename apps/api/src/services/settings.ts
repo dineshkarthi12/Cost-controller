@@ -63,6 +63,8 @@ export const orgSettingsSchema = z.object({
   mfaRequiredRoles: z.array(z.string().max(60)).max(60).default([]),
   /** Ledger names used in the Tally export (empty = the defaults in services/tally.ts). */
   tallyLedgers: z.record(z.string(), z.string().trim().max(120)).default({}),
+  /** SAC code printed on client e-invoices (9954 = construction services; 6 digits needed above ₹5 crore turnover). */
+  einvoiceSac: z.string().regex(/^\d{4,8}$/).default('9954'),
 });
 
 export type OrgSettings = z.infer<typeof orgSettingsSchema>;

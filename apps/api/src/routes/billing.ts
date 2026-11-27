@@ -11,6 +11,8 @@ import { audit } from '../services/audit.js';
 import { createClientBill, createContractorBill } from '../services/billing.js';
 import { submitDocument, requestHistory } from '../services/workflow.js';
 import { renderPdf } from '../services/pdf.js';
+import { buildEInvoice } from '../services/gst.js';
+import { getOrgSettings } from '../services/settings.js';
 
 export const billingRouter = Router({ mergeParams: true });
 
@@ -222,6 +224,49 @@ billingRouter.post('/client-bills/:id/submit', async (req, res) => {
 });
 
 /** Records the client's certification and invoice. The certified amount may differ from the claim. */
+/** GST e-invoice JSON (NIC schema 1.1) of a client bill and what is still missing; ?download=1 gives the file. */
+billingRouter.get('/client-bills/:id/einvoice', async (req, res) => {
+  const ctx = ctxOf(req);
+  const projectId = param(req, 'projectId');
+  assertCan(ctx, 'clientbill.view', projectId);
+  const bill = await prisma.clientBill.findFirst({ where: { id: param(req, 'id'), projectId } });
+  if (!bill) throw notFound('Bill');
+  const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { name: true, client: { select: { name: true, taxId: true, address: true } } } });
+  const org = await prisma.organisation.findUniqueOrThrow({ where: { id: ctx.orgId }, select: { name: true } });
+  const settings = await getOrgSettings(prisma, ctx.orgId);
+  const out = buildEInvoice({
+    bill,
+    seller: { gstin: settings.letterhead.gstin, legalName: settings.letterhead.legalName || org.name, address: settings.letterhead.address },
+    buyer: { gstin: project.client?.taxId ?? null, legalName: project.client?.name ?? 'Client not set on the project', address: project.client?.address ?? null },
+    sac: settings.einvoiceSac,
+    projectName: project.name,
+  });
+  if (req.query.download) {
+    await audit(prisma, ctx, { action: 'EXPORT', entityType: 'clientBill', entityId: bill.id, projectId, summary: `e-invoice JSON for ${bill.number}` });
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${bill.number}-einvoice.json"`);
+    return res.send(JSON.stringify([out.json], null, 2));
+  }
+  res.json({ ...out, irn: bill.irn, irnAckNo: bill.irnAckNo, irnAckDate: bill.irnAckDate });
+});
+
+/** Records the IRN and acknowledgement the portal returned for this bill's e-invoice. */
+billingRouter.put('/client-bills/:id/irn', async (req, res) => {
+  const ctx = ctxOf(req);
+  const projectId = param(req, 'projectId');
+  assertCan(ctx, 'clientbill.manage', projectId);
+  const data = parseBody(z.object({ irn: z.string().trim().regex(/^[0-9a-fA-F]{64}$/, 'The IRN is 64 letters and digits (0-9, a-f)'), ackNo: z.string().trim().min(1).max(30), ackDate: zDate }), req.body);
+  const bill = await prisma.clientBill.findFirst({ where: { id: param(req, 'id'), projectId } });
+  if (!bill) throw notFound('Bill');
+  if (!['CERTIFIED', 'PARTIALLY_PAID', 'PAID'].includes(bill.status)) throw businessRule('Record the client certification and invoice before the IRN');
+  const updated = await transaction(async (tx) => {
+    const u = await tx.clientBill.update({ where: { id: bill.id }, data: { irn: data.irn.toLowerCase(), irnAckNo: data.ackNo, irnAckDate: new Date(`${data.ackDate}T00:00:00Z`) } });
+    await audit(tx, ctx, { action: 'UPDATE', entityType: 'clientBill', entityId: bill.id, projectId, summary: `IRN recorded for ${bill.number} (ack ${data.ackNo})`, before: { irn: bill.irn }, after: { irn: u.irn } });
+    return u;
+  });
+  res.json({ irn: updated.irn, irnAckNo: updated.irnAckNo, irnAckDate: updated.irnAckDate });
+});
+
 billingRouter.post('/client-bills/:id/client-certification', async (req, res) => {
   const ctx = ctxOf(req);
   const projectId = param(req, 'projectId');

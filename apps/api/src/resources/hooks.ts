@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import {
+  validateGstin,
+  validatePan,
   D,
   money,
   qty as fmtQty,
@@ -48,6 +50,22 @@ async function linesOrExisting(tx: Tx, data: Record<string, any>, existing: Reco
 }
 
 export const HOOKS: Record<string, ResourceHooks> = {
+  parties: {
+    async prepare(_tx, _ctx, _scope, data, existing) {
+      // GSTIN and PAN are checked (format, state code and check digit) so returns and Tally get valid numbers.
+      // Only new or changed values are checked, so an older record can still be edited.
+      if (typeof data.taxId === 'string' && data.taxId.trim() && data.taxId !== existing?.taxId) {
+        const g = validateGstin(data.taxId);
+        if (!g.ok) throw validationError(`GSTIN ${g.gstin}: ${g.error}`);
+        data.taxId = g.gstin;
+      }
+      if (typeof data.pan === 'string' && data.pan.trim() && data.pan !== existing?.pan) {
+        const p = validatePan(data.pan);
+        if (!p.ok) throw validationError(`PAN ${p.pan}: ${p.error}`);
+        data.pan = p.pan;
+      }
+    },
+  },
   materials: {
     /** A changed rate or unit re-prices every BOM line that takes its rate from this material. */
     async afterSave(tx, ctx, _scope, rec, existing) {

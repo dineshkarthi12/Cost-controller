@@ -15,9 +15,13 @@ import { hashPassword } from '../src/lib/crypto.js';
 import { bootstrapOrganisation } from '../src/services/bootstrap.js';
 import { storageAvailable } from '../src/services/storage.js';
 import { createApp } from '../src/app.js';
+import { gstinCheckChar } from '@toprock/shared';
 
 // The development default must never reach a production database.
 if ((process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') && !process.env.SEED_PASSWORD) throw new Error('Set SEED_PASSWORD (min. 12 characters) to seed in production');
+/** A demo GSTIN (Tamil Nadu) with a correct check digit. */
+const demoGstin = (n: number) => { const base = `33ABCDE${n % 10}123F1Z`; return base + gstinCheckChar(base); };
+
 // Trim: values pasted into hosting dashboards often carry a trailing space or newline.
 const PASSWORD = process.env.SEED_PASSWORD?.trim() || 'Toprock@2025!';
 if (process.env.SEED_PASSWORD && process.env.SEED_PASSWORD !== PASSWORD) console.warn('⚠ SEED_PASSWORD had leading/trailing spaces; they were removed.');
@@ -290,7 +294,7 @@ async function main() {
     ['SC-BHT', 'Bharat Enterprises', ['SUBCONTRACTOR', 'SUPPLIER'], 'Bharat Patel'],
     ['SC-SKY', 'Skyline MEP Contractors', ['SUBCONTRACTOR'], 'Joseph Mathew'],
   ] as const) {
-    parties[code] = await A.post('/org/r/parties', { code, name, kinds: [...kinds], contactName: contact, email: `${code.toLowerCase()}@example.com`, phone: '+91 44 0000 0000', isApproved: true, paymentTermsDays: 30, taxId: `33ABCDE${code.length}123F1Z5` });
+    parties[code] = await A.post('/org/r/parties', { code, name, kinds: [...kinds], contactName: contact, email: `${code.toLowerCase()}@example.com`, phone: '+91 44 0000 0000', isApproved: true, paymentTermsDays: 30, taxId: demoGstin(code.length) });
   }
   const mats: Record<string, any> = {};
   for (const [code, name, category, unit, rate, reorder] of [
@@ -1013,7 +1017,7 @@ async function main() {
   await KV.put(`/projects/${tnd1.workspaceId}/estimate/settings`, { overheadPct: '0.08', contingencyPct: '0.03', profitPct: '0.08', builtUpArea: '42000', projectType: 'RESIDENTIAL' });
   const tv2 = await KV.post(`/projects/${tnd1.workspaceId}/estimate/versions`, { label: 'After addendum 1', note: 'Steel quantity revised to 176 MT; profit 8 % to stay competitive' });
   // Estimate approval: estimator → estimation head (approved) → project director (pending).
-  await A.put('/admin/settings', { settings: { letterhead: { legalName: 'TOPROCK GLOBAL (Demo)', address: 'No. 18, Arcot Road, Vadapalani, Chennai 600026', phone: '+91 44 0000 0000', email: 'tenders@toprock.example', gstin: '33AAACT0000A1Z0', website: 'www.toprock.example' } } });
+  await A.put('/admin/settings', { settings: { letterhead: { legalName: 'TOPROCK GLOBAL (Demo)', address: 'No. 18, Arcot Road, Vadapalani, Chennai 600026', phone: '+91 44 0000 0000', email: 'tenders@toprock.example', gstin: `33AAACT0000A1Z${gstinCheckChar('33AAACT0000A1Z')}`, website: 'www.toprock.example' } } });
   await KV.post(`/projects/${tnd1.workspaceId}/estimate/versions/${tv2.id}/submit`, { comment: 'Revised after addendum 1. Due in 2 days.' });
   const dkInbox = (await DK.get('/approvals/inbox')) as Array<{ id: string; entityId: string }>;
   await DK.post(`/approvals/${dkInbox.find((x) => x.entityId === tv2.id)!.id}/approve`, { comment: 'Rates checked against the library. OK from estimation.' });

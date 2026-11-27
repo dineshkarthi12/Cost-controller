@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { KeyRound, Mail, Pencil, Plug, Plus, RotateCcw, Save, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
-import { DEFAULT_DOC_TYPES, MENU_FOR_EVERYONE, MODULES, MODULE_GROUPS, PERMISSION_AREAS, SPECIAL_PERMISSIONS } from '@toprock/shared';
+import { DEFAULT_DOC_TYPES, MENU_FOR_EVERYONE, MODULES, MODULE_GROUPS, PERMISSION_AREAS, SPECIAL_PERMISSIONS, validateGstin } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime, formatMoney, humanize, formatMoneyShort } from '../../lib/format';
@@ -475,6 +475,7 @@ interface OrgSettings {
   reportReminderTime: string;
   mfaRequiredRoles: string[];
   tallyLedgers: Record<string, string>;
+  einvoiceSac: string;
 }
 interface SettingsResp {
   org: { id: string; name: string; code: string; baseCurrency: string; timezone: string; isDemo: boolean };
@@ -660,7 +661,8 @@ function GeneralSettings() {
           <Field label="Address" className="sm:col-span-2"><Input value={d.settings.letterhead.address} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, address: e.target.value } })} /></Field>
           <Field label="Phone"><Input value={d.settings.letterhead.phone} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, phone: e.target.value } })} /></Field>
           <Field label="Email"><Input value={d.settings.letterhead.email} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, email: e.target.value } })} /></Field>
-          <Field label="GSTIN"><Input value={d.settings.letterhead.gstin} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, gstin: e.target.value.toUpperCase() } })} /></Field>
+          <Field label="GSTIN" error={d.settings.letterhead.gstin && !validateGstin(d.settings.letterhead.gstin).ok ? validateGstin(d.settings.letterhead.gstin).error : undefined} help={d.settings.letterhead.gstin && validateGstin(d.settings.letterhead.gstin).ok ? `State: ${validateGstin(d.settings.letterhead.gstin).state}` : undefined}><Input value={d.settings.letterhead.gstin} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, gstin: e.target.value.toUpperCase() } })} /></Field>
+          <Field label="SAC code on e-invoices" help="9954 = construction services; use 6 digits (e.g. 995411) above ₹5 crore turnover"><Input value={d.settings.einvoiceSac ?? '9954'} disabled={ro} inputMode="numeric" onChange={(e) => ss({ einvoiceSac: e.target.value.replace(/\D/g, '') })} /></Field>
           <Field label="Website"><Input value={d.settings.letterhead.website} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, website: e.target.value } })} /></Field>
         </div>
       </Card>

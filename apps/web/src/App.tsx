@@ -21,6 +21,7 @@ const LedgerPage = lazyNamed(() => import('./features/finance/BudgetPages'), 'Le
 const InvoiceNewPage = lazyNamed(() => import('./features/finance/PayablesPages'), 'InvoiceNewPage');
 const PaymentNewPage = lazyNamed(() => import('./features/finance/PayablesPages'), 'PaymentNewPage');
 const PayablesOverview = lazyNamed(() => import('./features/finance/PayablesPages'), 'PayablesOverview');
+const Gstr2bPage = lazyNamed(() => import('./features/finance/PayablesPages'), 'Gstr2bPage');
 const MonthEndPage = lazyNamed(() => import('./features/finance/MonthEndPage'), 'MonthEndPage');
 const PeriodDetailPage = lazyNamed(() => import('./features/finance/MonthEndPage'), 'PeriodDetailPage');
 const GrnNewPage = lazyNamed(() => import('./features/procurement/ProcurementPages'), 'GrnNewPage');
@@ -122,6 +123,7 @@ const MODULE_TABS: Record<string, TabDef[]> = {
     T('Overview & aging', '/payables', undefined, { element: <PayablesOverview /> }),
     T('Supplier invoices', '/payables/invoices', 'supplierInvoices', { createElement: <InvoiceNewPage />, listProps: { statusOptions: ['DRAFT', 'SUBMITTED', 'EXCEPTION', 'RETURNED', 'APPROVED', 'PARTIALLY_PAID', 'PAID', 'REJECTED', 'CANCELLED'] } }),
     T('Payments & receipts', '/payables/payments', 'payments', { createElement: <PaymentNewPage /> }),
+    T('GSTR-2B match', '/payables/gstr2b', undefined, { element: <Gstr2bPage /> }),
   ],
   subcontractors: [
     T('Subcontractors', '/subcontractors', undefined, { element: <ResourceList resourceKey="parties" basePath="/materials/parties" title="Subcontractors" fixedFilters={{ kinds: 'SUBCONTRACTOR' }} /> }),

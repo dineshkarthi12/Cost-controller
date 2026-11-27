@@ -55,7 +55,7 @@ describe('supplier lists as sites keep them', () => {
     ws.addRow([]);
     ws.addRow(['S.No', 'Name of Supplier / Contractor', 'Scope of Work', 'Contact Person', 'Mobile No', 'Email ID', 'GST No', 'Address', 'Credit Days']);
     ws.addRow([null, 'SUPPLIERS']);
-    ws.addRow([1, 'Sri Balaji Suppliers', 'Cement, Steel', 'Balaji', 9840012345, 'balaji@gmail.com / accounts@balaji.in', '33ABCDE1234F1Z5', 'Chennai', '30 days']);
+    ws.addRow([1, 'Sri Balaji Suppliers', 'Cement, Steel', 'Balaji', 9840012345, 'balaji@gmail.com / accounts@balaji.in', '33ABCDE1234F1Z7', 'Chennai', '30 days']);
     ws.addRow([2, 'Kajaria Ceramics Dealer', 'Tiles', 'Ravi', '98400 11111', '', '', 'Chennai', '']);
     ws.addRow([null, 'SUB-CONTRACTORS']);
     ws.addRow([3, 'Ganesh Interiors', 'Carpentry & Interiors', 'Ganesh', '9840022222', '', '', 'Chennai', 15]);
@@ -67,7 +67,7 @@ describe('supplier lists as sites keep them', () => {
     expect(pre.body.summary).toMatchObject({ total: 4, valid: 4, invalid: 0 });
     expect(pre.body.summary.notes.join(' ')).toMatch(/row 3/);
     const by = Object.fromEntries(pre.body.rows.map((r: any) => [r.values.name, r]));
-    expect(by['Sri Balaji Suppliers']).toMatchObject({ row: 5, values: { kinds: 'SUPPLIER', phone: '9840012345', email: 'balaji@gmail.com', taxId: '33ABCDE1234F1Z5', paymentTermsDays: '30', supplies: 'Cement, Steel', contactName: 'Balaji' } });
+    expect(by['Sri Balaji Suppliers']).toMatchObject({ row: 5, values: { kinds: 'SUPPLIER', phone: '9840012345', email: 'balaji@gmail.com', taxId: '33ABCDE1234F1Z7', paymentTermsDays: '30', supplies: 'Cement, Steel', contactName: 'Balaji' } });
     expect(by['Ganesh Interiors'].values.kinds).toBe('SUBCONTRACTOR');
     expect(by['Sri Balaji Suppliers'].values.code).toMatch(/^SUP-\d{4}$/);
     expect(by['Ganesh Interiors'].values.code).toMatch(/^SUB-\d{4}$/);

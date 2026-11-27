@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
-import { D, COST_CATEGORIES } from '@toprock/shared';
+import { D, COST_CATEGORIES, validateGstin } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
 import { config } from '../config.js';
 import { param, parseBody } from '../lib/http.js';
@@ -219,6 +219,11 @@ async function validateRows(ctx: AccessContext, kind: Kind, projectId: string | 
           const e = /[^\s,;/<>()]+@[^\s,;/<>()]+\.[a-z]{2,}/i.exec(r.values.email);
           if (e) r.values.email = e[0];
           else r.errors.push('Invalid email');
+        }
+        if (r.values.taxId) {
+          const g = validateGstin(r.values.taxId);
+          if (g.ok) r.values.taxId = g.gstin;
+          else r.errors.push(`GSTIN ${g.gstin}: ${g.error}`);
         }
         if (!r.values.code) {
           const prefix = roles[0] === 'SUBCONTRACTOR' ? 'SUB' : roles[0] === 'CLIENT' ? 'CLI' : roles[0] === 'CONSULTANT' ? 'CON' : 'SUP';

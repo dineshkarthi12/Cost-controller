@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ALL_PERMISSIONS, DEFAULT_DOC_TYPES, DEFAULT_ROLES, DEFAULT_ROLE_MENUS, MENU_FOR_EVERYONE, MODULES, roleMenu, zDecimal } from '@toprock/shared';
+import { ALL_PERMISSIONS, DEFAULT_DOC_TYPES, DEFAULT_ROLES, DEFAULT_ROLE_MENUS, MENU_FOR_EVERYONE, MODULES, roleMenu, validateGstin, zDecimal } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
 import { pageParams, param, parseBody } from '../lib/http.js';
 import { conflict, forbidden, notFound, validationError } from '../lib/errors.js';
@@ -268,6 +268,11 @@ adminRouter.put('/settings', async (req, res) => {
     const sent = (req.body?.settings ?? {}) as Record<string, unknown>;
     const changed = Object.fromEntries(Object.entries(body.settings ?? {}).filter(([k]) => k in sent));
     const next = orgSettingsSchema.parse({ ...before, ...changed });
+    if (next.letterhead.gstin && next.letterhead.gstin !== before.letterhead.gstin) {
+      const g = validateGstin(next.letterhead.gstin);
+      if (!g.ok) throw validationError(`Company GSTIN ${g.gstin}: ${g.error}`);
+      next.letterhead.gstin = g.gstin;
+    }
     if ('mfaRequiredRoles' in changed) {
       const known = new Set((await tx.role.findMany({ where: { orgId: ctx.orgId }, select: { code: true } })).map((r) => r.code));
       const unknown = next.mfaRequiredRoles.filter((r) => !known.has(r));

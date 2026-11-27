@@ -374,6 +374,52 @@ export function ClientBillingPage() {
   );
 }
 
+/** GST e-invoice of a client bill: what is missing, the JSON to upload on the portal, and the IRN it returns. */
+function EInvoicePanel({ billId, canManage }: { billId: string; canManage: boolean }) {
+  const projectId = useProjectId();
+  const qc = useQueryClient();
+  const url = `/projects/${projectId}/billing/client-bills/${billId}/einvoice`;
+  const q = useQuery({ queryKey: ['p', 'einvoice', billId], queryFn: () => api.get<{ issues: string[]; irn: string | null; irnAckNo: string | null; irnAckDate: string | null; json: { ValDtls: Record<string, number> } }>(url) });
+  const [f, setF] = useState({ irn: '', ackNo: '', ackDate: todayIso() });
+  const save = useMutation({ mutationFn: () => api.put(`/projects/${projectId}/billing/client-bills/${billId}/irn`, f), onSuccess: () => { toast.success('IRN recorded'); void qc.invalidateQueries({ queryKey: ['p', 'einvoice', billId] }); }, onError: (e: Error) => toast.error(e.message) });
+  if (q.isLoading) return <LoadingBlock rows={3} />;
+  if (!q.data) return null;
+  const d = q.data;
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <div className="space-y-3 text-sm">
+        {d.issues.length ? (
+          <div className="rounded-lg bg-amber-50 p-3 text-amber-900" role="status">
+            <p className="font-medium">Before the portal accepts this e-invoice:</p>
+            <ul className="mt-1 list-disc pl-5">{d.issues.map((i) => <li key={i}>{i}</li>)}</ul>
+          </div>
+        ) : (
+          <p className="rounded-lg bg-emerald-50 p-3 text-emerald-900">Ready: every field the portal needs is filled in.</p>
+        )}
+        <DescriptionList columns={2} items={[{ label: 'Taxable value', value: formatMoney(String(d.json.ValDtls.AssVal)) }, { label: 'CGST + SGST', value: formatMoney(String(d.json.ValDtls.CgstVal + d.json.ValDtls.SgstVal)) }, { label: 'IGST', value: formatMoney(String(d.json.ValDtls.IgstVal)) }, { label: 'Invoice value', value: formatMoney(String(d.json.ValDtls.TotInvVal)) }]} />
+        <Button variant="outline" onClick={() => window.location.assign(api.url(url, { download: '1' }))}>Download e-invoice JSON</Button>
+        <p className="text-xs text-muted">Upload the JSON on the e-invoice portal (einvoice1.gst.gov.in → e-Invoice → Bulk upload), then record the IRN it returns here. SAC code and company GSTIN are set in Settings.</p>
+      </div>
+      <div className="space-y-3 text-sm">
+        {d.irn ? (
+          <DescriptionList columns={2} items={[{ label: 'IRN', value: <span className="break-all font-mono text-xs">{d.irn}</span> }, { label: 'Ack no.', value: d.irnAckNo }, { label: 'Ack date', value: formatDate(d.irnAckDate) }]} />
+        ) : canManage ? (
+          <div className="space-y-3">
+            <Field label="IRN (64 characters)"><Input value={f.irn} onChange={(e) => setF({ ...f, irn: e.target.value.trim() })} /></Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Ack no."><Input value={f.ackNo} onChange={(e) => setF({ ...f, ackNo: e.target.value })} /></Field>
+              <Field label="Ack date"><Input type="date" value={f.ackDate} onChange={(e) => setF({ ...f, ackDate: e.target.value })} /></Field>
+            </div>
+            <Button loading={save.isPending} disabled={f.irn.length !== 64 || !f.ackNo} onClick={() => save.mutate()}>Record IRN</Button>
+          </div>
+        ) : (
+          <p className="text-muted">No IRN recorded yet.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ClientBillDetail() {
   const { id = '' } = useParams();
   const projectId = useProjectId();
@@ -414,12 +460,13 @@ export function ClientBillDetail() {
         <KpiCard label="Outstanding" value={formatMoneyCompact(String(Number(b.certifiedAmount ?? 0) - Number(b.receivedAmount)), cur)} tone="warning" />
       </div>
       <Card bodyClassName="p-0">
-        <Tabs value={tab} onValueChange={setTab} tabs={[{ value: 'summary', label: 'Calculation' }, { value: 'lines', label: 'BOQ lines', count: b.lines?.length }, { value: 'approvals', label: 'Approvals' }, { value: 'receipts', label: 'Receipts', count: b.receipts?.length }, { value: 'attachments', label: 'Attachments' }, { value: 'history', label: 'History' }]} className="px-4 pt-1">
+        <Tabs value={tab} onValueChange={setTab} tabs={[{ value: 'summary', label: 'Calculation' }, { value: 'lines', label: 'BOQ lines', count: b.lines?.length }, { value: 'einvoice', label: 'e-Invoice' }, { value: 'approvals', label: 'Approvals' }, { value: 'receipts', label: 'Receipts', count: b.receipts?.length }, { value: 'attachments', label: 'Attachments' }, { value: 'history', label: 'History' }]} className="px-4 pt-1">
           <TabPanel value="summary" className="grid gap-6 py-5 lg:grid-cols-2">
             <CalcTable b={{ ...b, net: b.netAmount }} cur={cur} />
             <DescriptionList columns={2} items={[{ label: 'Invoice no.', value: b.invoiceNo }, { label: 'Invoice date', value: formatDate(b.invoiceDate) }, { label: 'Payment due', value: formatDate(b.dueDate) }, { label: 'Approved variations to date', value: formatMoney(b.variationValue, cur) }]} />
           </TabPanel>
           <TabPanel value="lines" className="py-4">{b.lines && <LinesTable lines={b.lines} cur={cur} />}</TabPanel>
+          <TabPanel value="einvoice" className="py-4">{tab === 'einvoice' && <EInvoicePanel billId={b.id} canManage={!!b._permissions?.canDispute || !!b._permissions?.canCertify} />}</TabPanel>
           <TabPanel value="approvals" className="py-4"><ApprovalTimeline docType="CLIENT_BILL" entityId={b.id} onChanged={inv} /></TabPanel>
           <TabPanel value="receipts" className="py-4">
             {b.receipts?.length ? <ul className="divide-y divide-line">{b.receipts.map((r) => <li key={r.id} className="flex justify-between py-2 text-sm"><span>{r.payment.number} · {formatDate(r.payment.date)}</span><span className="flex items-center gap-2">{formatMoney(r.amount, cur)} <StatusBadge status={r.payment.status} /></span></li>)}</ul> : <p className="text-sm text-muted">No receipts yet. Record receipts in Payments & receipts.</p>}
