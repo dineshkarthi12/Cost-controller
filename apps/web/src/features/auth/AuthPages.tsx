@@ -6,7 +6,8 @@ import { KeyRound, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime } from '../../lib/format';
-import { Button, Card, Field, Input, Badge } from '../../components/ui';
+import { Button, Card, Field, Input, Badge, Select } from '../../components/ui';
+import { LANGS, setLang, useLang, type Lang } from '../../lib/i18n';
 import { Page, PageHeader } from '../../components/layout/AppShell';
 import { LoginScreen } from './login/LoginScreen';
 
@@ -196,6 +197,7 @@ export function AccountPage() {
     <Page className="max-w-4xl">
       <PageHeader title="My account" subtitle={`${me.user.name} · ${me.user.email}`} />
       <div className="grid gap-4 md:grid-cols-2">
+        <LanguageCard />
         <Card title="Change password">
           <div className="space-y-3">
             <Field label="Current password">
@@ -249,5 +251,17 @@ export function AccountPage() {
         </Card>
       </div>
     </Page>
+  );
+}
+
+/** Screen language for this device: Tamil for site crews, English for the office. */
+function LanguageCard() {
+  const lang = useLang();
+  return (
+    <Card title="Language" subtitle="Menus, Today, forms and buttons. Kept on this device.">
+      <Field label="Screen language" htmlFor="lang">
+        <Select id="lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)} options={LANGS} />
+      </Field>
+    </Card>
   );
 }

@@ -10,6 +10,7 @@ import { useProjectId } from '../../lib/auth';
 import { useFormDraft, clearDraft } from '../../lib/drafts';
 import { formatMoney } from '../../lib/format';
 import { Button, Checkbox, Field, Input, Select, Textarea, cx, ConfirmDialog } from '../ui';
+import { tr } from '../../lib/i18n';
 import { RefSelect, type RefOption } from './RefSelect';
 import { SuggestInput, matchSuggestions, type Suggestion } from './SuggestInput';
 
@@ -264,7 +265,7 @@ function LinesEditor({ f, form, errors, disabled, refParams, resourceKey }: { f:
           <div key={item.id} className={cx('rounded-lg border p-3', problems.length ? 'border-amber-300 bg-amber-50/60' : 'border-line bg-slate-50/60')}>
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-semibold text-muted">
-                {f.label} line {idx + 1}
+                {tr(`${f.label} line ${idx + 1}`)}
                 {row._row !== undefined && <span className="ml-1 font-normal">(Excel row {String(row._row)})</span>}
                 {preview && <span className="ml-2 font-normal text-ink">≈ {preview}</span>}
                 {problems.length > 0 && <span className="ml-2 font-normal text-amber-800">{problems.join(' · ')}</span>}
@@ -330,7 +331,7 @@ function LinesEditor({ f, form, errors, disabled, refParams, resourceKey }: { f:
       {!disabled && (
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => append(toUiRow(f.lines ?? [], {}) as never)}>
-            Add {lowerLabel(f.label)} line
+            {`Add ${lowerLabel(f.label)} line`}
           </Button>
           {resourceKey && (
             <ExcelLines
@@ -499,12 +500,12 @@ export function ResourceForm({ def, mode, record, initial, draftKey, onSubmit, o
       {Object.entries(sections).map(([section, fs]) =>
         section.startsWith('__lines_') ? (
           <fieldset key={section}>
-            <legend className="mb-3 text-sm font-semibold text-ink">{fs[0].label}</legend>
+            <legend className="mb-3 text-sm font-semibold text-ink">{tr(fs[0].label)}</legend>
             <LinesEditor f={fs[0]} form={form} errors={errors} resourceKey={def.key} refParams={refParams ? (lf, row) => refParams(lf, row, values) : undefined} />
           </fieldset>
         ) : (
           <fieldset key={section}>
-            {Object.keys(sections).length > 1 && <legend className="mb-3 text-sm font-semibold text-ink">{section}</legend>}
+            {Object.keys(sections).length > 1 && <legend className="mb-3 text-sm font-semibold text-ink">{tr(section)}</legend>}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {fs.map((f) => (
                 <Controller

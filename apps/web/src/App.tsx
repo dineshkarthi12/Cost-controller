@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router';
 import { useAuth } from './lib/auth';
 import { lazyNamed } from './lib/lazyPage';
+import { useLang } from './lib/i18n';
 import { AppShell } from './components/layout/AppShell';
 import { LoadingBlock, PermissionDenied } from './components/ui';
 import { moduleRoutes, type TabDef } from './features/modules';
@@ -200,5 +201,7 @@ const router = createBrowserRouter([
 ]);
 
 export function App() {
-  return <RouterProvider router={router} />;
+  // A language change redraws every screen (texts are translated while drawing); the router keeps the page.
+  const lang = useLang();
+  return <RouterProvider key={lang} router={router} />;
 }

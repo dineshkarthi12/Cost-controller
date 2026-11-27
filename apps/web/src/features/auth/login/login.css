@@ -202,6 +202,26 @@
   width: 15px;
   height: 15px;
 }
+.login-lang {
+  display: block;
+  margin: 10px auto 0;
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e4fbf;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.login-lang:hover {
+  text-decoration: underline;
+}
+.login-lang:focus-visible {
+  outline: 2px solid #1e4fbf;
+  outline-offset: 2px;
+}
 .login-legal {
   position: absolute;
   bottom: 26px;

@@ -4,6 +4,7 @@ import { AlertTriangle, BadgeCheck, CheckCircle2, ChevronRight, ClipboardList, F
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDate } from '../../lib/format';
+import { tr } from '../../lib/i18n';
 import { Badge, Card, ErrorState, LoadingBlock, cx } from '../../components/ui';
 import { Page, PageHeader } from '../../components/layout/AppShell';
 
@@ -53,8 +54,8 @@ export function TodayPage() {
   return (
     <Page className="max-w-4xl">
       <PageHeader
-        title={`Today${firstName ? ` · ${firstName}` : ''}`}
-        subtitle={q.data ? `${formatDate(q.data.date, { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })} · ${q.data.open ? `${q.data.open} thing${q.data.open === 1 ? '' : 's'} to do` : 'All done for today'}` : 'What you have to do today'}
+        title={`${tr('Today')}${firstName ? ` · ${firstName}` : ''}`}
+        subtitle={q.data ? `${formatDate(q.data.date, { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })} · ${tr(q.data.open ? `${q.data.open} thing${q.data.open === 1 ? '' : 's'} to do` : 'All done for today')}` : 'What you have to do today'}
       />
       {q.isLoading ? (
         <LoadingBlock rows={6} />
@@ -67,8 +68,8 @@ export function TodayPage() {
               <div className="flex items-center gap-3 py-2">
                 <CheckCircle2 className="h-8 w-8 text-emerald-600" aria-hidden />
                 <div>
-                  <p className="font-semibold text-ink">Nothing pending</p>
-                  <p className="text-sm text-muted">Approvals, reports, deliveries and tasks are all up to date.</p>
+                  <p className="font-semibold text-ink">{tr('Nothing pending')}</p>
+                  <p className="text-sm text-muted">{tr('Approvals, reports, deliveries and tasks are all up to date.')}</p>
                 </div>
               </div>
             </Card>
@@ -82,7 +83,7 @@ export function TodayPage() {
                 {done.map((s) => (
                   <li key={s.key} className="flex items-center gap-2 text-sm text-muted">
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
-                    {DONE_TEXT[s.key]}
+                    {tr(DONE_TEXT[s.key])}
                   </li>
                 ))}
               </ul>
@@ -113,15 +114,15 @@ function SectionCard({ s }: { s: Section }) {
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="flex flex-wrap items-center gap-2 font-semibold text-ink">
-            {s.title}
+            {tr(s.title)}
             <Badge tone={late ? 'danger' : 'info'}>{s.total}</Badge>
-            {late > 0 && <Badge tone="danger">{late} late</Badge>}
+            {late > 0 && <Badge tone="danger">{tr(`${late} late`)}</Badge>}
           </h2>
-          <p className="text-xs text-muted">{s.hint}</p>
+          <p className="text-xs text-muted">{tr(s.hint)}</p>
         </div>
         {s.link && (
           <Link to={s.link} className="shrink-0 text-xs font-medium whitespace-nowrap text-brand-600 hover:underline">
-            See all
+            {tr('See all')}
           </Link>
         )}
       </div>
@@ -129,12 +130,12 @@ function SectionCard({ s }: { s: Section }) {
         {s.items.map((i) => (
           <li key={i.id}>
             <button type="button" disabled={!i.link} onClick={() => open(i)} className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-left', i.link ? 'hover:bg-slate-50' : 'cursor-default')}>
-              {i.overdue ? <AlertTriangle className="h-4 w-4 shrink-0 text-red-500" aria-label="Late" /> : <span className="h-4 w-4 shrink-0" />}
+              {i.overdue ? <AlertTriangle className="h-4 w-4 shrink-0 text-red-500" aria-label={tr('Late')} /> : <span className="h-4 w-4 shrink-0" />}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-ink">{i.title}</span>
+                <span className="block truncate text-sm text-ink">{tr(i.title)}</span>
                 {(i.detail || i.projectCode) && (
                   <span className={cx('block truncate text-xs', i.overdue ? 'text-red-600' : 'text-muted')}>
-                    {[i.projectCode, i.detail].filter(Boolean).join(' · ')}
+                    {[i.projectCode, i.detail && tr(i.detail)].filter(Boolean).join(' · ')}
                   </span>
                 )}
               </span>
@@ -143,7 +144,7 @@ function SectionCard({ s }: { s: Section }) {
           </li>
         ))}
       </ul>
-      {s.total > s.items.length && <p className="border-t border-line px-4 py-2 text-xs text-muted">and {s.total - s.items.length} more</p>}
+      {s.total > s.items.length && <p className="border-t border-line px-4 py-2 text-xs text-muted">{tr(`and ${s.total - s.items.length} more`)}</p>}
     </Card>
   );
 }

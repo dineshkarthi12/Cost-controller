@@ -822,7 +822,7 @@ export function ResourceCreate({ resourceKey, basePath, initial: initialProp, ti
         actions={
           source && !copied ? (
             <Button variant="success" icon={<Copy className="h-4 w-4" />} loading={copy.isPending} onClick={() => copy.mutate()}>
-              Same as {String(source.number ?? 'last')} ({sourceDate})
+              {`Same as ${String(source.number ?? 'last')} (${sourceDate})`}
             </Button>
           ) : undefined
         }

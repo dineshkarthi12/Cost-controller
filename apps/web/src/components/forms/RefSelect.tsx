@@ -6,6 +6,7 @@ import type { RefSource } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { cx } from '../ui';
+import { tr } from '../../lib/i18n';
 
 export interface RefOption {
   value: string;
@@ -86,7 +87,7 @@ export function RefSelect({ source, value, onChange, label, initialLabel, placeh
           aria-expanded={open}
           className={cx('input flex items-center justify-between gap-2 text-left', !value && 'text-slate-400', invalid && 'border-red-400')}
         >
-          <span className="truncate">{value ? display : placeholder}</span>
+          <span className="truncate">{value ? display : tr(placeholder)}</span>
           <span className="flex items-center gap-1">
             {value && !disabled && (
               <span
@@ -127,7 +128,7 @@ export function RefSelect({ source, value, onChange, label, initialLabel, placeh
                 choose(items[active]);
               }
             }}
-            placeholder="Type to search…"
+            placeholder={tr('Type to search…')}
             className="mb-1 w-full rounded-md border border-line px-2.5 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
             role="combobox"
             aria-controls={listId}

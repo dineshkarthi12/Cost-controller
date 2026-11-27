@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Popover from '@radix-ui/react-popover';
 import { toast } from 'sonner';
-import { Bell, Camera, ChevronDown, ChevronsLeft, ChevronsRight, Home, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, Sunrise, User, WifiOff, X } from 'lucide-react';
+import { Bell, Camera, ChevronDown, ChevronsLeft, ChevronsRight, Home, Languages, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, Sunrise, User, WifiOff, X } from 'lucide-react';
 import { MODULES, MODULE_GROUPS, type ModuleDef } from '@toprock/shared';
 import { useAuth } from '../../lib/auth';
 import { api, type Paged } from '../../lib/api';
@@ -11,6 +11,7 @@ import { useOnline, useUploadQueue } from '../../lib/offline';
 import { onOutboxSent, removeOutboxItem, retryOutboxItem, useOutbox } from '../../lib/outbox';
 import { relativeTime } from '../../lib/format';
 import { ModuleIcon } from '../../lib/icons';
+import { setLang, tr, trNode, useLang } from '../../lib/i18n';
 import { Badge, Button, Dialog, EmptyState, IconButton, Menu, cx } from '../ui';
 
 const COLLAPSE_KEY = 'tr.sidebarCollapsed';
@@ -39,13 +40,13 @@ function Logo({ compact }: { compact?: boolean }) {
 function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const modules = useVisibleModules();
   return (
-    <nav className="flex-1 overflow-y-auto px-2 py-2" aria-label="Main navigation">
+    <nav className="flex-1 overflow-y-auto px-2 py-2" aria-label={tr('Main navigation')}>
       {MODULE_GROUPS.map((g) => {
         const items = modules.filter((m) => m.group === g);
         if (!items.length) return null;
         return (
           <div key={g} className="mb-2.5">
-            {!collapsed && <p className="truncate px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-blue-200/60">{g}</p>}
+            {!collapsed && <p className="truncate px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-blue-200/60">{tr(g)}</p>}
             <ul className="space-y-0.5">
               {items.map((m) => (
                 <li key={m.key}>
@@ -53,11 +54,11 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
                     to={m.path}
                     end={m.path === '/'}
                     onClick={onNavigate}
-                    title={m.label}
+                    title={tr(m.label)}
                     className={({ isActive }) => cx('group flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors', isActive ? 'bg-brand-600 text-white shadow-sm' : 'text-blue-100/85 hover:bg-white/10 hover:text-white', collapsed && 'justify-center px-2')}
                   >
                     <ModuleIcon name={m.icon} className="h-4 w-4 shrink-0" />
-                    {!collapsed && <span className="truncate">{m.navLabel ?? m.label}</span>}
+                    {!collapsed && <span className="truncate">{tr(m.navLabel ?? m.label)}</span>}
                   </NavLink>
                 </li>
               ))}
@@ -75,7 +76,7 @@ function ProjectSwitcher() {
   if (!me?.projects.length) return null;
   return (
     <label className="relative flex min-w-0 items-center">
-      <span className="sr-only">Current project</span>
+      <span className="sr-only">{tr('Current project')}</span>
       <select
         value={projectId ?? ''}
         onChange={(e) => {
@@ -136,8 +137,8 @@ function GlobalSearch({ autoFocus, onDone }: { autoFocus?: boolean; onDone?: () 
               setOpen(true);
             }}
             onKeyDown={(e) => e.key === 'Enter' && res.data?.[0] && go(res.data[0])}
-            placeholder="Search documents, projects, suppliers…"
-            aria-label="Global search"
+            placeholder={tr('Search documents, projects, suppliers…')}
+            aria-label={tr('Global search')}
             className="h-9 w-full rounded-lg border border-line bg-slate-50 pl-9 pr-3 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100"
           />
         </div>
@@ -198,13 +199,13 @@ function NotificationBell() {
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={8} className="z-50 w-[min(380px,calc(100vw-1.5rem))] rounded-xl border border-line bg-white shadow-xl">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
-            <p className="text-sm font-semibold">Notifications</p>
+            <p className="text-sm font-semibold">{tr('Notifications')}</p>
             <button className="text-xs font-medium text-brand-600 hover:underline disabled:opacity-50" disabled={!unread} onClick={() => readAll.mutate()}>
-              Mark all read
+              {tr('Mark all read')}
             </button>
           </div>
           <ul className="max-h-96 overflow-y-auto">
-            {q.data?.items.length === 0 && <li className="p-6 text-center text-sm text-muted">You’re all caught up.</li>}
+            {q.data?.items.length === 0 && <li className="p-6 text-center text-sm text-muted">{tr('You’re all caught up.')}</li>}
             {q.data?.items.map((n) => (
               <li key={n.id}>
                 <button
@@ -226,7 +227,7 @@ function NotificationBell() {
             ))}
           </ul>
           <Link to="/notifications" className="block border-t border-line px-4 py-2.5 text-center text-sm font-medium text-brand-600 hover:bg-slate-50">
-            View all
+            {tr('View all')}
           </Link>
         </Popover.Content>
       </Popover.Portal>
@@ -236,6 +237,7 @@ function NotificationBell() {
 
 function UserMenu() {
   const { me, logout } = useAuth();
+  const lang = useLang();
   const navigate = useNavigate();
   if (!me) return null;
   const initials = me.user.name
@@ -259,6 +261,7 @@ function UserMenu() {
       items={[
         { label: 'My profile & security', icon: <User className="h-4 w-4" />, onSelect: () => navigate('/account') },
         { label: 'My approvals', icon: <Stamp className="h-4 w-4" />, onSelect: () => navigate('/approvals') },
+        { label: lang === 'ta' ? 'English' : 'தமிழ் (Tamil)', icon: <Languages className="h-4 w-4" />, onSelect: () => setLang(lang === 'ta' ? 'en' : 'ta') },
         'separator',
         { label: 'Sign out', icon: <LogOut className="h-4 w-4" />, onSelect: () => void logout(), danger: true },
       ]}
@@ -272,7 +275,7 @@ function OutboxDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="Saved on this device" description="These forms were filled in without a connection. They are sent automatically when the connection returns.">
       {items.length === 0 ? (
-        <p className="text-sm text-muted">Nothing waiting.</p>
+        <p className="text-sm text-muted">{tr('Nothing waiting.')}</p>
       ) : (
         <ul className="divide-y divide-line">
           {items.map((i) => (
@@ -350,19 +353,19 @@ function MobileBottomNav({ onMore }: { onMore: () => void }) {
   const item = (to: string, label: string, icon: ReactNode) => (
     <NavLink to={to} end={to === '/'} className={({ isActive }) => cx('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium', isActive ? 'text-navy-800' : 'text-muted')}>
       {icon}
-      {label}
+      {tr(label)}
     </NavLink>
   );
   return (
-    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 flex items-end border-t border-line bg-white/95 backdrop-blur lg:hidden" aria-label="Quick navigation">
+    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 flex items-end border-t border-line bg-white/95 backdrop-blur lg:hidden" aria-label={tr('Quick navigation')}>
       {item('/', 'Home', <Home className="h-5 w-5" />)}
       {item('/today', 'Today', <Sunrise className="h-5 w-5" />)}
       {can('evidence.manage') ? (
-        <NavLink to="/evidence?capture=1" className="-mt-5 flex flex-1 flex-col items-center gap-0.5 pb-2 text-[11px] font-medium text-navy-800" aria-label="Capture site photo">
+        <NavLink to="/evidence?capture=1" className="-mt-5 flex flex-1 flex-col items-center gap-0.5 pb-2 text-[11px] font-medium text-navy-800" aria-label={tr('Capture site photo')}>
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg ring-4 ring-white">
             <Camera className="h-5 w-5" />
           </span>
-          Capture
+          {tr('Capture')}
         </NavLink>
       ) : own ? (
         item(own.path, own.navLabel ?? own.label, <ModuleIcon name={own.icon} className="h-5 w-5" />)
@@ -370,7 +373,7 @@ function MobileBottomNav({ onMore }: { onMore: () => void }) {
       {item('/approvals', 'Approvals', <Stamp className="h-5 w-5" />)}
       <button onClick={onMore} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted">
         <MoreHorizontal className="h-5 w-5" />
-        More
+        {tr('More')}
       </button>
     </nav>
   );
@@ -441,9 +444,9 @@ export function AppShell() {
         </div>
         {!rail && <p className="border-b border-navy-950 bg-white px-3 pt-1 pb-2 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-navy-700">Cost Control</p>}
         <SidebarNav collapsed={rail} />
-        <button onClick={toggle} className="flex items-center justify-center gap-2 border-t border-white/10 py-3 text-xs text-blue-100/70 hover:text-white" aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}>
+        <button onClick={toggle} className="flex items-center justify-center gap-2 border-t border-white/10 py-3 text-xs text-blue-100/70 hover:text-white" aria-label={tr(rail ? 'Expand sidebar' : 'Collapse sidebar')}>
           {rail ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
-          {!rail && 'Collapse'}
+          {!rail && tr('Collapse')}
         </button>
       </aside>
 
@@ -519,18 +522,18 @@ export function PageHeader({ title, subtitle, actions, breadcrumbs }: { title: R
                   {i > 0 && <span aria-hidden>/</span>}
                   {b.to ? (
                     <Link to={b.to} className="hover:text-ink hover:underline">
-                      {b.label}
+                      {tr(b.label)}
                     </Link>
                   ) : (
-                    <span aria-current="page">{b.label}</span>
+                    <span aria-current="page">{tr(b.label)}</span>
                   )}
                 </li>
               ))}
             </ol>
           </nav>
         )}
-        <h1 className="truncate text-xl font-semibold tracking-tight text-ink sm:text-2xl">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+        <h1 className="truncate text-xl font-semibold tracking-tight text-ink sm:text-2xl">{trNode(title)}</h1>
+        {subtitle && <p className="mt-1 text-sm text-muted">{trNode(subtitle)}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

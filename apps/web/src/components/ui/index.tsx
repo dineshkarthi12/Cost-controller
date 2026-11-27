@@ -5,6 +5,7 @@ import * as RMenu from '@radix-ui/react-dropdown-menu';
 import * as RTabs from '@radix-ui/react-tabs';
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Inbox, Loader2, Lock, RefreshCw, X } from 'lucide-react';
 import { statusTone, humanize, type Tone } from '@toprock/shared';
+import { tr, trNode } from '../../lib/i18n';
 import { ApiError } from '../../lib/api';
 
 export const cx = clsx;
@@ -43,14 +44,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...rest}
     >
       {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : icon}
-      {children}
+      {trNode(children)}
     </button>
   );
 });
 
 export function IconButton({ label, className, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
-    <button aria-label={label} title={label} className={cx('inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-slate-100 hover:text-ink', className)} {...rest}>
+    <button aria-label={tr(label)} title={tr(label)} className={cx('inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-slate-100 hover:text-ink', className)} {...rest}>
       {children}
     </button>
   );
@@ -188,10 +189,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean; options: ReadonlyArray<string | { value: string; label: string }>; placeholder?: string }>(function Select({ className, invalid, options, placeholder, ...rest }, ref) {
   return (
     <select ref={ref} className={cx('input pr-8', invalid && 'border-red-400', className)} aria-invalid={invalid || undefined} {...rest}>
-      {placeholder !== undefined && <option value="">{placeholder}</option>}
+      {placeholder !== undefined && <option value="">{tr(placeholder)}</option>}
       {options.map((o) => {
         const v = typeof o === 'string' ? o : o.value;
-        const l = typeof o === 'string' ? humanize(o) : o.label;
+        const l = tr(typeof o === 'string' ? humanize(o) : o.label);
         return (
           <option key={v} value={v}>
             {l}
@@ -206,7 +207,7 @@ export function Checkbox({ label, ...rest }: InputHTMLAttributes<HTMLInputElemen
   return (
     <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-ink">
       <input type="checkbox" className="h-4 w-4 rounded border-line text-navy-800 focus:ring-brand-500" {...rest} />
-      {label}
+      {trNode(label)}
     </label>
   );
 }
@@ -215,7 +216,7 @@ export function Field({ label, htmlFor, error, help, required, children, classNa
   return (
     <div className={className}>
       <label htmlFor={htmlFor} className="label">
-        {label}
+        {trNode(label)}
         {required && <span className="ml-0.5 text-red-500">*</span>}
       </label>
       {children}
@@ -254,10 +255,10 @@ export function StatusBadge({ status, label, quiet }: { status: string | null | 
     return (
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">
         <span className={cx('h-1.5 w-1.5 rounded-full', tone === 'success' ? 'bg-emerald-500' : 'bg-slate-400')} aria-hidden />
-        {label ?? humanize(status)}
+        {tr(label ?? humanize(status))}
       </span>
     );
-  return <Badge tone={tone}>{label ?? humanize(status)}</Badge>;
+  return <Badge tone={tone}>{tr(label ?? humanize(status))}</Badge>;
 }
 
 // ───────── Card ─────────
@@ -267,8 +268,8 @@ export function Card({ title, actions, children, className, bodyClassName, subti
       {(title || actions) && (
         <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">
-            {title && <h2 className="truncate text-sm font-semibold text-ink">{title}</h2>}
-            {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
+            {title && <h2 className="truncate text-sm font-semibold text-ink">{trNode(title)}</h2>}
+            {subtitle && <p className="mt-0.5 text-xs text-muted">{trNode(subtitle)}</p>}
           </div>
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </header>
@@ -283,7 +284,7 @@ export function Spinner({ className, label = 'Loading' }: { className?: string; 
   return (
     <span role="status" className={cx('inline-flex items-center gap-2 text-sm text-muted', className)}>
       <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-      {label}
+      {tr(label)}
     </span>
   );
 }
@@ -306,8 +307,8 @@ export function EmptyState({ title, description, action, icon }: { title: string
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
       <div className="mb-3 rounded-full bg-brand-50 p-3 text-navy-700">{icon ?? <Inbox className="h-6 w-6" aria-hidden />}</div>
-      <h3 className="text-sm font-semibold text-ink">{title}</h3>
-      {description && <p className="mt-1 max-w-md text-sm text-muted">{description}</p>}
+      <h3 className="text-sm font-semibold text-ink">{tr(title)}</h3>
+      {description && <p className="mt-1 max-w-md text-sm text-muted">{tr(description)}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -413,8 +414,8 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
         >
           <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
             <div>
-              <RDialog.Title className="text-base font-semibold text-ink">{title}</RDialog.Title>
-              {description ? <RDialog.Description className="mt-1 text-sm text-muted">{description}</RDialog.Description> : <RDialog.Description className="sr-only">Dialog</RDialog.Description>}
+              <RDialog.Title className="text-base font-semibold text-ink">{trNode(title)}</RDialog.Title>
+              {description ? <RDialog.Description className="mt-1 text-sm text-muted">{trNode(description)}</RDialog.Description> : <RDialog.Description className="sr-only">Dialog</RDialog.Description>}
             </div>
             <RDialog.Close asChild>
               <IconButton label="Close">
@@ -477,7 +478,7 @@ export function Menu({ trigger, items, align = 'end' }: { trigger: ReactNode; it
             ) : (
               <RMenu.Item key={i} disabled={it.disabled} onSelect={it.onSelect} className={cx('flex cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-2 text-sm outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[highlighted]:bg-slate-100', it.danger ? 'text-red-600' : 'text-ink')}>
                 {it.icon}
-                {it.label}
+                {trNode(it.label)}
               </RMenu.Item>
             ),
           )}
@@ -493,7 +494,7 @@ export function Tabs({ value, onValueChange, tabs, children, className }: { valu
       <RTabs.List className="-mb-px flex gap-1 overflow-x-auto border-b border-line" aria-label="Sections">
         {tabs.map((t) => (
           <RTabs.Trigger key={t.value} value={t.value} className="whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted hover:text-ink data-[state=active]:border-navy-800 data-[state=active]:text-navy-800">
-            {t.label}
+            {trNode(t.label)}
             {t.count !== undefined && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{t.count}</span>}
           </RTabs.Trigger>
         ))}
@@ -510,7 +511,7 @@ export function DescriptionList({ items, columns = 3 }: { items: Array<{ label: 
     <dl className={cx('grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2', columns === 3 && 'lg:grid-cols-3', columns === 4 && 'lg:grid-cols-4')}>
       {items.map((it, i) => (
         <div key={i} className={cx(it.span === 3 && 'sm:col-span-2 lg:col-span-3', it.span === 2 && 'sm:col-span-2')}>
-          <dt className="text-xs font-medium text-muted">{it.label}</dt>
+          <dt className="text-xs font-medium text-muted">{tr(it.label)}</dt>
           <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink">{it.value === null || it.value === undefined || it.value === '' ? '—' : it.value}</dd>
         </div>
       ))}

@@ -5,6 +5,7 @@
  */
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
+import { setLang, tr, useLang } from '../../../lib/i18n';
 import './login.css';
 
 export interface LoginScreenProps {
@@ -24,6 +25,7 @@ export function LoginScreen(p: LoginScreenProps) {
     e.preventDefault();
     p.onSubmit();
   };
+  const lang = useLang();
   return (
     <div className="login-root">
       <div className="login-photo" aria-hidden="true" />
@@ -32,22 +34,22 @@ export function LoginScreen(p: LoginScreenProps) {
       <main className="login-panel">
         <form className="login-card" onSubmit={submit} noValidate>
           <img src="/brand/toprock-logo.png" alt="TOPROCK GLOBAL" className="login-logo" />
-          <h1>Sign in</h1>
-          <p className="login-sub">Use your TOPROCK GLOBAL work account.</p>
+          <h1>{tr('Sign in')}</h1>
+          <p className="login-sub">{tr('Use your TOPROCK GLOBAL work account.')}</p>
           <div className="login-field">
-            <label htmlFor="email">Work email</label>
+            <label htmlFor="email">{tr('Work email')}</label>
             <input id="email" type="email" autoComplete="username" value={p.email} onChange={(e) => p.onEmail(e.target.value)} required autoFocus />
           </div>
           <div className="login-field">
             <div className="login-label-row">
-              <label htmlFor="password">Password</label>
-              <Link to="/forgot-password">Forgot password?</Link>
+              <label htmlFor="password">{tr('Password')}</label>
+              <Link to="/forgot-password">{tr('Forgot password?')}</Link>
             </div>
             <input id="password" type="password" autoComplete="current-password" value={p.password} onChange={(e) => p.onPassword(e.target.value)} required />
           </div>
           <label className="login-remember">
             <input type="checkbox" checked={p.remember} onChange={(e) => p.onRemember(e.target.checked)} />
-            Keep me signed in on this device
+            {tr('Keep me signed in on this device')}
           </label>
           {!!p.error && (
             <p className="login-error" role="alert">
@@ -55,15 +57,18 @@ export function LoginScreen(p: LoginScreenProps) {
             </p>
           )}
           <button type="submit" className="login-submit" disabled={p.pending}>
-            {p.pending ? 'Signing in…' : 'Sign in'}
+            {tr(p.pending ? 'Signing in…' : 'Sign in')}
           </button>
           <p className="login-secure">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <rect x="4" y="11" width="16" height="10" rx="2" />
               <path d="M8 11V7a4 4 0 0 1 8 0v4" />
             </svg>
-            Authorised users only · Activity is logged
+            {tr('Authorised users only · Activity is logged')}
           </p>
+          <button type="button" className="login-lang" onClick={() => setLang(lang === 'ta' ? 'en' : 'ta')} lang={lang === 'ta' ? 'en' : 'ta'}>
+            {lang === 'ta' ? 'English' : 'தமிழில் பார்க்க'}
+          </button>
         </form>
         <p className="login-legal">© {new Date().getFullYear()} TOPROCK GLOBAL · Cost Control</p>
       </main>
