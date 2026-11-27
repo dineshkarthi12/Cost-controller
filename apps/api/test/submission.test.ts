@@ -22,7 +22,7 @@ const download = async (who: 'est' | 'qs', path: string) => {
 
 beforeAll(async () => {
   w = await setupWorld();
-  await w.c.admin.ok.put('/admin/settings', { settings: { letterhead: { legalName: 'Test Builders Pvt Ltd', address: '12 Anna Salai, Chennai 600002', phone: '+91 44 4000 0000', email: 'tenders@test.example', gstin: '33AAAAA0000A1Z5', website: '' } } });
+  await w.c.admin.ok.put('/admin/settings', { settings: { letterhead: { legalName: 'Test Builders Pvt Ltd', address: '12 Anna Salai, Chennai 600002', phone: '+91 44 4000 0000', email: 'tenders@test.example', gstin: '33AAAAA0000A1Z9', website: '' } } });
   tender = await w.c.est.ok.post('/tenders', { name: 'Clinic block', clientName: 'Health Trust', projectType: 'INSTITUTIONAL', builtUpArea: '8000', dueDate: '2099-01-01', estimatorId: w.users.est.id });
   const W = `/projects/${tender.workspaceId}`;
   E = `${W}/estimate`;
@@ -125,7 +125,7 @@ describe('client BOQ', () => {
     const text = rows.map((x) => x.filter((v) => v !== null && v !== undefined).join('|'));
     expect(text[0]).toBe('Test Builders Pvt Ltd');
     expect(text).toContain('12 Anna Salai, Chennai 600002');
-    expect(text).toContain('GSTIN: 33AAAAA0000A1Z5');
+    expect(text).toContain('GSTIN: 33AAAAA0000A1Z9');
     expect(text).toContain('BILL OF QUANTITIES (PRICED)');
     // factor 1.221: 300 → 366.30, 5000 → 6105, 6500 → 7936.50 (v1: RCC 100 cum)
     expect(text).toContain('1|1.01|Excavation|Cum|500|366.3|183150');

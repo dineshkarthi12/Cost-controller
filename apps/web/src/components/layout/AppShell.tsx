@@ -77,6 +77,7 @@ function ProjectSwitcher() {
       <select
         value={projectId ?? ''}
         onChange={(e) => {
+          if (e.target.value === projectId) return; // picking the current project again changes nothing
           setProjectId(e.target.value);
           navigate('/');
         }}
