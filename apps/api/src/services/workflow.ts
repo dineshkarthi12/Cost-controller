@@ -4,7 +4,10 @@ import { prisma, transaction, type Tx, type Db } from '../lib/prisma.js';
 import { businessRule, forbidden, notFound, validationError, conflict } from '../lib/errors.js';
 import { can, assertProjectAccess, usersWithRole, type AccessContext } from './access.js';
 import { audit } from './audit.js';
-import { notify } from './notifications.js';
+import { notify, resolveNotifications } from './notifications.js';
+
+/** Alerts that ask an approver to act; read automatically once the step is decided. */
+const ACTION_ALERTS = ['APPROVAL_PENDING', 'APPROVAL_ESCALATED'];
 import { setRegisterStatus } from './register.js';
 import type { DocHandler, WorkflowEntity } from './handlers/types.js';
 import { assertMatchApprovable } from './matchCheck.js';
@@ -224,6 +227,8 @@ export async function decide(ctx: AccessContext, requestId: string, decision: De
         await audit(tx, ctx, { action: 'APPROVE_PARTIAL', entityType: h.model, entityId: e.id, projectId: e.projectId, summary: `${req.title}: ${approvals}/${step.requiredApprovals} approvals at ${step.name}` });
         return { status: 'PENDING', step: step.stepNo };
       }
+      // The step is done: its "approval pending" alerts no longer need anyone.
+      await resolveNotifications(tx, e.id, ACTION_ALERTS);
       const steps = stepsOf(req);
       const next = steps.find((s) => s.stepNo > step.stepNo);
       if (next) {
@@ -243,6 +248,7 @@ export async function decide(ctx: AccessContext, requestId: string, decision: De
       return { status: 'APPROVED' };
     }
 
+    await resolveNotifications(tx, e.id, ACTION_ALERTS);
     if (decision === 'REJECT') {
       const done = await tx.approvalRequest.update({ where: { id: requestId }, data: { status: 'REJECTED', completedAt: new Date(), activeKey: null } });
       await setStatus(tx, h, e, h.rejectedStatus ?? 'REJECTED');

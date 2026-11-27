@@ -116,3 +116,22 @@ describe('contract clause validation', () => {
     expect((await w.c.pm.ok.get(`${w.P}/r/contracts/${con.id}`)).clauses[0].validatedAt).toBeNull();
   });
 });
+
+describe('action alerts', () => {
+  it('reads the approval-pending alert once the step is decided and keeps the badge to action alerts', async () => {
+    const mr = await w.c.se.ok.post(`${w.P}/r/mrs`, { department: 'Site', requiredBy: day(10), priority: 'MEDIUM', costCodeId: w.cc.material.id, justification: 'Alert test', lines: [{ materialId: w.cement.id, qty: '1', unit: 'BAG' }] });
+    await w.c.se.ok.post(`${w.P}/r/mrs/${mr.id}/submit`);
+    const before = await prisma.notification.findFirst({ where: { userId: w.users.pm.id, entityId: mr.id, type: 'APPROVAL_PENDING' } });
+    expect(before?.readAt).toBeNull();
+    const bell0: any = await w.c.pm.ok.get('/notifications?pageSize=1');
+    expect(bell0.unreadAction).toBeGreaterThan(0);
+    await approveAll(w, mr.id, ['pm']);
+    const after = await prisma.notification.findFirst({ where: { userId: w.users.pm.id, entityId: mr.id, type: 'APPROVAL_PENDING' } });
+    expect(after?.readAt).not.toBeNull();
+    // The submitter's "approved" alert is information only: listed, not in the action count.
+    const se: any = await w.c.se.ok.get('/notifications?kind=action&unread=true');
+    expect(se.items.some((n: any) => n.type === 'APPROVAL_APPROVED')).toBe(false);
+    const all: any = await w.c.se.ok.get('/notifications?unread=true');
+    expect(all.items.some((n: any) => n.type === 'APPROVAL_APPROVED' && n.entityId === mr.id)).toBe(true);
+  });
+});

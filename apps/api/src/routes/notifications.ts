@@ -36,16 +36,21 @@ export const NOTIFICATION_TYPES = [
   'MENTION',
 ] as const;
 
+/** For information only: these never ask for action, so they do not count in the bell's badge. */
+export const INFO_TYPES = ['APPROVAL_APPROVED', 'MEASUREMENT_VERIFIED', 'DRAWING_REVISION'];
+
 notificationsRouter.get('/', async (req, res) => {
   const ctx = ctxOf(req);
   const { skip, take, page, pageSize } = pageParams(req, 100);
-  const where = { userId: ctx.user.id, ...(req.query.unread === 'true' ? { readAt: null } : {}) };
-  const [items, total, unread] = await Promise.all([
+  const kind = req.query.kind === 'action' ? { type: { notIn: INFO_TYPES } } : req.query.kind === 'info' ? { type: { in: INFO_TYPES } } : {};
+  const where = { userId: ctx.user.id, ...kind, ...(req.query.unread === 'true' ? { readAt: null } : {}) };
+  const [items, total, unread, unreadAction] = await Promise.all([
     prisma.notification.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take }),
     prisma.notification.count({ where }),
     prisma.notification.count({ where: { userId: ctx.user.id, readAt: null } }),
+    prisma.notification.count({ where: { userId: ctx.user.id, readAt: null, type: { notIn: INFO_TYPES } } }),
   ]);
-  res.json({ items, total, page, pageSize, unread });
+  res.json({ items, total, page, pageSize, unread, unreadAction });
 });
 
 notificationsRouter.post('/:id/read', async (req, res) => {

@@ -7,7 +7,7 @@ import { conflict, forbidden, notFound } from '../lib/errors.js';
 import { ctxOf } from '../middleware/auth.js';
 import { assertCan, assertProjectAccess } from '../services/access.js';
 import { audit } from '../services/audit.js';
-import { notify } from '../services/notifications.js';
+import { notify, resolveNotifications } from '../services/notifications.js';
 import { setRegisterStatus } from '../services/register.js';
 import { usersWithRole } from '../services/access.js';
 
@@ -62,6 +62,7 @@ measurementsRouter.post('/:id/verify', async (req, res) => {
     });
     await tx.boqItem.update({ where: { id: m.boqItemId }, data: { verifiedQty: { increment: body.verifiedQty } } });
     await setRegisterStatus(tx, 'measurement', m.id, 'VERIFIED');
+    await resolveNotifications(tx, m.id, ['MEASUREMENT_VERIFICATION']);
     await audit(tx, ctx, { action: 'VERIFY', entityType: 'measurement', entityId: m.id, projectId, summary: `${m.number} verified at ${body.verifiedQty} ${m.unit} (variance ${v.difference})`, reason: body.note });
     await notify(tx, { userIds: [m.createdById], type: 'MEASUREMENT_VERIFIED', title: `Measurement verified: ${m.number}`, body: `Verified qty ${body.verifiedQty} ${m.unit}`, link: `/measurements/${m.id}`, projectId, entityType: 'measurement', entityId: m.id });
     return u;
@@ -79,6 +80,7 @@ measurementsRouter.post('/:id/return-for-correction', async (req, res) => {
   const updated = await transaction(async (tx) => {
     const u = await tx.measurement.update({ where: { id: m.id }, data: { status: 'RETURNED', verificationNote: note } });
     await setRegisterStatus(tx, 'measurement', m.id, 'RETURNED');
+    await resolveNotifications(tx, m.id, ['MEASUREMENT_VERIFICATION']);
     await audit(tx, ctx, { action: 'RETURN', entityType: 'measurement', entityId: m.id, projectId, summary: `${m.number} returned for correction`, reason: note });
     await notify(tx, { userIds: [m.createdById], type: 'CHANGES_REQUESTED', title: `Measurement returned: ${m.number}`, body: note, link: `/measurements/${m.id}`, projectId, entityType: 'measurement', entityId: m.id });
     return u;

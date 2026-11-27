@@ -25,13 +25,13 @@ interface Pref {
 }
 
 export function NotificationsPage() {
-  const [tab, setTab] = useState('all');
+  const [tab, setTab] = useState('action');
   const [page, setPage] = useState(1);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { projectId, setProjectId } = useAuth();
   const emailStatus = useQuery({ queryKey: ['email-status'], queryFn: () => api.get<{ configured: boolean }>('/notifications/email-status'), staleTime: 300_000 });
-  const list = useQuery({ queryKey: ['notifications', tab, page], queryFn: () => api.get<Paged<Row> & { unread: number }>('/notifications', { unread: tab === 'unread' ? true : undefined, page, pageSize: 30 }), enabled: tab !== 'prefs' });
+  const list = useQuery({ queryKey: ['notifications', tab, page], queryFn: () => api.get<Paged<Row> & { unread: number; unreadAction?: number }>('/notifications', { unread: tab === 'unread' || tab === 'action' ? true : undefined, kind: tab === 'action' ? 'action' : undefined, page, pageSize: 30 }), enabled: tab !== 'prefs' });
   const prefs = useQuery({ queryKey: ['notifications', 'prefs'], queryFn: () => api.get<Pref[]>('/notifications/preferences'), enabled: tab === 'prefs' });
   const [draft, setDraft] = useState<Pref[]>([]);
   useEffect(() => {
@@ -44,8 +44,8 @@ export function NotificationsPage() {
     <Page className="max-w-4xl">
       <PageHeader title="Notifications" subtitle="Alerts are de-duplicated: the same alert reaches you once per day at most." actions={<Button variant="outline" disabled={!list.data?.unread} onClick={() => readAll.mutate()}>Mark all read</Button>} />
       <Card bodyClassName="p-0">
-        <Tabs value={tab} onValueChange={(v) => { setTab(v); setPage(1); }} tabs={[{ value: 'all', label: 'All' }, { value: 'unread', label: 'Unread', count: list.data?.unread }, { value: 'prefs', label: 'Preferences' }]} className="px-4 pt-1">
-          {['all', 'unread'].map((t) => (
+        <Tabs value={tab} onValueChange={(v) => { setTab(v); setPage(1); }} tabs={[{ value: 'action', label: 'Needs action', count: list.data?.unreadAction }, { value: 'unread', label: 'Unread', count: list.data?.unread }, { value: 'all', label: 'All' }, { value: 'prefs', label: 'Preferences' }]} className="px-4 pt-1">
+          {['action', 'all', 'unread'].map((t) => (
             <TabPanel key={t} value={t}>
               {list.isLoading && <LoadingBlock rows={5} />}
               {list.data?.items.length === 0 && <EmptyState title="No notifications" />}

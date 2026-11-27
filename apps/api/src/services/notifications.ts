@@ -53,3 +53,11 @@ export async function notify(db: Db, n: NotifyInput) {
     }
   });
 }
+
+/**
+ * Marks alerts that asked someone to act on a record as read once the action is done (approval step completed,
+ * measurement verified…), so the unread count shows only what still needs attention.
+ */
+export async function resolveNotifications(db: Db, entityId: string, types: string[]) {
+  await db.notification.updateMany({ where: { entityId, type: { in: types }, readAt: null }, data: { readAt: new Date() } });
+}

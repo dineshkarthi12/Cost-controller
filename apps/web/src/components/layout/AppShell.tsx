@@ -174,17 +174,23 @@ function NotificationBell() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { projectId, setProjectId } = useAuth();
-  const q = useQuery({ queryKey: ['notifications', 'bell'], queryFn: () => api.get<Paged<NotificationRow> & { unread: number }>('/notifications', { pageSize: 8 }), refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: ['notifications', 'bell'], queryFn: () => api.get<Paged<NotificationRow> & { unread: number; unreadAction?: number }>('/notifications', { pageSize: 8 }), refetchInterval: 60_000 });
   const read = useMutation({ mutationFn: (id: string) => api.post(`/notifications/${id}/read`), onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
   const readAll = useMutation({ mutationFn: () => api.post('/notifications/read-all'), onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
   const unread = q.data?.unread ?? 0;
+  // The badge counts alerts that need action; information-only alerts are listed but do not add to it.
+  const needAction = q.data?.unreadAction ?? unread;
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
         <button className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-slate-100 hover:text-ink">
-          <span className="sr-only">{`Notifications${unread ? `, ${unread} unread` : ''}`}</span>
+          <span className="sr-only">{`Notifications${needAction ? `, ${needAction} need action` : unread ? `, ${unread} unread` : ''}`}</span>
           <Bell className="h-5 w-5" aria-hidden="true" />
-          {unread > 0 && <span aria-hidden="true" className="absolute right-1 top-1 min-w-[18px] rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-[18px] text-white">{unread > 99 ? '99+' : unread}</span>}
+          {needAction > 0 ? (
+            <span aria-hidden="true" className="absolute right-1 top-1 min-w-[18px] rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-[18px] text-white">{needAction > 99 ? '99+' : needAction}</span>
+          ) : unread > 0 ? (
+            <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand-500" />
+          ) : null}
         </button>
       </Popover.Trigger>
       <Popover.Portal>
