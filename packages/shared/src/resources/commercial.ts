@@ -29,6 +29,8 @@ export const subcontracts: ResourceDef = {
     { name: 'advanceAmount', label: 'Advance paid', type: 'money', min: 0, default: '0', section: 'Commercial terms' },
     { name: 'advanceRecoveryPct', label: 'Advance recovery %', type: 'percent', min: 0, max: 1, default: '0', section: 'Commercial terms' },
     { name: 'taxRate', label: 'Tax rate', type: 'percent', min: 0, max: 1, default: '0.18', section: 'Commercial terms' },
+    { name: 'tdsRate', label: 'TDS %', type: 'percent', min: 0, max: 0.2, default: '0', section: 'Commercial terms', help: 'Income-tax TDS deducted from each RA bill on the work value before GST — usually 1 % (individual / HUF) or 2 % (others) under 194C' },
+    { name: 'tdsSection', label: 'TDS section', type: 'select', options: ['194C', '194J', '194I', '194Q'], section: 'Commercial terms' },
     { name: 'paymentTermsDays', label: 'Payment terms (days)', type: 'int', min: 0, max: 365, default: 30, section: 'Commercial terms' },
     { name: 'insuranceExpiry', label: 'Insurance expiry', type: 'date', section: 'Compliance' },
     { name: 'complianceNotes', label: 'Compliance documents / notes', type: 'textarea', span: 3, section: 'Compliance' },

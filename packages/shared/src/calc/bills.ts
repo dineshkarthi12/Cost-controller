@@ -17,6 +17,8 @@ export interface BillTermsInput {
   previousRetention: DecInput; // cumulative retention already deducted
   approvedVariationsToDate?: DecInput;
   otherDeductions?: DecInput;
+  /** Income-tax TDS rate (fraction) on this bill's work value before GST; 0 or absent = none. */
+  tdsRate?: DecInput;
 }
 
 export interface BillLineResult {
@@ -39,6 +41,8 @@ export interface BillResult {
   advanceRecovery: string;
   taxAmount: string;
   otherDeductions: string;
+  /** Income-tax TDS on the current work value (not on GST). */
+  tdsAmount: string;
   netPayable: string;
 }
 
@@ -76,7 +80,9 @@ export function computeBill(lines: BillLineInput[], terms: BillTermsInput): Bill
   if (advanceRecovery.isNeg()) advanceRecovery = D(0);
   const tax = round2(current.times(D(terms.taxRate)));
   const other = D(terms.otherDeductions);
-  const net = current.plus(tax).minus(retention).minus(advanceRecovery).minus(other);
+  // TDS is worked out on the work value excluding GST (CBDT circular 23/2017) and never below zero.
+  const tds = max(round2(current.times(D(terms.tdsRate ?? 0))), 0);
+  const net = current.plus(tax).minus(retention).minus(advanceRecovery).minus(other).minus(tds);
   return {
     lines: lineResults,
     grossToDate: money(grossToDate),
@@ -87,6 +93,7 @@ export function computeBill(lines: BillLineInput[], terms: BillTermsInput): Bill
     advanceRecovery: money(advanceRecovery),
     taxAmount: money(tax),
     otherDeductions: money(other),
+    tdsAmount: money(tds),
     netPayable: money(net),
   };
 }

@@ -56,6 +56,14 @@ async function positionRows(projectId: string, asOf?: Date) {
   return { p, rows: p.rows.map((r) => ({ code: r.code, name: r.name, category: r.category, ...r.position, assumptions: r.forecastAssumptions, forecastPeriod: r.forecastPeriod })) };
 }
 
+/** PAN of a party: the one entered, else characters 3–12 of its GSTIN. */
+export function panOf(pan: string | null | undefined, gstin: string | null | undefined): string | null {
+  const p = pan?.trim().toUpperCase();
+  if (p && /^[A-Z]{5}\d{4}[A-Z]$/.test(p)) return p;
+  const g = gstin?.trim().toUpperCase();
+  return g && /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g) ? g.slice(2, 12) : null;
+}
+
 const REPORTS: ReportDef[] = [
   // ───────── Project & cost ─────────
   {
@@ -619,8 +627,40 @@ const REPORTS: ReportDef[] = [
     description: 'All RA bills with deductions and payment.',
     async run(p) {
       const rows = await prisma.contractorBill.findMany({ where: { projectId: p.projectId }, include: { contractor: { select: { name: true } } }, orderBy: { createdAt: 'desc' } });
-      const out = rows.map((r) => ({ number: r.number, contractor: r.contractor.name, period: `${isoDate(r.periodFrom)} – ${isoDate(r.periodTo)}`, currentWorkValue: r.currentWorkValue, retention: r.retention, advanceRecovery: r.advanceRecovery, taxAmount: r.taxAmount, netPayable: r.netPayable, paidAmount: r.paidAmount, status: r.status }));
-      return { columns: [{ key: 'number', label: 'Bill' }, { key: 'contractor', label: 'Contractor' }, { key: 'period', label: 'Period' }, { key: 'currentWorkValue', label: 'Work value', type: 'money' }, { key: 'retention', label: 'Retention', type: 'money' }, { key: 'advanceRecovery', label: 'Adv. recovery', type: 'money' }, { key: 'taxAmount', label: 'Tax', type: 'money' }, { key: 'netPayable', label: 'Net payable', type: 'money' }, { key: 'paidAmount', label: 'Paid', type: 'money' }, { key: 'status', label: 'Status', type: 'status' }], rows: out, totals: { number: 'TOTAL', ...totalOf(out.filter((r) => !['DRAFT', 'REJECTED', 'CANCELLED'].includes(r.status)), ['currentWorkValue', 'retention', 'advanceRecovery', 'taxAmount', 'netPayable', 'paidAmount']) }, notes: ['Totals exclude draft, rejected and cancelled bills.'] };
+      const out = rows.map((r) => ({ number: r.number, contractor: r.contractor.name, period: `${isoDate(r.periodFrom)} – ${isoDate(r.periodTo)}`, currentWorkValue: r.currentWorkValue, retention: r.retention, advanceRecovery: r.advanceRecovery, taxAmount: r.taxAmount, tdsAmount: r.tdsAmount, netPayable: r.netPayable, paidAmount: r.paidAmount, status: r.status }));
+      return { columns: [{ key: 'number', label: 'Bill' }, { key: 'contractor', label: 'Contractor' }, { key: 'period', label: 'Period' }, { key: 'currentWorkValue', label: 'Work value', type: 'money' }, { key: 'retention', label: 'Retention', type: 'money' }, { key: 'advanceRecovery', label: 'Adv. recovery', type: 'money' }, { key: 'taxAmount', label: 'Tax', type: 'money' }, { key: 'tdsAmount', label: 'TDS', type: 'money' }, { key: 'netPayable', label: 'Net payable', type: 'money' }, { key: 'paidAmount', label: 'Paid', type: 'money' }, { key: 'status', label: 'Status', type: 'status' }], rows: out, totals: { number: 'TOTAL', ...totalOf(out.filter((r) => !['DRAFT', 'REJECTED', 'CANCELLED'].includes(r.status)), ['currentWorkValue', 'retention', 'advanceRecovery', 'taxAmount', 'tdsAmount', 'netPayable', 'paidAmount']) }, notes: ['Totals exclude draft, rejected and cancelled bills.'] };
+    },
+  },
+  {
+    key: 'tds-register',
+    title: 'TDS Register (contractors)',
+    group: 'Measurement & Billing',
+    permission: 'subbill.view',
+    dateFilter: true,
+    description: 'Income-tax TDS deducted on certified RA bills: contractor, PAN, section, rate and amount, by month of certification — for challans and quarterly returns.',
+    async run(p) {
+      const rows = await prisma.contractorBill.findMany({
+        where: { projectId: p.projectId, status: { in: ['CERTIFIED', 'PARTIALLY_PAID', 'PAID'] }, tdsAmount: { gt: 0 }, ...(p.from || p.to ? { certifiedAt: { ...(p.from ? { gte: new Date(p.from) } : {}), ...(p.to ? { lte: new Date(`${p.to}T23:59:59Z`) } : {}) } } : {}) },
+        include: { contractor: { select: { name: true, pan: true, taxId: true } } },
+        orderBy: { certifiedAt: 'asc' },
+      });
+      const out = rows.map((r) => ({
+        month: r.certifiedAt ? isoDate(r.certifiedAt)!.slice(0, 7) : '',
+        certifiedOn: isoDate(r.certifiedAt),
+        number: r.number,
+        contractor: r.contractor.name,
+        pan: panOf(r.contractor.pan, r.contractor.taxId) ?? 'PAN missing',
+        section: r.tdsSection ?? '194C',
+        currentWorkValue: r.currentWorkValue,
+        tdsRate: r.tdsRate,
+        tdsAmount: r.tdsAmount,
+      }));
+      return {
+        columns: [{ key: 'month', label: 'Month' }, { key: 'certifiedOn', label: 'Certified', type: 'date' }, { key: 'number', label: 'Bill' }, { key: 'contractor', label: 'Contractor' }, { key: 'pan', label: 'PAN' }, { key: 'section', label: 'Section' }, { key: 'currentWorkValue', label: 'Work value (excl. GST)', type: 'money' }, { key: 'tdsRate', label: 'Rate', type: 'pct' }, { key: 'tdsAmount', label: 'TDS', type: 'money' }],
+        rows: out,
+        totals: { month: 'TOTAL', ...totalOf(out, ['currentWorkValue', 'tdsAmount']) },
+        notes: ['TDS is deducted on the work value excluding GST. Deposit by the 7th of the next month; the PAN comes from the party record, else from its GSTIN.'],
+      };
     },
   },
   {

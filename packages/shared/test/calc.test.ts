@@ -238,3 +238,13 @@ describe('resource metadata', () => {
     expect(MODULES.length).toBeGreaterThanOrEqual(47);
   });
 });
+
+describe('computeBill TDS', () => {
+  it('deducts TDS on the current work value, not on GST', () => {
+    const r = computeBill([{ previousQty: 0, currentQty: 10, rate: 1000 }], { contractValue: 100000, retentionPct: 0.05, advanceRecoveryPct: 0, advanceOutstanding: 0, taxRate: 0.18, previousGross: 0, previousRetention: 0, tdsRate: 0.01 });
+    expect(r.tdsAmount).toBe('100.00');
+    expect(r.netPayable).toBe('11200.00'); // 10,000 + 1,800 − 500 − 100
+    const none = computeBill([{ previousQty: 0, currentQty: 10, rate: 1000 }], { contractValue: 100000, retentionPct: 0, advanceRecoveryPct: 0, advanceOutstanding: 0, taxRate: 0, previousGross: 0, previousRetention: 0 });
+    expect(none.tdsAmount).toBe('0.00');
+  });
+});

@@ -291,6 +291,8 @@ model Party {
   phone            String?
   address          String?
   taxId            String?
+  /// Income-tax PAN (for the TDS register). When empty, the PAN inside the GSTIN is used.
+  pan              String?
   registrationNo   String?
   bankDetails      String?
   paymentTermsDays Int?
@@ -1951,6 +1953,9 @@ model Subcontract {
   advanceAmount      Decimal   @default(0) @db.Decimal(18, 2)
   advanceRecoveryPct Decimal   @default(0) @db.Decimal(9, 6)
   taxRate            Decimal   @default(0.18) @db.Decimal(9, 6)
+  /// Income-tax TDS deducted from each RA bill (fraction of the work value, before GST), e.g. 0.01 or 0.02 under 194C.
+  tdsRate            Decimal   @default(0) @db.Decimal(9, 6)
+  tdsSection         String?
   paymentTermsDays   Int       @default(30)
   insuranceExpiry    DateTime? @db.Date
   complianceNotes    String?
@@ -2011,6 +2016,10 @@ model ContractorBill {
   otherDeductions   Decimal   @default(0) @db.Decimal(18, 2)
   deductionNotes    String?
   taxAmount         Decimal   @default(0) @db.Decimal(18, 2)
+  /// TDS deducted on this bill's work value (rate and section copied from the subcontract when the bill is prepared).
+  tdsRate           Decimal   @default(0) @db.Decimal(9, 6)
+  tdsSection        String?
+  tdsAmount         Decimal   @default(0) @db.Decimal(18, 2)
   netPayable        Decimal   @default(0) @db.Decimal(18, 2)
   paidAmount        Decimal   @default(0) @db.Decimal(18, 2)
   contractorInvoiceNo String?

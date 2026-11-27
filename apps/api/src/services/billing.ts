@@ -46,6 +46,7 @@ export async function createContractorBill(tx: Tx, ctx: AccessContext, projectId
       previousGross: last?.grossToDate ?? 0,
       previousRetention,
       otherDeductions: input.otherDeductions ?? '0',
+      tdsRate: sc.tdsRate,
     },
   );
   if (D(calc.currentWorkValue).lte(0)) throw businessRule('No new certified work since the last bill. Certify measurements first.');
@@ -69,6 +70,9 @@ export async function createContractorBill(tx: Tx, ctx: AccessContext, projectId
       otherDeductions: calc.otherDeductions,
       deductionNotes: input.deductionNotes ?? null,
       taxAmount: calc.taxAmount,
+      tdsRate: sc.tdsRate,
+      tdsSection: sc.tdsSection,
+      tdsAmount: calc.tdsAmount,
       netPayable: calc.netPayable,
       contractorInvoiceNo: input.contractorInvoiceNo ?? null,
       createdById: ctx.user.id,

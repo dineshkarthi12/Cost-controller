@@ -136,3 +136,35 @@ describe('expense payment', () => {
     expect((await prisma.expense.findUniqueOrThrow({ where: { id: parts.id } })).paymentStatus).toBe('PAID');
   });
 });
+
+describe('TDS on RA bills', () => {
+  it('deducts TDS on the work value before GST and lists it in the TDS register', async () => {
+    await prisma.party.update({ where: { id: w.sub.id }, data: { pan: 'AAACK1234M' } });
+    const sc2 = await w.c.bill.ok.post(`${w.P}/r/subcontracts`, { contractorId: w.sub.id, title: 'Plastering labour', costCodeId: w.cc.subcon.id, startDate: day(-30), endDate: day(200), retentionPct: '0.05', advanceAmount: '0', advanceRecoveryPct: '0', taxRate: '0.18', tdsRate: '0.02', tdsSection: '194C', paymentTermsDays: 30, items: [{ boqItemId: boq.id, description: 'Plaster labour', unit: 'CUM', qty: '100', rate: '1000' }] });
+    expect(Number(sc2.tdsRate)).toBe(0.02);
+    await w.c.bill.ok.post(`${w.P}/r/subcontracts/${sc2.id}/submit`);
+    await approveAll(w, sc2.id, ['pm', 'cc']);
+    const m = await w.c.qs.ok.post(`${w.P}/r/measurements`, { type: 'MB', boqItemId: boq.id, contractorId: w.sub.id, subcontractId: sc2.id, measuredOn: day(-2), location: 'Level TDS', nos: '1', length: '50' });
+    await w.c.qs.ok.post(`${w.P}/measurements/${m.id}/submit-for-verification`);
+    await w.c.se.ok.post(`${w.P}/measurements/${m.id}/verify`, { verifiedQty: '50' });
+    await w.c.qs.ok.post(`${w.P}/r/measurements/${m.id}/submit`);
+    await approveAll(w, m.id, ['pm']);
+
+    const bill = await w.c.bill.ok.post(`${w.P}/billing/contractor-bills`, { subcontractId: sc2.id, periodFrom: day(-30), periodTo: day(0) });
+    expect(Number(bill.currentWorkValue)).toBe(50000);
+    expect(Number(bill.tdsAmount)).toBe(1000); // 2 % of 50,000, not of the GST-inclusive amount
+    expect(bill.tdsSection).toBe('194C');
+    expect(Number(bill.netPayable)).toBe(50000 + 9000 - 2500 - 1000);
+    await w.c.bill.ok.post(`${w.P}/billing/contractor-bills/${bill.id}/submit`);
+    await approveAll(w, bill.id, ['pm', 'cc']);
+    // TDS is not a cost: the actual cost is the work value.
+    const ledgerRow = await prisma.costLedgerEntry.findFirst({ where: { sourceId: bill.id, kind: 'ACTUAL' } });
+    expect(Number(ledgerRow?.amount)).toBe(50000);
+
+    const r = await w.c.cc.ok.get(`${w.P}/reports/tds-register`);
+    const row = r.rows.find((x: any) => x.number === bill.number);
+    expect(row).toMatchObject({ pan: 'AAACK1234M', section: '194C' });
+    expect(Number(row.tdsAmount)).toBe(1000);
+    expect(Number(r.totals.tdsAmount)).toBeGreaterThanOrEqual(1000);
+  });
+});

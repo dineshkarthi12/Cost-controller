@@ -40,6 +40,9 @@ interface ContractorBill {
   otherDeductions: string;
   deductionNotes: string | null;
   taxAmount: string;
+  tdsAmount?: string;
+  tdsRate?: string;
+  tdsSection?: string | null;
   netPayable: string;
   paidAmount: string;
   contractorInvoiceNo: string | null;
@@ -119,7 +122,7 @@ export function ContractorBillsPage() {
   );
 }
 
-function CalcTable({ b, cur }: { b: { grossToDate: string; previousGross: string; currentWorkValue: string; variationValue: string; taxAmount: string; retention: string; advanceRecovery: string; otherDeductions: string; net: string }; cur?: string }) {
+function CalcTable({ b, cur }: { b: { grossToDate: string; previousGross: string; currentWorkValue: string; variationValue: string; taxAmount: string; retention: string; advanceRecovery: string; otherDeductions: string; net: string; tdsAmount?: string; tdsRate?: string; tdsSection?: string | null }; cur?: string }) {
   const rows: Array<[string, string, boolean?]> = [
     ['Gross value to date (incl. variations)', b.grossToDate],
     ['Less: previously certified', `-${b.previousGross}`],
@@ -128,6 +131,7 @@ function CalcTable({ b, cur }: { b: { grossToDate: string; previousGross: string
     ['Less: retention', `-${b.retention}`],
     ['Less: advance recovery', `-${b.advanceRecovery}`],
     ['Less: other deductions', `-${b.otherDeductions}`],
+    ...(Number(b.tdsAmount ?? 0) > 0 ? [[`Less: TDS (${b.tdsSection ?? '194C'} @ ${Math.round(Number(b.tdsRate ?? 0) * 10000) / 100}% of work value)`, `-${b.tdsAmount}`] as [string, string]] : []),
     ['Net payable', b.net, true],
   ];
   return (

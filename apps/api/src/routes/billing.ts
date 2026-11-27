@@ -116,6 +116,7 @@ billingRouter.get('/contractor-bills/:id/pdf', async (req, res) => {
       ['Less retention', formatMoney(b.retention, cur)],
       ['Less advance recovery', formatMoney(b.advanceRecovery, cur)],
       ['Less other deductions', formatMoney(b.otherDeductions, cur)],
+      ...(D(b.tdsAmount).gt(0) ? [[`Less TDS (${b.tdsSection ?? '194C'} @ ${D(b.tdsRate).times(100).toDecimalPlaces(2).toString()}%)`, formatMoney(b.tdsAmount, cur)] as [string, string]] : []),
       ['Net payable', formatMoney(b.netPayable, cur)],
     ],
     approvals: history.flatMap((h) => h.actions.map((a) => ({ step: `Step ${a.stepNo}`, by: a.actorName, action: a.action, at: a.createdAt.toISOString().slice(0, 16).replace('T', ' '), comment: a.comment ?? undefined }))),

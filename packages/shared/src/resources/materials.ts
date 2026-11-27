@@ -27,6 +27,7 @@ export const parties: ResourceDef = {
     { name: 'phone', label: 'Phone', type: 'text', list: true },
     { name: 'address', label: 'Address', type: 'textarea', span: 3 },
     { name: 'taxId', label: 'Tax ID (GSTIN)', type: 'text', section: 'Registration' },
+    { name: 'pan', label: 'PAN', type: 'text', section: 'Registration', help: 'For the TDS register; left empty, the PAN inside the GSTIN is used' },
     { name: 'registrationNo', label: 'Registration no.', type: 'text', section: 'Registration' },
     { name: 'bankDetails', label: 'Bank details', type: 'textarea', section: 'Registration' },
     { name: 'paymentTermsDays', label: 'Payment terms (days)', type: 'int', min: 0, max: 365, section: 'Registration' },
