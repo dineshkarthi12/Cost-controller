@@ -16,6 +16,8 @@ export interface Me {
   user: { id: string; name: string; email: string; designation: string | null; department: string | null; mfaEnabled: boolean; employeeId: string | null };
   org: { id: string; name: string; code: string; baseCurrency: string; isDemo: boolean };
   projects: MeProject[];
+  /** Where this person last worked (else the first active project): opened when nothing is remembered. */
+  defaultProjectId?: string | null;
   permissions: string[];
   roles: string[];
   visibleModules: string[];
@@ -59,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
   const me = meQuery.isError ? null : (meQuery.data ?? null);
   // Resolved synchronously so pages never request project data with an empty id.
-  const effectiveId = me ? (me.projects.some((p) => p.id === projectId) ? projectId : (me.projects[0]?.id ?? null)) : null;
+  const effectiveId = me ? (me.projects.some((p) => p.id === projectId) ? projectId : (me.defaultProjectId ?? me.projects[0]?.id ?? null)) : null;
 
   useEffect(() => {
     if (me && effectiveId !== projectId) setProjectIdState(effectiveId);

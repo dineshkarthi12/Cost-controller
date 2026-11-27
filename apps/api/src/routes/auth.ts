@@ -137,6 +137,12 @@ authRouter.get('/me', requireAuth, async (req, res) => {
     accessibleProjectIds(prisma, ctx),
   ]);
   const projects = await prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true, status: true, currency: true, isDemo: true, location: true }, orderBy: { name: 'asc' } });
+  // Project to open when the browser has none remembered: where this person last worked (last 90 days),
+  // else the first active project, else the first one.
+  const lastUsed = projectIds.length
+    ? await prisma.auditEvent.findFirst({ where: { orgId: ctx.orgId, actorId: ctx.user.id, projectId: { in: projectIds }, createdAt: { gte: new Date(Date.now() - 90 * 86_400_000) } }, orderBy: { createdAt: 'desc' }, select: { projectId: true } })
+    : null;
+  const defaultProjectId = lastUsed?.projectId ?? projects.find((p) => p.status === 'ACTIVE')?.id ?? projects[0]?.id ?? null;
   const settings = await getOrgSettings(prisma, ctx.orgId);
   const validProject = projectId && projectIds.includes(projectId) ? projectId : null;
   const menuRoles = (await prisma.userRole.findMany({ where: { userId: ctx.user.id, OR: [{ projectId: null }, ...(validProject ? [{ projectId: validProject }] : [])] }, select: { role: { select: { code: true, menuModules: true, menuCustomised: true } } } })).map((u) => u.role);
@@ -144,6 +150,7 @@ authRouter.get('/me', requireAuth, async (req, res) => {
     user,
     org,
     projects,
+    defaultProjectId,
     permissions: permissionsFor(ctx, validProject),
     roles: roleCodesFor(ctx, validProject),
     visibleModules: settings.visibleModules.filter((k) => MODULES.some((m) => m.key === k)),

@@ -76,3 +76,15 @@ describe('scheduled jobs endpoint (Vercel Cron)', () => {
     expect(ok.body).toHaveProperty('approval escalations');
   });
 });
+
+describe('default project', () => {
+  it('opens the project where the person last worked, else the first active one', async () => {
+    const me0: any = await w.c.admin.ok.get('/auth/me');
+    expect(me0.defaultProjectId).toBe(w.project.id); // setupWorld worked in this project last
+    const other = await w.c.admin.ok.post('/projects', { code: `A${w.tag.slice(-6)}`, name: 'Aaa first by name', template: 'NONE', clientId: w.client.id, contractValue: '100', contractType: 'ITEM_RATE', currency: 'INR', taxRate: '0.18', retentionPct: '0.05', startDate: '2026-10-01', plannedCompletionDate: '2027-10-01', status: 'ACTIVE' });
+    await w.c.admin.ok.post(`/projects/${other.id}/r/costCodes`, { code: 'X-1', name: 'Test code', category: 'MATERIAL' });
+    expect(((await w.c.admin.ok.get('/auth/me')) as any).defaultProjectId).toBe(other.id);
+    await w.c.admin.ok.post(`${w.P}/r/costCodes`, { code: 'X-2', name: 'Test code 2', category: 'MATERIAL' });
+    expect(((await w.c.admin.ok.get('/auth/me')) as any).defaultProjectId).toBe(w.project.id);
+  });
+});

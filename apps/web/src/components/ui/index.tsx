@@ -1,9 +1,9 @@
-import { forwardRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import clsx from 'clsx';
 import * as RDialog from '@radix-ui/react-dialog';
 import * as RMenu from '@radix-ui/react-dropdown-menu';
 import * as RTabs from '@radix-ui/react-tabs';
-import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, Loader2, Lock, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Inbox, Loader2, Lock, RefreshCw, X } from 'lucide-react';
 import { statusTone, humanize, type Tone } from '@toprock/shared';
 import { ApiError } from '../../lib/api';
 
@@ -58,7 +58,127 @@ export function IconButton({ label, className, children, ...rest }: ButtonHTMLAt
 
 // ───────── Inputs ─────────
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(function Input({ className, invalid, ...rest }, ref) {
+  if (rest.type === 'date') return <DateInput ref={ref} className={className} invalid={invalid} {...rest} />;
   return <input ref={ref} className={cx('input', invalid && 'border-red-400 focus:border-red-500 focus:ring-red-100', className)} aria-invalid={invalid || undefined} {...rest} />;
+});
+
+/** ISO yyyy-mm-dd → dd/mm/yyyy (as dates are written in India), whatever the browser's language. */
+export function isoToDmy(iso: string | undefined | null): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+
+/** Reads dd/mm/yyyy, d-m-yy, dd.mm.yyyy or yyyy-mm-dd; returns ISO yyyy-mm-dd, '' for empty, null if not a real date. */
+export function parseDateInput(text: string): string | null {
+  const t = text.trim();
+  if (!t) return '';
+  let y: number, mo: number, d: number;
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  if (m) [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  else {
+    m = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})$/.exec(t);
+    if (!m) return null;
+    [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    if (y < 100) y += 2000;
+  }
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/**
+ * Date field that always shows and accepts dd/mm/yyyy (browsers otherwise show mm/dd/yyyy on English-US
+ * systems). The value stays ISO yyyy-mm-dd, and onChange receives it as e.target.value, so it is a drop-in
+ * replacement for <input type="date">. The calendar button opens the browser's own date picker.
+ */
+const DateInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(function DateInput({ className, invalid, value, onChange, onBlur, min, max, name, disabled, type: _type, ...rest }, ref) {
+  const iso = typeof value === 'string' ? value.slice(0, 10) : '';
+  const [draft, setDraft] = useState(isoToDmy(iso));
+  const [bad, setBad] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    setDraft(isoToDmy(iso));
+    setBad(false);
+  }, [iso]);
+  const emit = (next: string) => {
+    if (next === iso) return;
+    const target = { value: next, name: name ?? '' };
+    onChange?.({ target, currentTarget: target } as unknown as ChangeEvent<HTMLInputElement>);
+  };
+  const commit = (text: string) => {
+    const parsed = parseDateInput(text);
+    if (parsed === null) {
+      setBad(true);
+      return;
+    }
+    setBad(false);
+    setDraft(isoToDmy(parsed));
+    emit(parsed);
+  };
+  return (
+    <span className={cx('relative inline-flex items-center', /(^|\s)w-/.test(className ?? '') ? 'w-auto' : 'w-full')}>
+      <input
+        ref={ref}
+        {...rest}
+        name={name}
+        disabled={disabled}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="dd/mm/yyyy"
+        maxLength={10}
+        size={10}
+        value={draft}
+        className={cx('input pr-9 tabular-nums', (invalid || bad) && 'border-red-400 focus:border-red-500 focus:ring-red-100', className)}
+        aria-invalid={invalid || bad || undefined}
+        onChange={(e) => {
+          const text = e.target.value.replace(/[^\d/.\-]/g, '');
+          setDraft(text);
+          // A complete date is applied at once, so a form can be saved without leaving the field first.
+          if (/^\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}$|^\d{4}-\d{2}-\d{2}$/.test(text) && parseDateInput(text)) commit(text);
+          else if (!text) commit('');
+        }}
+        onBlur={(e) => {
+          commit(draft);
+          onBlur?.(e);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit(draft);
+          rest.onKeyDown?.(e);
+        }}
+      />
+      <button
+        type="button"
+        tabIndex={-1}
+        disabled={disabled}
+        aria-hidden="true"
+        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:bg-slate-100 hover:text-ink disabled:opacity-50"
+        onClick={() => {
+          const el = picker.current;
+          if (!el) return;
+          try {
+            el.showPicker();
+          } catch {
+            el.focus();
+            el.click();
+          }
+        }}
+      >
+        <CalendarDays className="h-4 w-4" />
+      </button>
+      <input
+        ref={picker}
+        type="date"
+        tabIndex={-1}
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 right-0 h-px w-px opacity-0"
+        value={iso}
+        min={min}
+        max={max}
+        onChange={(e) => emit(e.target.value)}
+      />
+    </span>
+  );
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(function Textarea({ className, invalid, ...rest }, ref) {
