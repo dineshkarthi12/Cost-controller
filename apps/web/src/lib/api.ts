@@ -30,14 +30,14 @@ export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, params?: Params): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, params?: Params, extraHeaders?: Record<string, string>): Promise<T> {
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   let res: Response;
   try {
     res = await fetch(`/api${path}${qs(params)}`, {
       method,
       credentials: 'include',
-      headers: { 'X-Requested-With': 'toprock', ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { 'X-Requested-With': 'toprock', ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}), ...extraHeaders },
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
   } catch {
@@ -61,6 +61,8 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}),
   del: <T>(path: string) => request<T>('DELETE', path),
   upload: <T>(path: string, form: FormData) => request<T>('POST', path, form),
+  /** POST that the server answers once per key (a retry gets the first response): used by the offline outbox. */
+  postIdempotent: <T>(path: string, body: unknown, key: string) => request<T>('POST', path, body, undefined, { 'Idempotency-Key': key }),
   /** URL for downloads (PDF / exports) — same-origin cookie auth. */
   url: (path: string, params?: Params) => `/api${path}${qs(params)}`,
 };

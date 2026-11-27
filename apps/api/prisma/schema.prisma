@@ -3431,3 +3431,19 @@ model BankStatementLine {
   @@unique([orgId, account, dedupKey])
   @@index([orgId, account, date])
 }
+
+/// Responses to POST requests sent with an Idempotency-Key (offline outbox): a retry gets the saved response
+/// instead of creating the record twice.
+model IdempotentRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  key       String
+  method    String
+  path      String
+  status    Int
+  body      Json
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([createdAt])
+}

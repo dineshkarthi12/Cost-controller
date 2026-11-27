@@ -102,6 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh: () => meQuery.refetch(),
       logout: async () => {
         await api.post('/auth/logout').catch(() => undefined);
+        // Lists cached for offline forms belong to this user: drop them at sign-out.
+        navigator.serviceWorker?.controller?.postMessage('clear-api');
         qc.clear();
         window.location.href = '/login';
       },

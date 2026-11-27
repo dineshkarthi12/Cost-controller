@@ -31,6 +31,15 @@
       ]
     },
     {
+      "source": "/(sw.js|precache.json|manifest.webmanifest)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
       "source": "/((?!api/).*)",
       "headers": [
         {

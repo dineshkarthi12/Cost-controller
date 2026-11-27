@@ -8,6 +8,7 @@ import rateLimit from 'express-rate-limit';
 import { config } from './config.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
+import { idempotency } from './middleware/idempotency.js';
 import { requireAuth, requireCsrfHeader, ctxOf } from './middleware/auth.js';
 import { databaseProblem, errorHandler } from './middleware/errors.js';
 import { databaseSource } from './lib/dbUrl.js';
@@ -108,6 +109,7 @@ export function createApp() {
 
   const api = Router();
   api.use(requireAuth);
+  api.use(idempotency);
   api.use('/projects', projectsRouter);
   api.use('/projects/:projectId/r', resourceRouter(true));
   api.use('/org/r', resourceRouter(false));

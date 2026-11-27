@@ -52,6 +52,12 @@ export async function businessAlerts() {
   }
 }
 
+/** Offline-outbox retry keys are kept 30 days. */
+async function pruneIdempotencyKeys() {
+  const r = await prisma.idempotentRequest.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 30 * 86_400_000) } } });
+  return { deleted: r.count };
+}
+
 const JOBS: Array<[string, () => Promise<unknown>, number]> = [
   ['approval escalations', runEscalations, 15 * 60_000],
   ['task alerts', taskAlerts, 60 * 60_000],
@@ -61,6 +67,7 @@ const JOBS: Array<[string, () => Promise<unknown>, number]> = [
   ['rate refresh', rateRefresh, 24 * 60 * 60_000],
   ['end-of-day pack', dailyPackJob, 5 * 60_000],
   ['report reminders', reportReminders, 15 * 60_000],
+  ['idempotency keys', pruneIdempotencyKeys, 24 * 60 * 60_000],
 ];
 
 export function startJobs() {

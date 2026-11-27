@@ -1,0 +1,23 @@
+{
+  "name": "TOPROCK GLOBAL · Cost Control",
+  "short_name": "TOPROCK",
+  "description": "Construction cost control: site reports, purchases, budgets and billing.",
+  "id": "/",
+  "start_url": "/today",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6fa",
+  "theme_color": "#0f2a5f",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Today", "url": "/today" },
+    { "name": "Daily labour report", "url": "/manpower/daily" },
+    { "name": "New site diary", "url": "/site-diary/new" },
+    { "name": "Capture site photo", "url": "/evidence?capture=1" }
+  ]
+}

@@ -1,9 +1,26 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import type { Plugin } from 'vite';
+
+/** Writes precache.json: the app files the service worker caches at install, so every page opens offline. */
+function precacheList(): Plugin {
+  return {
+    name: 'toprock-precache-list',
+    apply: 'build',
+    generateBundle(_opts, bundle) {
+      const files = Object.keys(bundle)
+        .filter((f) => /\.(js|css)$/.test(f))
+        .map((f) => `/${f}`)
+        .sort();
+      const id = files.join('|').split('').reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7).toString(36).replace('-', 'n');
+      this.emitFile({ type: 'asset', fileName: 'precache.json', source: JSON.stringify({ id, files }) });
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), precacheList()],
   server: {
     port: 5173,
     proxy: { '/api': { target: process.env.API_URL ?? 'http://localhost:4000', changeOrigin: false } },

@@ -16,6 +16,11 @@ import { ApprovalTimeline, AttachmentsPanel, AuditTimeline, CommentsPanel, Linke
 import { Page, PageHeader } from '../../components/layout/AppShell';
 import { EXTENSIONS } from './extensions';
 import { RecordPeek } from './RecordPeek';
+import { enqueue, isOffline } from '../../lib/outbox';
+import { isoToDmy } from '../../components/ui';
+
+/** Records that can be created offline (site forms); they are sent from the outbox when the connection returns. */
+const OFFLINE_RESOURCES = new Set(['siteDiaries', 'manpowerReports', 'mrs', 'progressEntries', 'measurements', 'safetyIncidents', 'toolboxTalks', 'inspections', 'equipmentLogs', 'expenses']);
 
 export type Rec = Record<string, unknown> & { id: string; _labels?: Record<string, string | null>; _permissions?: { canEdit: boolean; canSubmit: boolean; canDelete: boolean; canCancel: boolean } };
 
@@ -839,6 +844,26 @@ export function ResourceCreate({ resourceKey, basePath, initial: initialProp, ti
           draftKey={copied ? undefined : `${projectId}:${def.key}:new`}
           onCancel={() => navigate(basePath)}
           onSubmit={async (body) => {
+            // Site forms filled in without a connection wait in the outbox and are sent when it returns.
+            if (OFFLINE_RESOURCES.has(def.key)) {
+              const queue = async () => {
+                const when = typeof (body as Record<string, unknown>).date === 'string' ? ` · ${isoToDmy(String((body as Record<string, unknown>).date))}` : '';
+                await enqueue({ path: resourcePath(def, projectId), body, label: `${def.label}${when}`, basePath });
+                toast.success(`${def.label} saved on this phone. It will be sent when you are back online.`);
+                navigate(basePath, { replace: true });
+              };
+              if (!navigator.onLine) return queue();
+              try {
+                const rec = await api.post<Rec>(resourcePath(def, projectId), body);
+                toast.success(`${def.label} ${String(rec.number ?? '')} saved`);
+                void qc.invalidateQueries({ queryKey: ['p'] });
+                navigate(`${basePath}/${rec.id}`, { replace: true });
+              } catch (e) {
+                if (isOffline(e)) return queue();
+                throw e;
+              }
+              return;
+            }
             const rec = await api.post<Rec>(resourcePath(def, projectId), body);
             toast.success(`${def.label} ${String(rec.number ?? '')} saved`);
             void qc.invalidateQueries({ queryKey: ['p'] });

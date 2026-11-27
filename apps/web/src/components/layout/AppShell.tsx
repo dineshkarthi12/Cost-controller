@@ -2,14 +2,16 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Popover from '@radix-ui/react-popover';
+import { toast } from 'sonner';
 import { Bell, Camera, ChevronDown, ChevronsLeft, ChevronsRight, Home, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, Sunrise, User, WifiOff, X } from 'lucide-react';
 import { MODULES, MODULE_GROUPS, type ModuleDef } from '@toprock/shared';
 import { useAuth } from '../../lib/auth';
 import { api, type Paged } from '../../lib/api';
 import { useOnline, useUploadQueue } from '../../lib/offline';
+import { onOutboxSent, removeOutboxItem, retryOutboxItem, useOutbox } from '../../lib/outbox';
 import { relativeTime } from '../../lib/format';
 import { ModuleIcon } from '../../lib/icons';
-import { Badge, EmptyState, IconButton, Menu, cx } from '../ui';
+import { Badge, Button, Dialog, EmptyState, IconButton, Menu, cx } from '../ui';
 
 const COLLAPSE_KEY = 'tr.sidebarCollapsed';
 
@@ -264,10 +266,49 @@ function UserMenu() {
   );
 }
 
+/** Forms saved offline, waiting to be sent: retry or remove the ones the server refused. */
+function OutboxDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const items = useOutbox();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title="Saved on this device" description="These forms were filled in without a connection. They are sent automatically when the connection returns.">
+      {items.length === 0 ? (
+        <p className="text-sm text-muted">Nothing waiting.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {items.map((i) => (
+            <li key={i.id} className="flex items-start justify-between gap-3 py-2 text-sm">
+              <span>
+                <span className="font-medium">{i.label}</span>
+                <span className="block text-xs text-muted">{i.status === 'failed' ? `Not accepted: ${i.error}` : i.status === 'sending' ? 'Sending…' : `Waiting since ${relativeTime(i.createdAt)}`}</span>
+              </span>
+              <span className="flex shrink-0 gap-1">
+                {i.status === 'failed' && <Button size="sm" variant="outline" onClick={() => retryOutboxItem(i.id)}>Retry</Button>}
+                <Button size="sm" variant="ghost" className="text-red-600" onClick={() => removeOutboxItem(i.id)}>Remove</Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Dialog>
+  );
+}
+
 function StatusStrip() {
   const online = useOnline();
   const queue = useUploadQueue();
   const pending = queue.filter((q) => q.status !== 'uploaded').length;
+  const outbox = useOutbox();
+  const [showOutbox, setShowOutbox] = useState(false);
+  const qc = useQueryClient();
+  useEffect(
+    () =>
+      onOutboxSent((item, rec) => {
+        toast.success(`Sent: ${item.label}${rec.number ? ` (${rec.number})` : ''}`);
+        void qc.invalidateQueries({ queryKey: ['p'] });
+      }),
+    [qc],
+  );
+  const failed = outbox.filter((i) => i.status === 'failed').length;
   const { project } = useAuth();
   return (
     <>
@@ -277,11 +318,11 @@ function StatusStrip() {
           DEMO DATA — figures in this project are sample data for evaluation, not real project records.
         </div>
       )}
-      {(!online || pending > 0) && (
+      {(!online || pending > 0 || outbox.length > 0) && (
         <div className={cx('px-4 py-1.5 text-center text-xs font-medium', online ? 'bg-sky-50 text-sky-800' : 'bg-slate-800 text-white')} role="status">
           {!online && (
             <>
-              <WifiOff className="mr-1 inline h-3.5 w-3.5" aria-hidden /> You are offline. Drafts are kept on this device; nothing is saved to the server until you reconnect.
+              <WifiOff className="mr-1 inline h-3.5 w-3.5" aria-hidden /> You are offline. Site forms you save are kept on this device and sent when you reconnect.
             </>
           )}
           {pending > 0 && (
@@ -289,8 +330,14 @@ function StatusStrip() {
               {pending} photo upload(s) pending synchronisation
             </Link>
           )}
+          {outbox.length > 0 && (
+            <button type="button" className={cx('ml-2 underline', failed > 0 && 'font-semibold')} onClick={() => setShowOutbox(true)}>
+              {outbox.length} form(s) waiting to be sent{failed ? ` · ${failed} need attention` : ''}
+            </button>
+          )}
         </div>
       )}
+      {showOutbox && <OutboxDialog open={showOutbox} onOpenChange={setShowOutbox} />}
     </>
   );
 }
