@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { MODULES, PRODUCT_NAME, TRIAL_DAYS, combinedMenu, orgAccess, roleMenu } from '@toprock/shared';
 import { bootstrapOrganisation } from '../services/bootstrap.js';
+import { isPlatformAdmin } from '../services/platform.js';
 import { prisma, transaction } from '../lib/prisma.js';
 import { config } from '../config.js';
 import { emailConfigured, sendEmail } from '../services/email.js';
@@ -96,6 +97,8 @@ authRouter.post('/login', limiter, async (req, res) => {
     await verifyPassword(password, 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAA'); // equalise timing
     throw generic;
   }
+  const suspended = await prisma.organisation.findUnique({ where: { id: user.orgId }, select: { suspendedAt: true } });
+  if (suspended?.suspendedAt) throw forbidden('This company\'s account is suspended. Contact support to restore it.');
   if (user.lockedUntil && user.lockedUntil > new Date()) throw forbidden('Account temporarily locked after repeated failed sign-ins. Try again later or reset your password.');
   const ok = await verifyPassword(password, user.passwordHash);
   if (!ok) {
@@ -207,6 +210,8 @@ authRouter.get('/me', requireAuth, async (req, res) => {
     user,
     /** logoVersion changes when the logo does (cache key for /api/admin/settings/logo); null = no logo. */
     org: { ...orgInfo, logoVersion: logo ? logo.updatedAt.getTime() : null, access: orgAccess(org) },
+    /** Runs the service: may open the platform console. */
+    platformAdmin: isPlatformAdmin(ctx),
     projects,
     defaultProjectId,
     mfaEnrolmentRequired: await mfaEnrolmentRequired(ctx),

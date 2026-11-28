@@ -24,7 +24,7 @@ const READ_ONLY_MESSAGE: Record<string, string> = {
 };
 
 /** Paths that keep working on a read-only company: choosing a plan, and marking notifications read. */
-const ALWAYS_ALLOWED = [/^\/api\/subscription(\/|$)/, /^\/api\/notifications(\/|$)/];
+const ALWAYS_ALLOWED = [/^\/api\/subscription(\/|$)/, /^\/api\/platform(\/|$)/, /^\/api\/notifications(\/|$)/];
 
 /** After sign-in: a read-only company may look and download, but nothing that changes records goes through. */
 export async function enforcePlan(req: Request, _res: Response, next: NextFunction) {

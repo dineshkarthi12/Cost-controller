@@ -30,6 +30,7 @@ Build with `npm run build`. Run `node apps/api/dist/server.js` under a process m
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | for online payment | Razorpay API keys (test keys `rzp_test_…` charge nothing) |
 | `RAZORPAY_WEBHOOK_SECRET` | for online payment | Secret of the webhook at `/api/subscription/razorpay/webhook` (events `subscription.activated`, `.charged`, `.pending`, `.halted`, `.cancelled`, `.completed`) |
 | `RAZORPAY_PLAN_STARTER_MONTHLY`, `…_STARTER_YEARLY`, `…_GROWTH_MONTHLY`, `…_GROWTH_YEARLY` | for online payment | Razorpay plan ids. The price charged and shown is the Razorpay plan's amount; to change a price, create a new Razorpay plan and put its id here |
+| `PLATFORM_ADMIN_EMAILS` | no | Comma-separated emails of the people who run the service. They see **Platform console** in the account menu (`/platform`): every company with plan, status, usage, last sign-in and payments; set plan, extend a trial, suspend and reactivate. In production they must have two-step sign-in turned on. Everyone else gets "not found" |
 | `SUPPORT_EMAIL` | no | Shown on Plan & billing for Enterprise enquiries and when online payment is not set up |
 | `SIGNUP_ENABLED` | no | Default `true`: companies can create their own account at `/signup` and start a 14-day trial. `false` hides the link and refuses sign-ups |
 
@@ -37,7 +38,7 @@ Run **one** API instance with jobs enabled. If you scale out, set `DISABLE_JOBS=
 
 ### Plans by hand
 
-Enterprise deals, bank transfers or a longer trial are set from the server (written to the company's audit trail):
+Enterprise deals, bank transfers or a longer trial are set in the platform console (company → Set plan), or from the server (both write to the company's audit trail):
 
 ```bash
 npm run org:plan -w apps/api -- <ORG_CODE> ENTERPRISE

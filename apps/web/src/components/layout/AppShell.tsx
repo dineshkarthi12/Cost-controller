@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Popover from '@radix-ui/react-popover';
 import { toast } from 'sonner';
-import { Bell, Camera, ChevronDown, CreditCard, ChevronsLeft, ChevronsRight, Home, Languages, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, Sunrise, User, WifiOff, X } from 'lucide-react';
+import { Bell, Building2, Camera, ChevronDown, CreditCard, ChevronsLeft, ChevronsRight, Home, Languages, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, Sunrise, User, WifiOff, X } from 'lucide-react';
 import { MODULES, MODULE_GROUPS, PRODUCT_NAME, type ModuleDef } from '@toprock/shared';
 import { useAuth } from '../../lib/auth';
 import { api, type Paged } from '../../lib/api';
@@ -265,6 +265,7 @@ function UserMenu() {
         { label: 'My profile & security', icon: <User className="h-4 w-4" />, onSelect: () => navigate('/account') },
         { label: 'My approvals', icon: <Stamp className="h-4 w-4" />, onSelect: () => navigate('/approvals') },
         ...(me.org.plan && me.org.plan !== 'STANDARD' ? [{ label: 'Plan & billing', icon: <CreditCard className="h-4 w-4" />, onSelect: () => navigate('/subscription') }] : []),
+        ...(me.platformAdmin ? [{ label: 'Platform console', icon: <Building2 className="h-4 w-4" />, onSelect: () => navigate('/platform') }] : []),
         ...LANGS.filter((l) => l.value !== lang).map((l) => ({ label: <span lang={l.value} translate="no">{l.label}</span>, icon: <Languages className="h-4 w-4" />, onSelect: () => void setLang(l.value) })),
         'separator',
         { label: 'Sign out', icon: <LogOut className="h-4 w-4" />, onSelect: () => void logout(), danger: true },
@@ -409,7 +410,7 @@ function MobileBottomNav({ onMore }: { onMore: () => void }) {
 }
 
 /** Routes that work without a current project. Everything else needs one. */
-const PROJECTLESS = ['/', '/projects', '/account', '/subscription', '/notifications', '/approvals', '/admin', '/materials'];
+const PROJECTLESS = ['/', '/projects', '/account', '/subscription', '/platform', '/notifications', '/approvals', '/admin', '/materials'];
 /** Under a projectless prefix but still project data. Materials, units and parties are organisation-wide, and the client must exist before the first project. */
 const NEEDS_PROJECT = ['/materials/stores'];
 

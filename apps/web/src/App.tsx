@@ -71,6 +71,8 @@ const AuditPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AuditP
 const IntegrationsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'IntegrationsPage');
 const SettingsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'SettingsPage');
 const SubscriptionPage = lazyNamed(() => import('./features/subscription/SubscriptionPage'), 'SubscriptionPage');
+const PlatformPage = lazyNamed(() => import('./features/platform/PlatformPages'), 'PlatformPage');
+const PlatformCompanyPage = lazyNamed(() => import('./features/platform/PlatformPages'), 'PlatformCompanyPage');
 const UsersPage = lazyNamed(() => import('./features/admin/AdminPages'), 'UsersPage');
 const ReportsPage = lazyNamed(() => import('./features/reports/ReportsPage'), 'ReportsPage');
 const CloseoutPage = lazyNamed(() => import('./features/closeout/CloseoutPage'), 'CloseoutPage');
@@ -173,6 +175,8 @@ const router = createBrowserRouter([
           { path: '/today', element: <TodayPage /> },
           { path: '/account', element: <AccountPage /> },
           { path: '/subscription', element: <SubscriptionPage /> },
+          { path: '/platform', element: <PlatformPage /> },
+          { path: '/platform/companies/:id', element: <PlatformCompanyPage /> },
           { path: '/projects', element: <ProjectsPage /> },
           { path: '/projects/:id', element: <ProjectDetailPage /> },
           { path: '/approvals', element: <ApprovalsPage /> },

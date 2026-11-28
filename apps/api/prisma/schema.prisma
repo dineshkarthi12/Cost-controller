@@ -37,6 +37,9 @@ model Organisation {
   razorpaySubscriptionId String?   @unique
   /// End of the period paid for
   currentPeriodEnd       DateTime?
+  /// Set by the platform operator: nobody in the company can sign in until it is cleared
+  suspendedAt            DateTime?
+  suspendedReason        String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

@@ -36,6 +36,7 @@ import { notificationsRouter } from './routes/notifications.js';
 import { adminRouter } from './routes/admin.js';
 import { razorpayWebhook, subscriptionRouter } from './routes/subscription.js';
 import { enforcePlan } from './services/plan.js';
+import { platformRouter } from './routes/platform.js';
 import { reportsRouter, portfolioRouter } from './routes/reports.js';
 import { searchRouter } from './routes/search.js';
 import { importsRouter } from './routes/imports.js';
@@ -156,6 +157,7 @@ export function createApp() {
   api.use('/notifications', notificationsRouter);
   api.use('/admin', adminRouter);
   api.use('/subscription', subscriptionRouter);
+  api.use('/platform', platformRouter);
   api.use('/imports', importsRouter);
   api.use('/material-presets', materialPresetsRouter);
   api.use('/material-rates', materialRatesRouter);

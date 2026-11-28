@@ -45,8 +45,8 @@ export async function missingDailyReports(projectId: string, day: Date) {
 
 export async function reportReminders(now = new Date()) {
   const out: Array<{ org: string; date: string; projects: number; siteReminders: number; workReportReminders: number }> = [];
-  for (const org of await prisma.organisation.findMany({ select: { id: true, code: true, timezone: true, plan: true, trialEndsAt: true, subscriptionStatus: true, currentPeriodEnd: true } })) {
-    if (orgAccess(org).mode === 'READ_ONLY') continue; // a company whose trial or plan has ended gets no daily sends or reminders
+  for (const org of await prisma.organisation.findMany({ select: { id: true, code: true, timezone: true, plan: true, trialEndsAt: true, subscriptionStatus: true, currentPeriodEnd: true, suspendedAt: true } })) {
+    if (org.suspendedAt || orgAccess(org).mode === 'READ_ONLY') continue; // a company whose trial or plan has ended gets no daily sends or reminders
     const s = await getOrgSettings(prisma, org.id);
     if (!s.reportReminders) continue;
     const { date, time, weekday } = localNow(org.timezone, now);

@@ -39,4 +39,6 @@ export const config = {
   cronSecret: env.CRON_SECRET ?? '',
   /** Companies may create their own account at /signup (SIGNUP_ENABLED=false turns it off). */
   signupEnabled: env.SIGNUP_ENABLED?.trim().toLowerCase() !== 'false',
+  /** Emails of the people who run the service (platform console at /platform). */
+  platformAdminEmails: (env.PLATFORM_ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
 };

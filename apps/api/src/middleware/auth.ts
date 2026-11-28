@@ -18,12 +18,13 @@ declare global {
 
 export async function resolveSession(token: string | undefined) {
   if (!token) return null;
-  const session = await prisma.session.findUnique({ where: { tokenHash: sha256(token) }, include: { user: { select: { status: true } } } });
+  const session = await prisma.session.findUnique({ where: { tokenHash: sha256(token) }, include: { user: { select: { status: true, org: { select: { suspendedAt: true } } } } } });
   if (!session || session.revokedAt || session.mfaPending) return null;
   const now = Date.now();
   if (session.expiresAt.getTime() < now) return null;
   if (session.lastSeenAt.getTime() + config.sessionIdleHours * 3600_000 < now) return null;
   if (session.user.status !== 'ACTIVE') return null;
+  if (session.user.org.suspendedAt) return null; // the operator suspended the company
   if (now - session.lastSeenAt.getTime() > 60_000) {
     await prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } });
   }
