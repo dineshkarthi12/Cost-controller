@@ -4,7 +4,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import * as RPopover from '@radix-ui/react-popover';
 import { toast } from 'sonner';
 import { Ban, Copy, Download, Pencil, Plus, Rows3, Search, Send, Settings2, SlidersHorizontal, Trash2, X } from 'lucide-react';
-import { RESOURCES, humanize, lowerLabel, type FieldDef, type ResourceDef } from '@toprock/shared';
+import { RESOURCES, humanize, lowerLabel, type FieldDef, type ResourceDef, ATTACHABLE_MODELS } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
 import { formatDate, formatMoney, formatMoneyShort, formatQty, todayIso } from '../../lib/format';
@@ -623,7 +623,7 @@ export function ResourceDetail({ resourceKey, basePath, breadcrumbs }: { resourc
     ...lineDefs.map((l) => ({ value: `lines:${l.name}`, label: l.label, count: (rec[l.name] as unknown[] | undefined)?.length })),
     ...(ext?.panels?.(ctx) ?? []).map((p) => ({ value: p.value, label: p.label })),
     ...(def.workflow ? [{ value: 'approvals', label: 'Approvals' }] : []),
-    ...(def.projectScoped ? [{ value: 'comments', label: 'Comments' }, { value: 'attachments', label: 'Attachments' }] : []),
+    ...(def.projectScoped ? [{ value: 'comments', label: 'Comments' }, ...(ATTACHABLE_MODELS.includes(def.model) ? [{ value: 'attachments', label: 'Attachments' }] : [])] : []),
     ...(['measurement', 'manpowerReport', 'siteDiary', 'grn', 'inspection', 'ncr', 'safetyIncident', 'equipmentLog', 'task', 'expense'].includes(def.model) ? [{ value: 'evidence', label: 'Photo evidence' }] : []),
     { value: 'history', label: 'History' },
   ];

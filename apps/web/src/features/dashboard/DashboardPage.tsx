@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
@@ -34,7 +34,7 @@ import { api } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
 import { dateLocale, formatDate, formatMoney, formatMoneyCompact, relativeTime } from '../../lib/format';
 import { Badge, EmptyState, ErrorState, Input, LoadingBlock, ProgressBar, StatusBadge, cx } from '../../components/ui';
-import { Page } from '../../components/layout/AppShell';
+import { GuardedLink as Link, Page } from '../../components/layout/AppShell';
 import { ChartTooltip, SERIES, axisProps, moneyTick } from '../../components/data/charts';
 import { Bullet, BulletKey, GlassCard, GlassChartCard, Meter, Pill, Stat, alertTone } from './aurora';
 

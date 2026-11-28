@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { useEffect, useMemo, useRef, useState, type ReactNode, useCallback } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate, type LinkProps } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Popover from '@radix-ui/react-popover';
 import { toast } from 'sonner';
@@ -21,6 +21,29 @@ const COLLAPSE_KEY = 'tr.sidebarCollapsed';
 function useAllowedModules(): ModuleDef[] {
   const { me, can } = useAuth();
   return useMemo(() => MODULES.filter((m) => (me?.visibleModules ?? []).includes(m.key) || m.key === 'dashboard' || m.key === 'settings').filter((m) => can(m.permission) || !!m.anyPermission?.some((p) => can(p))), [me, can]);
+}
+
+/**
+ * Whether the signed-in person may open a page. False only for a page that belongs to a module their roles cannot
+ * open (or that the company has hidden); pages outside any module are always allowed.
+ */
+export function useCanOpen() {
+  const allowed = useAllowedModules();
+  return useCallback(
+    (to: string) => {
+      const path = to.split(/[?#]/)[0];
+      const owner = MODULES.filter((m) => m.path !== '/' && (path === m.path || path.startsWith(`${m.path}/`))).sort((a, b) => b.path.length - a.path.length)[0];
+      return !owner || allowed.some((m) => m.key === owner.key);
+    },
+    [allowed],
+  );
+}
+
+/** A link that turns into plain text when the person cannot open its page (no click into a "no permission" screen). */
+export function GuardedLink({ to, children, className, ...rest }: LinkProps & { to: string }) {
+  const canOpen = useCanOpen();
+  if (canOpen(to)) return <Link to={to} className={className} {...rest}>{children}</Link>;
+  return <span className={cx(className, 'cursor-default hover:bg-transparent hover:no-underline')}>{children}</span>;
 }
 
 /** The sidebar: the allowed modules that belong to the user's roles' menus (their own work). */

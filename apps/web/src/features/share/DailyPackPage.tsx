@@ -114,7 +114,7 @@ export function DailyPackPage() {
                 ))
               ) : (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                  Add who gets the daily pack (name and WhatsApp number) under {can('settings.manage') ? <Link className="underline" to="/settings">Settings → WhatsApp contacts</Link> : 'Settings → WhatsApp contacts (ask the administrator)'}.
+                  Add who gets the daily pack (name and WhatsApp number) under {can('settings.manage') ? <Link className="underline" to="/admin/settings">Settings → WhatsApp contacts</Link> : 'Settings → WhatsApp contacts (ask the administrator)'}.
                 </p>
               )}
               <p className="text-xs text-muted">WhatsApp opens with the message and the link to the full PDF typed in; press Send. The link opens the PDF without signing in, for 7 days.</p>
@@ -141,7 +141,7 @@ export function DailyPackPage() {
                       : 'You get a notification at that time; tap it and press “Send”. Fully automatic WhatsApp sending needs the WhatsApp Business API (see Integrations).'}
                   {d.auto.enabled && d.email && !d.whatsappApi && ' Contacts with an email address also get the PDF by email automatically.'}
                 </p>
-                {can('settings.manage') && <Link to="/settings" className="mt-1 inline-flex items-center gap-1 text-xs text-brand-700 underline"><Settings2 className="h-3.5 w-3.5" />Change in Settings</Link>}
+                {can('settings.manage') && <Link to="/admin/settings" className="mt-1 inline-flex items-center gap-1 text-xs text-brand-700 underline"><Settings2 className="h-3.5 w-3.5" />Change in Settings</Link>}
               </div>
               <details>
                 <summary className="cursor-pointer text-xs text-muted">Message preview</summary>

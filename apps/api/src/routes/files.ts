@@ -3,7 +3,7 @@ import path from 'node:path';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import { EVIDENCE_STATUS } from '@toprock/shared';
+import { EVIDENCE_STATUS, ATTACHABLE_MODELS } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
 import { config } from '../config.js';
 import { pageParams, param, parseBody } from '../lib/http.js';
@@ -199,7 +199,7 @@ projectFilesRouter.post('/evidence/:id/review', async (req, res) => {
 
 // ───────── Generic attachments ─────────
 
-const ATTACHABLE = ['purchaseOrder', 'materialRequisition', 'purchaseRequisition', 'grn', 'mir', 'supplierInvoice', 'expense', 'payment', 'subcontract', 'contractorBill', 'clientBill', 'variation', 'claim', 'contract', 'measurement', 'manpowerReport', 'siteDiary', 'inspection', 'ncr', 'safetyIncident', 'rfi', 'transmittal', 'task', 'risk', 'budgetRevision', 'boqItem', 'equipmentLog', 'closeout', 'reportingPeriod', 'dailyLabourReport'];
+const ATTACHABLE = ATTACHABLE_MODELS;
 
 projectFilesRouter.get('/attachments', async (req, res) => {
   const ctx = ctxOf(req);

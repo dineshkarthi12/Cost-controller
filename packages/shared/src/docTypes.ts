@@ -90,3 +90,12 @@ export function sequenceScope(projectKey: string, policy: DocTypeDef['resetPolic
   if (policy === 'MONTHLY') return `${projectKey}:${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
   return projectKey;
 }
+
+/** Project records that can carry attachments (files are stored per project). Company-wide masters cannot. */
+export const ATTACHABLE_MODELS = [
+  'purchaseOrder', 'materialRequisition', 'purchaseRequisition', 'grn', 'mir', 'supplierInvoice', 'expense', 'payment', 'subcontract', 'contractorBill', 'clientBill',
+  'variation', 'claim', 'contract', 'measurement', 'manpowerReport', 'siteDiary', 'inspection', 'ncr', 'safetyIncident', 'rfi', 'transmittal', 'task', 'risk',
+  'budgetRevision', 'boqItem', 'equipmentLog', 'closeout', 'reportingPeriod', 'dailyLabourReport',
+  'activity', 'progressEntry', 'equipmentMaintenance', 'worker', 'costCode', 'wbsNode', 'quantityTakeoff', 'materialIssue', 'stockCount', 'store', 'cashFlowPlan',
+  'billingMilestone', 'creditNote', 'document', 'toolboxTalk',
+];

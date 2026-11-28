@@ -111,7 +111,7 @@ const MODULE_TABS: Record<string, TabDef[]> = {
     T('Units', '/materials/units', 'uoms'),
     T('Stores', '/materials/stores', 'stores'),
     T('Suppliers & parties', '/materials/parties', 'parties', { listProps: { actions: <ImportButton kind="SUPPLIERS" /> } }),
-    T('Supplier rating', '/materials/supplier-rating', undefined, { element: <SupplierRatingPage /> }),
+    T('Supplier rating', '/materials/supplier-rating', undefined, { element: <SupplierRatingPage />, anyOf: ['procurement.view'] }),
   ],
   mr: [T('MR', '/procurement/mr', 'mrs')],
   pr: [T('PR', '/procurement/pr', 'prs')],

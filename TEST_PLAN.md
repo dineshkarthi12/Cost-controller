@@ -96,12 +96,22 @@ The API integration tests only accept a test database whose name ends in `_test`
 
 | Suite | Result |
 |---|---|
-| `@toprock/shared` unit | **79 / 79 passed** (13 files) |
-| `@toprock/api` integration | **294 / 294 passed** (44 files) |
-| `@toprock/web` components | **19 / 19 passed** (5 files) |
-| Playwright e2e | **7 / 7 passed** (4 desktop journeys, 2 accessibility checks, 1 mobile; Chromium). The production build was also opened in a browser: the sign-in page loads two script files and every page opened loads its own code without errors |
+| `@toprock/shared` unit | **87 / 87 passed** |
+| `@toprock/api` integration | **325 / 325 passed** (51 files) |
+| `@toprock/web` components | **40 / 40 passed** |
+| Playwright e2e | **16 / 16 passed** (Chromium): the earlier journeys and accessibility checks, plus a company signing up, creating a project, inviting a user, seeing its plan in Hindi, turning read-only after the trial; the operator extending a trial, suspending and reactivating it in the platform console; a site engineer writing and submitting the site diary on a phone |
 | Typecheck (shared, api, web with `noUnusedLocals`) | **passing** |
 | Production build (`vite build`, `tsup`) | **passing** |
+
+**Exploratory pass like a person using the app (28 Nov 2026).** A crawler signed in as 11 roles (administrator, cost control lead, project manager, project director, QS, procurement, site engineer, billing, finance, estimator, auditor) and opened every page in the menu, every tab and the first records of each list, on desktop and on a phone (Pixel 7) for four roles: about 850 page visits, recording crashes, console errors, failed API calls, error screens, broken text (`undefined`, `NaN`, `Invalid Date`) and sideways scrolling. A form tester opened 109 "New / Add / Record / Invite" forms for four roles and saved them empty: none crashed or failed on the server; every one either explained what is missing or kept Save disabled until it can be saved. The main pages were also crawled in Hindi and Tamil for English left on screen.
+
+Found and fixed in that pass:
+1. The dashboard linked people to pages their role cannot open (budget, variations, contractor bills, risks, team, manpower, schedule, measurements): they landed on refused requests. Links to such pages are now plain text.
+2. Schedule activities (and 14 other project records: progress entries, workers, take-offs, material issues, stock counts, documents, toolbox talks…) showed an Attachments tab whose list failed ("Invalid entity type"). These records now take attachments; company-wide masters show no Attachments tab.
+3. Supplier rating appeared to estimators, whose role cannot see procurement; the tab is now shown only with procurement access.
+4. "Settings" links on the Daily Send page led to a missing page.
+5. Tamil covered only menus and a few forms (about 500 texts); every screen text is now translated (3,500+), and dates use Tamil month names.
+6. Required-field stars were read out by screen readers as part of the field name ("Date star").
 
 Defects found by these tests and fixed during this phase:
 1. Cost was double-counted when an invoice was approved before the goods receipt.

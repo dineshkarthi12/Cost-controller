@@ -41,7 +41,7 @@ export default defineConfig({
       command: 'npx tsx ../../e2e/prepare-db.ts && npx tsx src/server.ts',
       cwd: './apps/api',
       url: `http://localhost:${API_PORT}/api/health`,
-      env: { DATABASE_URL: E2E_DB, API_PORT: String(API_PORT), NODE_ENV: 'test', CORS_ORIGINS: `http://localhost:${WEB_PORT}`, APP_BASE_URL: `http://localhost:${WEB_PORT}`, STORAGE_DIR: './storage-e2e' },
+      env: { DATABASE_URL: E2E_DB, API_PORT: String(API_PORT), NODE_ENV: 'test', CORS_ORIGINS: `http://localhost:${WEB_PORT}`, APP_BASE_URL: `http://localhost:${WEB_PORT}`, STORAGE_DIR: './storage-e2e', PLATFORM_ADMIN_EMAILS: 'admin@toprock.example' },
       reuseExistingServer: false,
       timeout: 600_000,
     },

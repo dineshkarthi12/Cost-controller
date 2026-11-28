@@ -32,6 +32,14 @@ describe('Tamil screen language', () => {
     expect(tr('3 late')).toBe('3 தாமதம்');
   });
 
+  it('covers every screen, not only the menus', async () => {
+    await setLang('ta');
+    expect(tr('Approved budget')).toBe('ஒப்புதல் பெற்ற பட்ஜெட்');
+    expect(tr('Bank reconciliation')).toBe('வங்கிச் சமரசம்');
+    expect(tr('Page 2 of 5')).toBe('பக்கம் 2 / 5');
+    expect(tr('Mason')).toBe('கொத்தனார்');
+  });
+
   it('translates buttons, field labels and statuses', async () => {
     await setLang('ta');
     render(

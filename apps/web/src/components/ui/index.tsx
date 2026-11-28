@@ -231,7 +231,7 @@ export function Field({ label, htmlFor, error, help, required, children, classNa
     <div className={className}>
       <label id={labelId} htmlFor={htmlFor} className="label">
         {trNode(label)}
-        {required && <span className="ms-0.5 text-red-500">*</span>}
+        {required && <span className="ms-0.5 text-red-500" aria-hidden="true">*</span>}
       </label>
       <FieldLabelContext.Provider value={htmlFor ? null : labelId}>{children}</FieldLabelContext.Provider>
       {help && !error && <p className="mt-1 text-xs text-muted">{help}</p>}
