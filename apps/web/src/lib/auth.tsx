@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, setUnauthorizedHandler } from './api';
+import type { AccessReason } from '@toprock/shared';
 
 export interface MeProject {
   id: string;
@@ -25,6 +26,11 @@ export interface Me {
     trialEndsAt?: string | null;
     /** Changes when the company logo does; null = no logo uploaded. */
     logoVersion?: number | null;
+    billingCycle?: string | null;
+    subscriptionStatus?: string | null;
+    currentPeriodEnd?: string | null;
+    /** FULL, or READ_ONLY once the trial or paid plan has ended (view and download only). */
+    access?: { mode: 'FULL' | 'READ_ONLY'; reason: AccessReason; until: string | null };
   };
   projects: MeProject[];
   /** Where this person last worked (else the first active project): opened when nothing is remembered. */

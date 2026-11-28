@@ -1,3 +1,5 @@
+import { LIVE_PROJECT_STATUSES } from '@toprock/shared';
+import { assertProjectSlot } from '../services/plan.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { PROJECT_STATUS, TENDER_PROJECT_TYPES, zDecimal, zDate } from '@toprock/shared';
@@ -109,6 +111,7 @@ projectsRouter.patch('/:projectId', async (req, res) => {
     const before = await tx.project.findUniqueOrThrow({ where: { id: projectId } });
     if (before.status === 'CLOSED' && data.status !== 'ACTIVE') throw conflict('A closed project is read-only');
     if (before.status === 'TENDER' && data.status) throw conflict('This is a tender estimate workspace: its status follows the tender register');
+    if (data.status && LIVE_PROJECT_STATUSES.includes(data.status) && !LIVE_PROJECT_STATUSES.includes(before.status)) await assertProjectSlot(tx, ctx.orgId);
     if (data.projectManagerId) await assertRefsInScope(tx, 'users', ctx.orgId, null, [data.projectManagerId], 'Project manager');
     if (data.clientId) await assertRefsInScope(tx, 'clients', ctx.orgId, null, [data.clientId], 'Client');
     const p = await tx.project.update({ where: { id: projectId }, data: dates(data) as never });

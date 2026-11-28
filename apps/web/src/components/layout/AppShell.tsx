@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Popover from '@radix-ui/react-popover';
 import { toast } from 'sonner';
-import { Bell, Camera, ChevronDown, ChevronsLeft, ChevronsRight, Home, Languages, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, Sunrise, User, WifiOff, X } from 'lucide-react';
+import { Bell, Camera, ChevronDown, CreditCard, ChevronsLeft, ChevronsRight, Home, Languages, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, Sunrise, User, WifiOff, X } from 'lucide-react';
 import { MODULES, MODULE_GROUPS, PRODUCT_NAME, type ModuleDef } from '@toprock/shared';
 import { useAuth } from '../../lib/auth';
 import { api, type Paged } from '../../lib/api';
@@ -264,6 +264,7 @@ function UserMenu() {
       items={[
         { label: 'My profile & security', icon: <User className="h-4 w-4" />, onSelect: () => navigate('/account') },
         { label: 'My approvals', icon: <Stamp className="h-4 w-4" />, onSelect: () => navigate('/approvals') },
+        ...(me.org.plan && me.org.plan !== 'STANDARD' ? [{ label: 'Plan & billing', icon: <CreditCard className="h-4 w-4" />, onSelect: () => navigate('/subscription') }] : []),
         ...LANGS.filter((l) => l.value !== lang).map((l) => ({ label: <span lang={l.value} translate="no">{l.label}</span>, icon: <Languages className="h-4 w-4" />, onSelect: () => void setLang(l.value) })),
         'separator',
         { label: 'Sign out', icon: <LogOut className="h-4 w-4" />, onSelect: () => void logout(), danger: true },
@@ -315,13 +316,32 @@ function StatusStrip() {
     [qc],
   );
   const failed = outbox.filter((i) => i.status === 'failed').length;
-  const { project, me } = useAuth();
-  const trialDays = me?.org.plan === 'TRIAL' && me.org.trialEndsAt ? Math.ceil((new Date(me.org.trialEndsAt).getTime() - Date.now()) / 86_400_000) : null;
+  const { project, me, can } = useAuth();
+  const access = me?.org.access;
+  const trialDays = access?.reason === 'TRIAL' && access.until ? Math.ceil((new Date(access.until).getTime() - Date.now()) / 86_400_000) : null;
+  const planLink = (
+    <Link to="/subscription" className="ms-2 font-semibold underline">
+      {tr(can('settings.manage') ? 'Choose a plan' : 'See plan')}
+    </Link>
+  );
   return (
     <>
       {trialDays !== null && (
         <div className={cx('px-4 py-1.5 text-center text-xs font-medium', trialDays > 3 ? 'bg-brand-50 text-brand-600' : 'bg-amber-50 text-amber-900')} role="note">
-          {trialDays > 0 ? `Free trial: ${trialDays} day${trialDays === 1 ? '' : 's'} left` : 'Your free trial has ended'}
+          {`Free trial: ${trialDays} day${trialDays === 1 ? '' : 's'} left`}
+          {planLink}
+        </div>
+      )}
+      {access?.mode === 'READ_ONLY' && (
+        <div className="bg-red-50 px-4 py-1.5 text-center text-xs font-medium text-red-800" role="alert">
+          {access.reason === 'TRIAL_ENDED' ? 'Your free trial has ended. You can view and download everything, but not add or change records.' : 'Your plan has ended. You can view and download everything, but not add or change records.'}
+          {can('settings.manage') ? planLink : <span className="ms-1">{tr('Ask your administrator to choose a plan.')}</span>}
+        </div>
+      )}
+      {access?.reason === 'PAYMENT_DUE' && (
+        <div className="bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-900" role="alert">
+          {'The last plan payment did not go through. Razorpay will try again; update your payment method if it keeps failing.'}
+          {planLink}
         </div>
       )}
       {project?.isDemo && (
@@ -389,7 +409,7 @@ function MobileBottomNav({ onMore }: { onMore: () => void }) {
 }
 
 /** Routes that work without a current project. Everything else needs one. */
-const PROJECTLESS = ['/', '/projects', '/account', '/notifications', '/approvals', '/admin', '/materials'];
+const PROJECTLESS = ['/', '/projects', '/account', '/subscription', '/notifications', '/approvals', '/admin', '/materials'];
 /** Under a projectless prefix but still project data. Materials, units and parties are organisation-wide, and the client must exist before the first project. */
 const NEEDS_PROJECT = ['/materials/stores'];
 

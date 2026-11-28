@@ -13,7 +13,8 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "SEED_MODE=true tsx --env-file-if-exists=../../.env prisma/seed.ts",
-    "db:reset": "prisma migrate reset --force --skip-seed && npm run db:seed"
+    "db:reset": "prisma migrate reset --force --skip-seed && npm run db:seed",
+    "org:plan": "tsx --env-file-if-exists=../../.env scripts/set-plan.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

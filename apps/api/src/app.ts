@@ -34,6 +34,8 @@ import { documentsRouter } from './routes/documents.js';
 import { periodsRouter } from './routes/periods.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { adminRouter } from './routes/admin.js';
+import { razorpayWebhook, subscriptionRouter } from './routes/subscription.js';
+import { enforcePlan } from './services/plan.js';
 import { reportsRouter, portfolioRouter } from './routes/reports.js';
 import { searchRouter } from './routes/search.js';
 import { importsRouter } from './routes/imports.js';
@@ -64,6 +66,8 @@ export function createApp() {
   app.set('trust proxy', 1);
   app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], frameAncestors: ["'none'"] } }, crossOriginResourcePolicy: { policy: 'same-site' } }));
   app.use(cors({ origin: (origin, cb) => cb(null, !origin || config.corsOrigins.includes(origin)), credentials: true, allowedHeaders: ['Content-Type', 'X-Requested-With', 'Idempotency-Key'] }));
+  // Razorpay signs the raw body, so its webhook is read before the JSON parser (and needs no sign-in or CSRF header).
+  app.post('/api/subscription/razorpay/webhook', ...razorpayWebhook);
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/api/health' }, customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info') }));
@@ -109,6 +113,7 @@ export function createApp() {
 
   const api = Router();
   api.use(requireAuth);
+  api.use(enforcePlan);
   api.use(idempotency);
   api.use('/projects', projectsRouter);
   api.use('/projects/:projectId/r', resourceRouter(true));
@@ -150,6 +155,7 @@ export function createApp() {
   api.use('/supplier-ratings', supplierRatingsRouter);
   api.use('/notifications', notificationsRouter);
   api.use('/admin', adminRouter);
+  api.use('/subscription', subscriptionRouter);
   api.use('/imports', importsRouter);
   api.use('/material-presets', materialPresetsRouter);
   api.use('/material-rates', materialRatesRouter);

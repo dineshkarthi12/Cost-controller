@@ -1,3 +1,4 @@
+import { assertProjectSlot } from '../services/plan.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -497,6 +498,7 @@ tendersRouter.post('/:id/convert', async (req, res) => {
     }
     const inSnap = new Set(r.items.map((i) => i.itemCode));
     for (const e of existing.filter((x) => !inSnap.has(x.itemCode))) await tx.boqItem.update({ where: { id: e.id }, data: { isActive: false, rateFromAnalysis: false, qtyFromTakeoff: false, remarks: `${e.remarks ? `${e.remarks} ` : ''}[Not in the contract: added after ${src.label}]` } });
+    await assertProjectSlot(tx, ctx.orgId); // the workspace becomes a live project
     const p = await tx.project.update({
       where: { id: ws.id },
       data: {

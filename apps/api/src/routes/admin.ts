@@ -1,3 +1,4 @@
+import { assertUserSlot } from '../services/plan.js';
 import { LOGO_MAX_BYTES, logoMimeType } from '../services/brand.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -74,6 +75,7 @@ adminRouter.post('/users/invite', async (req, res) => {
   if (data.roleCodes?.includes('SUPER_ADMIN') && !ctx.orgRoleCodes.includes('SUPER_ADMIN')) throw forbidden('Only a Super Admin can grant Super Admin');
   const out = await transaction(async (tx) => {
     if (await tx.user.findUnique({ where: { email } })) throw conflict('A user with this email already exists');
+    await assertUserSlot(tx, ctx.orgId);
     const roles = await tx.role.findMany({ where: { orgId: ctx.orgId, code: { in: data.roleCodes ?? [] } } });
     if (roles.length !== (data.roleCodes ?? []).length) throw validationError('Unknown role');
     const projects = await tx.project.findMany({ where: { orgId: ctx.orgId, id: { in: data.projectIds } } });
@@ -148,6 +150,7 @@ adminRouter.post('/users/:id/reactivate', async (req, res) => {
   assertCan(ctx, 'user.manage');
   const u = await prisma.user.findFirst({ where: { id: param(req, 'id'), orgId: ctx.orgId } });
   if (!u) throw notFound('User');
+  if (u.status === 'DEACTIVATED') await assertUserSlot(prisma, ctx.orgId);
   await prisma.user.update({ where: { id: u.id }, data: { status: u.passwordHash ? 'ACTIVE' : 'INVITED' } });
   await audit(prisma, ctx, { action: 'USER_REACTIVATED', entityType: 'user', entityId: u.id });
   res.json({ ok: true });

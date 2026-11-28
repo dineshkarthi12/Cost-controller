@@ -27,13 +27,21 @@ model Organisation {
   timezone     String   @default("Asia/Kolkata")
   settings     Json     @default("{}")
   isDemo       Boolean  @default(false)
-  /// TRIAL (signed up on its own, until trialEndsAt) | STANDARD (set up by the operator or on a paid plan)
+  /// TRIAL (signed up on its own, until trialEndsAt) | STARTER | GROWTH (paid online) | ENTERPRISE (agreed with the operator) | STANDARD (set up by the operator)
   plan         String   @default("STANDARD")
   trialEndsAt  DateTime?
+  /// MONTHLY | YEARLY for a paid plan
+  billingCycle String?
+  /// Razorpay subscription: CREATED | AUTHENTICATED | ACTIVE | PENDING (renewal failed, retrying) | HALTED | CANCELLED | COMPLETED
+  subscriptionStatus     String?
+  razorpaySubscriptionId String?   @unique
+  /// End of the period paid for
+  currentPeriodEnd       DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   logo           OrganisationLogo?
+  payments       SubscriptionPayment[]
 
   users          User[]
   roles          Role[]
@@ -63,6 +71,36 @@ model OrganisationLogo {
   mimeType  String
   updatedAt DateTime     @updatedAt
   org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+/// A plan payment received through Razorpay (one per charge of the subscription).
+model SubscriptionPayment {
+  id                String       @id @default(cuid())
+  orgId             String
+  razorpayPaymentId String       @unique
+  razorpayInvoiceId String?
+  invoiceUrl        String?
+  plan              String
+  billingCycle      String?
+  /// Rupees, as charged (GST included)
+  amount            Decimal      @db.Decimal(18, 2)
+  currency          String       @default("INR")
+  status            String
+  paidAt            DateTime
+  periodStart       DateTime?
+  periodEnd         DateTime?
+  createdAt         DateTime     @default(now())
+  org               Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, paidAt])
+}
+
+/// Razorpay webhook deliveries already handled (Razorpay may deliver an event more than once).
+model BillingEvent {
+  id         String   @id
+  event      String
+  orgId      String?
+  receivedAt DateTime @default(now())
 }
 
 model User {

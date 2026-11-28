@@ -70,6 +70,7 @@ const WorkReportSummaryPage = lazyNamed(() => import('./features/tasks/WorkRepor
 const AuditPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AuditPage');
 const IntegrationsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'IntegrationsPage');
 const SettingsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'SettingsPage');
+const SubscriptionPage = lazyNamed(() => import('./features/subscription/SubscriptionPage'), 'SubscriptionPage');
 const UsersPage = lazyNamed(() => import('./features/admin/AdminPages'), 'UsersPage');
 const ReportsPage = lazyNamed(() => import('./features/reports/ReportsPage'), 'ReportsPage');
 const CloseoutPage = lazyNamed(() => import('./features/closeout/CloseoutPage'), 'CloseoutPage');
@@ -171,6 +172,7 @@ const router = createBrowserRouter([
           { path: '/', element: <DashboardPage /> },
           { path: '/today', element: <TodayPage /> },
           { path: '/account', element: <AccountPage /> },
+          { path: '/subscription', element: <SubscriptionPage /> },
           { path: '/projects', element: <ProjectsPage /> },
           { path: '/projects/:id', element: <ProjectDetailPage /> },
           { path: '/approvals', element: <ApprovalsPage /> },

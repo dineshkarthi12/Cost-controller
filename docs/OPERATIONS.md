@@ -27,9 +27,23 @@ Build with `npm run build`. Run `node apps/api/dist/server.js` under a process m
 | `SEED_PASSWORD` | only when seeding | Minimum 12 characters; mandatory in production |
 | `LOG_LEVEL` | no | Default `info` (pino JSON logs to stdout) |
 | `DISABLE_JOBS` | no | `true` disables the in-process scheduler (escalations, alerts, recurring tasks) |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | for online payment | Razorpay API keys (test keys `rzp_test_…` charge nothing) |
+| `RAZORPAY_WEBHOOK_SECRET` | for online payment | Secret of the webhook at `/api/subscription/razorpay/webhook` (events `subscription.activated`, `.charged`, `.pending`, `.halted`, `.cancelled`, `.completed`) |
+| `RAZORPAY_PLAN_STARTER_MONTHLY`, `…_STARTER_YEARLY`, `…_GROWTH_MONTHLY`, `…_GROWTH_YEARLY` | for online payment | Razorpay plan ids. The price charged and shown is the Razorpay plan's amount; to change a price, create a new Razorpay plan and put its id here |
+| `SUPPORT_EMAIL` | no | Shown on Plan & billing for Enterprise enquiries and when online payment is not set up |
 | `SIGNUP_ENABLED` | no | Default `true`: companies can create their own account at `/signup` and start a 14-day trial. `false` hides the link and refuses sign-ups |
 
 Run **one** API instance with jobs enabled. If you scale out, set `DISABLE_JOBS=true` on all but one instance.
+
+### Plans by hand
+
+Enterprise deals, bank transfers or a longer trial are set from the server (written to the company's audit trail):
+
+```bash
+npm run org:plan -w apps/api -- <ORG_CODE> ENTERPRISE
+npm run org:plan -w apps/api -- <ORG_CODE> GROWTH 2027-12-31 YEARLY
+npm run org:plan -w apps/api -- <ORG_CODE> TRIAL 2026-12-31
+```
 
 ## 3. Production checklist
 

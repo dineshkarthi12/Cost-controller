@@ -2,7 +2,7 @@
 
 A web application, used by many companies at once, for controlling the cost of construction and interior fit-out projects: budgets, commitments, accruals and actuals in one cost ledger, from site measurement to procurement, subcontract and client billing, month-end close and project closeout. It covers 53 modules and runs on desktop, tablet and mobile.
 
-Each company works in its own workspace: its own users, roles, projects, masters and settings, with its name and logo on the app header, PDFs, Excel files and emails. A company can create its workspace itself at `/signup` and starts on a 14-day trial (turn this off with `SIGNUP_ENABLED=false`). TOPROCK GLOBAL is the first company; its workspace and logo are created by the seed.
+Each company works in its own workspace: its own users, roles, projects, masters and settings, with its name and logo on the app header, PDFs, Excel files and emails. A company can create its workspace itself at `/signup` and starts on a 14-day trial (turn this off with `SIGNUP_ENABLED=false`). Plans are Starter (₹2,999 / month, 5 users, 2 live projects), Growth (₹7,999 / month, 20 users, 10 live projects) and Enterprise (agreed with the operator), paid online with Razorpay; yearly is ten months' price. When a trial or plan ends the company turns read-only: everything can be viewed and downloaded, nothing added or changed. TOPROCK GLOBAL is the first company; its workspace and logo are created by the seed.
 
 > **Status:** see [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md) for what is working, partial or interface-only, and [`TEST_PLAN.md`](TEST_PLAN.md) for test results and known gaps. No external integration is active, and no security or compliance certification is claimed.
 

@@ -5,7 +5,7 @@
  * It is what is sent to the Executive Director at the end of the day.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { RESOURCES, type FieldDef, type ResourceDef } from '@toprock/shared';
+import { RESOURCES, type FieldDef, type ResourceDef, orgAccess } from '@toprock/shared';
 import { prisma } from '../lib/prisma.js';
 import { config } from '../config.js';
 import { toDateOnly, tzOffsetMinutes } from '../lib/dates.js';
@@ -295,7 +295,8 @@ function localNow(tz: string, now = new Date()) {
  */
 export async function dailyPackJob(now = new Date()) {
   const out: Array<{ org: string; date: string; result: string }> = [];
-  for (const org of await prisma.organisation.findMany({ select: { id: true, code: true, timezone: true } })) {
+  for (const org of await prisma.organisation.findMany({ select: { id: true, code: true, timezone: true, plan: true, trialEndsAt: true, subscriptionStatus: true, currentPeriodEnd: true } })) {
+    if (orgAccess(org).mode === 'READ_ONLY') continue; // a company whose trial or plan has ended gets no daily sends or reminders
     const s = await getOrgSettings(prisma, org.id);
     if (!s.dailyPackAuto) continue;
     const { date, time } = localNow(org.timezone, now);

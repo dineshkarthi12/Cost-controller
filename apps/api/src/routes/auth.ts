@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { MODULES, PRODUCT_NAME, TRIAL_DAYS, combinedMenu, roleMenu } from '@toprock/shared';
+import { MODULES, PRODUCT_NAME, TRIAL_DAYS, combinedMenu, orgAccess, roleMenu } from '@toprock/shared';
 import { bootstrapOrganisation } from '../services/bootstrap.js';
 import { prisma, transaction } from '../lib/prisma.js';
 import { config } from '../config.js';
@@ -189,7 +189,7 @@ authRouter.get('/me', requireAuth, async (req, res) => {
   const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : null;
   const [user, org, projectIds] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: ctx.user.id }, select: { id: true, name: true, email: true, designation: true, department: true, mfaEnabled: true, employeeId: true } }),
-    prisma.organisation.findUniqueOrThrow({ where: { id: ctx.orgId }, select: { id: true, name: true, code: true, baseCurrency: true, isDemo: true, plan: true, trialEndsAt: true, logo: { select: { updatedAt: true } } } }),
+    prisma.organisation.findUniqueOrThrow({ where: { id: ctx.orgId }, select: { id: true, name: true, code: true, baseCurrency: true, isDemo: true, plan: true, trialEndsAt: true, billingCycle: true, subscriptionStatus: true, currentPeriodEnd: true, logo: { select: { updatedAt: true } } } }),
     accessibleProjectIds(prisma, ctx),
   ]);
   const projects = await prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true, status: true, currency: true, isDemo: true, location: true }, orderBy: { name: 'asc' } });
@@ -206,7 +206,7 @@ authRouter.get('/me', requireAuth, async (req, res) => {
   res.json({
     user,
     /** logoVersion changes when the logo does (cache key for /api/admin/settings/logo); null = no logo. */
-    org: { ...orgInfo, logoVersion: logo ? logo.updatedAt.getTime() : null },
+    org: { ...orgInfo, logoVersion: logo ? logo.updatedAt.getTime() : null, access: orgAccess(org) },
     projects,
     defaultProjectId,
     mfaEnrolmentRequired: await mfaEnrolmentRequired(ctx),

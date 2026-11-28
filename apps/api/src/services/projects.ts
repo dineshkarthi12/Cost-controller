@@ -2,6 +2,8 @@ import type { Tx } from '../lib/prisma.js';
 import { toDateOnly } from '../lib/dates.js';
 import type { AccessContext } from './access.js';
 import { ensurePeriod } from './periods.js';
+import { assertProjectSlot } from './plan.js';
+import { LIVE_PROJECT_STATUSES } from '@toprock/shared';
 
 const STANDARD_COST_CODES: Array<[string, string, string, string]> = [
   ['01', 'Preliminaries & General', '01-100', 'OVERHEAD'],
@@ -17,6 +19,7 @@ const STANDARD_COST_CODES: Array<[string, string, string, string]> = [
  * estimate workspaces (status TENDER).
  */
 export async function createProjectRecord(tx: Tx, ctx: AccessContext, data: Record<string, unknown> & { code: string; name: string; projectManagerId?: string | null; startDate?: Date | string | null }, template: 'NONE' | 'STANDARD') {
+  if (LIVE_PROJECT_STATUSES.includes(String(data.status ?? 'PLANNING'))) await assertProjectSlot(tx, ctx.orgId);
   const p = await tx.project.create({ data: { ...data, orgId: ctx.orgId, createdById: ctx.user.id } as never });
   await tx.projectMember.create({ data: { projectId: p.id, userId: ctx.user.id, projectRole: 'Creator' } });
   if (data.projectManagerId && data.projectManagerId !== ctx.user.id) await tx.projectMember.create({ data: { projectId: p.id, userId: data.projectManagerId, projectRole: 'Project Manager' } });
