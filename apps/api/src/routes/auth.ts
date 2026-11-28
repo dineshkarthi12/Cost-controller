@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { MODULES, combinedMenu, roleMenu } from '@toprock/shared';
+import { MODULES, PRODUCT_NAME, TRIAL_DAYS, combinedMenu, roleMenu } from '@toprock/shared';
+import { bootstrapOrganisation } from '../services/bootstrap.js';
 import { prisma, transaction } from '../lib/prisma.js';
 import { config } from '../config.js';
 import { emailConfigured, sendEmail } from '../services/email.js';
 import { parseBody } from '../lib/http.js';
-import { badRequest, unauthorized, validationError, forbidden } from '../lib/errors.js';
+import { AppError, badRequest, unauthorized, validationError, forbidden } from '../lib/errors.js';
 import { hashPassword, verifyPassword, randomToken, sha256, passwordPolicyErrors, generateTotpSecret, verifyTotp } from '../lib/crypto.js';
 import { requireAuth, ctxOf, mfaEnrolmentRequired } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
@@ -31,6 +32,61 @@ async function startSession(userId: string, ip: string | undefined, ua: string |
 }
 
 const MAX_FAILED = 5;
+
+/** Sign-ups per address: a few per hour is plenty for a person, and keeps scripted sign-ups out. */
+const signupLimiter = rateLimit({ windowMs: 60 * 60_000, limit: config.relaxedLimits ? 10_000 : 5, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many sign-ups from this network. Try again later.' } } });
+
+/** A short unique code for a new company, from its name (e.g. "Sri Balaji Builders" → SRIBALAJI, SRIBALAJI2…). */
+async function freeOrgCode(name: string) {
+  const base = name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'COMPANY';
+  for (let i = 1; i < 1000; i++) {
+    const code = i === 1 ? base : `${base.slice(0, 10 - String(i).length)}${i}`;
+    if (!(await prisma.organisation.findUnique({ where: { code }, select: { id: true } }))) return code;
+  }
+  return `${base.slice(0, 4)}${randomToken().replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}`;
+}
+
+/**
+ * A company creates its own workspace: the organisation with its default roles, document types, units, workflows
+ * and labour norms, and the person signing up as its administrator. The workspace starts on a trial and the person
+ * is signed in straight away.
+ */
+authRouter.get('/signup', (_req, res) => {
+  res.json({ enabled: config.signupEnabled, trialDays: TRIAL_DAYS });
+});
+
+authRouter.post('/signup', signupLimiter, async (req, res) => {
+  if (!config.signupEnabled) throw forbidden('New companies cannot sign up here. Ask the operator for an account.');
+  const body = parseBody(
+    z.object({
+      companyName: z.string().trim().min(2, 'Enter the company name').max(120),
+      name: z.string().trim().min(2, 'Enter your name').max(120),
+      email: z.string().trim().email('Enter a valid email').max(200),
+      phone: z.string().trim().max(30).optional(),
+      password: z.string().max(200),
+    }),
+    req.body,
+  );
+  const email = body.email.toLowerCase();
+  const errs = passwordPolicyErrors(body.password);
+  if (errs.length) throw validationError(`Password needs ${errs.join(', ')}`);
+  if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) throw new AppError(409, 'EMAIL_TAKEN', 'An account with this email already exists. Sign in, or reset your password.');
+  const passwordHash = await hashPassword(body.password);
+  const code = await freeOrgCode(body.companyName);
+  const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 86_400_000);
+  const { org, user } = await transaction(async (tx) => {
+    const org = await bootstrapOrganisation(tx, { code, name: body.companyName });
+    await tx.organisation.update({ where: { id: org.id }, data: { plan: 'TRIAL', trialEndsAt } });
+    const admin = await tx.role.findUniqueOrThrow({ where: { orgId_code: { orgId: org.id, code: 'SUPER_ADMIN' } } });
+    const user = await tx.user.create({ data: { orgId: org.id, email, name: body.name, phone: body.phone || null, designation: 'Administrator', passwordHash, passwordChangedAt: new Date(), lastLoginAt: new Date(), roles: { create: [{ roleId: admin.id }] } } });
+    await audit(tx, { orgId: org.id, ip: req.ip, userAgent: req.get('user-agent') }, { action: 'SIGNUP', entityType: 'organisation', entityId: org.id, summary: `${body.companyName} signed up (${email}); trial until ${trialEndsAt.toISOString().slice(0, 10)}` });
+    return { org, user };
+  });
+  const { token, ttl } = await startSession(user.id, req.ip, req.get('user-agent'), false);
+  res.cookie(config.cookieName, token, cookieOpts(ttl, true));
+  logger.info({ org: org.code }, 'company signed up');
+  res.status(201).json({ ok: true, org: { id: org.id, name: org.name, code: org.code, trialEndsAt } });
+});
 
 authRouter.post('/login', limiter, async (req, res) => {
   const { email, password, remember } = parseBody(z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200), remember: z.boolean().default(true) }), req.body);
@@ -87,7 +143,7 @@ authRouter.post('/password/forgot', limiter, async (req, res) => {
     const token = randomToken();
     await prisma.passwordResetToken.create({ data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 60 * 60_000) } });
     const link = `${config.appBaseUrl}/reset-password?token=${token}`;
-    void sendEmail({ to: user.email, subject: 'Reset your TOPROCK password', text: `Hello ${user.name},\n\nSomeone (hopefully you) asked to reset the password for your TOPROCK GLOBAL account. The link below works once and expires in 1 hour.\n\nIf you did not ask for this, ignore this email; your password stays the same.`, action: { url: link, label: 'Reset password' } });
+    void sendEmail({ to: user.email, subject: `Reset your ${PRODUCT_NAME} password`, text: `Hello ${user.name},\n\nSomeone (hopefully you) asked to reset the password for your ${PRODUCT_NAME} account. The link below works once and expires in 1 hour.\n\nIf you did not ask for this, ignore this email; your password stays the same.`, action: { url: link, label: 'Reset password' } });
     // Development without email: show the link so the flow can be tested.
     if (!config.isProd && !emailConfigured()) {
       logger.info({ link }, 'password reset link (development only, email not configured)');
@@ -133,7 +189,7 @@ authRouter.get('/me', requireAuth, async (req, res) => {
   const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : null;
   const [user, org, projectIds] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: ctx.user.id }, select: { id: true, name: true, email: true, designation: true, department: true, mfaEnabled: true, employeeId: true } }),
-    prisma.organisation.findUniqueOrThrow({ where: { id: ctx.orgId }, select: { id: true, name: true, code: true, baseCurrency: true, isDemo: true } }),
+    prisma.organisation.findUniqueOrThrow({ where: { id: ctx.orgId }, select: { id: true, name: true, code: true, baseCurrency: true, isDemo: true, plan: true, trialEndsAt: true, logo: { select: { updatedAt: true } } } }),
     accessibleProjectIds(prisma, ctx),
   ]);
   const projects = await prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true, status: true, currency: true, isDemo: true, location: true }, orderBy: { name: 'asc' } });
@@ -146,9 +202,11 @@ authRouter.get('/me', requireAuth, async (req, res) => {
   const settings = await getOrgSettings(prisma, ctx.orgId);
   const validProject = projectId && projectIds.includes(projectId) ? projectId : null;
   const menuRoles = (await prisma.userRole.findMany({ where: { userId: ctx.user.id, OR: [{ projectId: null }, ...(validProject ? [{ projectId: validProject }] : [])] }, select: { role: { select: { code: true, menuModules: true, menuCustomised: true } } } })).map((u) => u.role);
+  const { logo, ...orgInfo } = org;
   res.json({
     user,
-    org,
+    /** logoVersion changes when the logo does (cache key for /api/admin/settings/logo); null = no logo. */
+    org: { ...orgInfo, logoVersion: logo ? logo.updatedAt.getTime() : null },
     projects,
     defaultProjectId,
     mfaEnrolmentRequired: await mfaEnrolmentRequired(ctx),
@@ -192,7 +250,7 @@ authRouter.post('/mfa/setup', requireAuth, async (req, res) => {
   const ctx = ctxOf(req);
   const secret = generateTotpSecret();
   await prisma.user.update({ where: { id: ctx.user.id }, data: { mfaSecret: secret, mfaEnabled: false } });
-  res.json({ secret, otpauthUrl: `otpauth://totp/TOPROCK:${encodeURIComponent(ctx.user.email)}?secret=${secret}&issuer=TOPROCK%20GLOBAL` });
+  res.json({ secret, otpauthUrl: `otpauth://totp/${encodeURIComponent(PRODUCT_NAME)}:${encodeURIComponent(ctx.user.email)}?secret=${secret}&issuer=${encodeURIComponent(PRODUCT_NAME)}` });
 });
 
 authRouter.post('/mfa/enable', requireAuth, async (req, res) => {

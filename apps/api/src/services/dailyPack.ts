@@ -14,6 +14,7 @@ import { hooksFor } from '../resources/hooks.js';
 import { loadReport, reportSummary } from './labourReports.js';
 import { dailyDigest } from './dailyDigest.js';
 import { renderPack, type PackBlock } from './pdf.js';
+import { getBrand } from './brand.js';
 import { getOrgSettings } from './settings.js';
 import { emailConfigured, sendEmailNow } from './email.js';
 import { sendDocumentTemplate, whatsappApiConfigured } from './whatsappApi.js';
@@ -190,8 +191,8 @@ export async function buildDailyPack(orgId: string, date: string, projectIds: st
     }
   }
   if (!docs.length) blocks.push({ kind: 'text', text: 'Nothing was recorded in the app for this day.' });
-  const pdf = await renderPack({ title: 'Daily report pack', subtitle: `${org.name} · ${date}`, blocks });
-  return { pdf, docs, fileName: `Daily-pack-${date}.pdf` };
+  const pdf = await renderPack({ brand: await getBrand(prisma, orgId), title: 'Daily report pack', subtitle: `${org.name} · ${date}`, blocks });
+  return { pdf, docs, company: org.name, fileName: `Daily-pack-${date}.pdf` };
 }
 
 /** WhatsApp message that goes with the pack: one line per project and the link to the PDF. */
@@ -273,7 +274,7 @@ export async function sendDailyPack(orgId: string, date: string, projectIds: str
     }
     if (c.email && emailConfigured()) {
       pdf ??= await buildDailyPack(orgId, date, projectIds);
-      const r = await sendEmailNow({ to: c.email, subject: `Daily report ${date}`, text: text.replace(/\*/g, ''), attachments: [{ filename: pdf.fileName, content: pdf.pdf, contentType: 'application/pdf' }] });
+      const r = await sendEmailNow({ to: c.email, company: pdf.company, subject: `Daily report ${date}`, text: text.replace(/\*/g, ''), attachments: [{ filename: pdf.fileName, content: pdf.pdf, contentType: 'application/pdf' }] });
       sent.push({ to: c.name, via: 'email', ok: r.sent, error: r.error });
     }
   }

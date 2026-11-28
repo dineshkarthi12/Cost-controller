@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import ExcelJS from 'exceljs';
-import { MATERIAL_PRESETS, MATERIAL_RATE_BASIS, type MaterialPreset } from '@toprock/shared';
+import { MATERIAL_PRESETS, MATERIAL_RATE_BASIS, type MaterialPreset, PRODUCT_NAME } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
 import { parseBody } from '../lib/http.js';
 import { validationError } from '../lib/errors.js';
@@ -56,9 +56,9 @@ materialPresetsRouter.get('/export', async (req, res) => {
   assertCan(ctx, 'material.view');
   const org = await orgMaterials(ctx.orgId);
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'TOPROCK GLOBAL';
+  wb.creator = PRODUCT_NAME;
   const ws = wb.addWorksheet('Material rates');
-  ws.addRow(['TOPROCK GLOBAL — Material preset list with indicative rates']).font = { bold: true, size: 14, color: { argb: 'FF14306B' } };
+  ws.addRow([`${PRODUCT_NAME} — Material preset list with indicative rates`]).font = { bold: true, size: 14, color: { argb: 'FF14306B' } };
   ws.addRow([MATERIAL_RATE_BASIS]).font = { italic: true, color: { argb: 'FF5B6475' } };
   ws.addRow([`${MATERIAL_PRESETS.length} materials. “Our rate” is the standard rate in your material list, where the material has been added.`]).font = { italic: true, color: { argb: 'FF5B6475' } };
   ws.addRow([]);

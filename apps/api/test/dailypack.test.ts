@@ -44,7 +44,8 @@ describe('end-of-day pack', () => {
     const pdf = await pm.get(`/api/daily-pack/pdf?date=${D}`).set('X-Requested-With', 'toprock').buffer(true).parse(binary);
     expect(pdf.status).toBe(200);
     expect(pdfOf(pdf)).toBe('%PDF-');
-    expect((pdf.body as Buffer).length).toBeGreaterThan(5000);
+    // More than the cover: the day's documents follow on their own pages.
+    expect(((pdf.body as Buffer).toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThanOrEqual(2);
     const { link } = await w.c.pm.ok.get(`/daily-pack?date=${D}`);
     const path = new URL(link).pathname;
     const pub = await request(app).get(path).buffer(true).parse(binary);

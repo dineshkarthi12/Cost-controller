@@ -27,8 +27,13 @@ model Organisation {
   timezone     String   @default("Asia/Kolkata")
   settings     Json     @default("{}")
   isDemo       Boolean  @default(false)
+  /// TRIAL (signed up on its own, until trialEndsAt) | STANDARD (set up by the operator or on a paid plan)
+  plan         String   @default("STANDARD")
+  trialEndsAt  DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  logo           OrganisationLogo?
 
   users          User[]
   roles          Role[]
@@ -49,6 +54,15 @@ model Organisation {
   workReports    WorkReport[]
   tenders        Tender[]
   rateTemplates  RateTemplate[]
+}
+
+/// Company logo shown in the app header and on PDFs and Excel files. Kept apart so organisation reads stay small.
+model OrganisationLogo {
+  orgId     String       @id
+  data      Bytes
+  mimeType  String
+  updatedAt DateTime     @updatedAt
+  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
 }
 
 model User {

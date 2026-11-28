@@ -1,6 +1,6 @@
 {
-  "name": "TOPROCK GLOBAL · Cost Control",
-  "short_name": "TOPROCK",
+  "name": "Cost Control",
+  "short_name": "Cost Control",
   "description": "Construction cost control: site reports, purchases, budgets and billing.",
   "id": "/",
   "start_url": "/today",

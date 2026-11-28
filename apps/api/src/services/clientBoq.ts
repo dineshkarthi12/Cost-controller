@@ -5,7 +5,8 @@ import { notFound, validationError } from '../lib/errors.js';
 import { isoDate, today } from '../lib/dates.js';
 import { estimateFor, type EstimateSnapshot } from './estimate.js';
 import { getOrgSettings } from './settings.js';
-import { LOGO, renderPdf } from './pdf.js';
+import { renderPdf } from './pdf.js';
+import { getBrand, logoMimeType, type Brand } from './brand.js';
 
 export interface ClientBoqRow {
   sl: number;
@@ -17,6 +18,7 @@ export interface ClientBoqRow {
   amount: string | null;
 }
 export interface ClientBoq {
+  brand: Brand;
   letterhead: { name: string; lines: string[] };
   title: string;
   meta: Array<[string, string]>;
@@ -74,6 +76,7 @@ export async function buildClientBoq(db: Db, orgId: string, projectId: string, o
   const contact = [lh.phone && `Tel: ${lh.phone}`, lh.email && `Email: ${lh.email}`, lh.website].filter(Boolean).join(' · ');
   const clientName = project.tender?.client?.name ?? project.tender?.clientName ?? project.client?.name ?? '—';
   return {
+    brand: await getBrand(db, orgId),
     letterhead: { name: lh.legalName || org.name, lines: [lh.address, contact, lh.gstin && `GSTIN: ${lh.gstin}`].filter((x): x is string => !!x) },
     title: opts.priced ? 'Bill of Quantities (priced)' : 'Bill of Quantities',
     meta: [
@@ -101,8 +104,8 @@ export async function clientBoqXlsx(b: ClientBoq): Promise<Buffer> {
   const ws = wb.addWorksheet('BOQ', { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }, views: [{ showGridLines: false }] });
   ws.columns = [{ width: 6 }, { width: 10 }, { width: 58 }, { width: 8 }, { width: 12 }, { width: 14 }, { width: 18 }];
   let r = 1;
-  if (LOGO) {
-    const img = wb.addImage({ filename: LOGO, extension: 'png' });
+  if (b.brand.logo) {
+    const img = wb.addImage({ buffer: b.brand.logo as unknown as ExcelJS.Buffer, extension: logoMimeType(b.brand.logo) === 'image/jpeg' ? 'jpeg' : 'png' });
     ws.addImage(img, { tl: { col: 0, row: 0 }, ext: { width: 170, height: 42 } });
     r = 4;
   }
@@ -197,6 +200,7 @@ export function clientBoqPdf(b: ClientBoq): Promise<Buffer> {
     if (s.subtotal !== null) rows.push({ _style: 'subtotal', description: `Total — ${s.name}`, amount: inr(s.subtotal) });
   }
   return renderPdf({
+    brand: b.brand,
     title: b.title,
     subtitle: [b.letterhead.name, ...b.letterhead.lines].join('\n'),
     meta: [...b.meta, ...(b.approved ? [] : ([['Status', `DRAFT — ${b.sourceLabel}`]] as Array<[string, string]>))],

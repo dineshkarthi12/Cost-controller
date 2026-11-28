@@ -1,11 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const LOGO_CANDIDATES = [path.resolve(here, '../../assets/toprock-logo.png'), path.resolve(here, '../assets/toprock-logo.png'), path.resolve(process.cwd(), 'assets/toprock-logo.png')];
-export const LOGO = LOGO_CANDIDATES.find((p) => fs.existsSync(p));
+import { PRODUCT_NAME } from '@toprock/shared';
+import { PRODUCT_BRAND, type Brand } from './brand.js';
 
 export interface PdfColumn {
   key: string;
@@ -24,24 +19,43 @@ export interface PdfSpec {
   footerNotes?: string[];
   approvals?: Array<{ step: string; by: string; action: string; at: string; comment?: string }>;
   landscape?: boolean;
-  /** Footer line on every page (default: system name and generation time). */
+  /** Footer line on every page (default: company, product name and generation time). */
   footer?: string;
+  /** The company whose name and logo head the document (default: the product name, no logo). */
+  brand?: Brand;
 }
 /** A row may be a section heading (`_style: 'section'`, text in `_text`) or a bold subtotal (`_style: 'subtotal'`). */
 
 const NAVY = '#14306b';
 const GREY = '#5b6475';
 
+/** "TOPROCK GLOBAL · Cost Control", or just the product name when no company is known. */
+const footerName = (brand: Brand) => (brand.name === PRODUCT_NAME ? PRODUCT_NAME : `${brand.name} · ${PRODUCT_NAME}`);
+
+/** Top-left of the first page: the company logo, or its name when no logo was uploaded. */
+function drawBrand(doc: PDFKit.PDFDocument, brand: Brand, titleWidth: number) {
+  if (brand.logo) {
+    try {
+      doc.image(brand.logo, 40, 26, { fit: [110, 52] });
+      return;
+    } catch {
+      // an image pdfkit cannot read: fall back to the name
+    }
+  }
+  doc.fillColor(NAVY).fontSize(13).font('Helvetica-Bold').text(brand.name, 40, 36, { width: Math.max(120, titleWidth * 0.45) });
+}
+
 /** Branded PDF (logo, project details, table, totals, approval history). */
 export function renderPdf(spec: PdfSpec): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ bufferPages: true, size: 'A4', layout: spec.landscape ? 'landscape' : 'portrait', margin: 40, info: { Title: spec.title, Author: 'TOPROCK GLOBAL' } });
+    const brand = spec.brand ?? PRODUCT_BRAND;
+    const doc = new PDFDocument({ bufferPages: true, size: 'A4', layout: spec.landscape ? 'landscape' : 'portrait', margin: 40, info: { Title: spec.title, Author: brand.name } });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
     const W = doc.page.width - 80;
-    if (LOGO) doc.image(LOGO, 40, 26, { fit: [110, 52] }); // stacked logo (star over the wordmark), kept above the header rule
+    drawBrand(doc, brand, W); // kept above the header rule
     doc.fillColor(NAVY).fontSize(16).font('Helvetica-Bold').text(spec.title, 40, 36, { width: W, align: 'right' });
     if (spec.subtitle) doc.fontSize(9).font('Helvetica').fillColor(GREY).text(spec.subtitle, 40, 58, { width: W, align: 'right' });
     const ruleY = Math.max(82, doc.y + 6);
@@ -143,7 +157,7 @@ export function renderPdf(spec: PdfSpec): Promise<Buffer> {
       doc.switchToPage(i);
       // The footer sits inside the bottom margin; without this pdfkit would start a new, empty page.
       doc.page.margins.bottom = 0;
-      doc.fontSize(7).fillColor(GREY).text(`${spec.footer ?? `TOPROCK GLOBAL — Construction Cost Control · Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`} · Page ${i + 1} of ${range.count}`, 40, doc.page.height - 30, { width: W, align: 'center', lineBreak: false });
+      doc.fontSize(7).fillColor(GREY).text(`${spec.footer ?? `${footerName(brand)} · Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`} · Page ${i + 1} of ${range.count}`, 40, doc.page.height - 30, { width: W, align: 'center', lineBreak: false });
     }
     doc.end();
   });
@@ -157,16 +171,17 @@ export type PackBlock =
   | { kind: 'table'; title?: string; columns: PdfColumn[]; rows: Array<Record<string, string>> };
 
 /** A document of many parts (headings, text, label/value blocks and tables) — e.g. the end-of-day pack. */
-export function renderPack(spec: { title: string; subtitle?: string; blocks: PackBlock[] }): Promise<Buffer> {
+export function renderPack(spec: { title: string; subtitle?: string; blocks: PackBlock[]; brand?: Brand }): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ bufferPages: true, size: 'A4', margin: 40, info: { Title: spec.title, Author: 'TOPROCK GLOBAL' } });
+    const brand = spec.brand ?? PRODUCT_BRAND;
+    const doc = new PDFDocument({ bufferPages: true, size: 'A4', margin: 40, info: { Title: spec.title, Author: brand.name } });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
     const W = doc.page.width - 80;
     const bottom = () => doc.page.height - 60;
-    if (LOGO) doc.image(LOGO, 40, 26, { fit: [110, 52] }); // stacked logo (star over the wordmark), kept above the header rule
+    drawBrand(doc, brand, W); // kept above the header rule
     doc.fillColor(NAVY).fontSize(16).font('Helvetica-Bold').text(spec.title, 40, 36, { width: W, align: 'right' });
     if (spec.subtitle) doc.fontSize(9).font('Helvetica').fillColor(GREY).text(spec.subtitle, 40, 58, { width: W, align: 'right' });
     doc.moveTo(40, 82).lineTo(40 + W, 82).strokeColor(NAVY).lineWidth(1).stroke();
@@ -271,7 +286,7 @@ export function renderPack(spec: { title: string; subtitle?: string; blocks: Pac
       doc.switchToPage(i);
       // Writing below the bottom margin would start a new page: lift the margin for the footer.
       doc.page.margins.bottom = 0;
-      doc.fontSize(7).fillColor(GREY).text(`TOPROCK GLOBAL — ${spec.title} · ${spec.subtitle ?? ''} · Page ${i + 1} of ${range.count}`, 40, doc.page.height - 30, { width: W, align: 'center', lineBreak: false });
+      doc.fontSize(7).fillColor(GREY).text(`${footerName(brand)} — ${spec.title} · ${spec.subtitle ?? ''} · Page ${i + 1} of ${range.count}`, 40, doc.page.height - 30, { width: W, align: 'center', lineBreak: false });
     }
     doc.end();
   });

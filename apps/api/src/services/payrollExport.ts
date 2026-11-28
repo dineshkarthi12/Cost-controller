@@ -4,7 +4,7 @@
  * "Attendance" sheet (P / H / A / L per day).
  */
 import ExcelJS from 'exceljs';
-import { D, PAYROLL_OT_MULTIPLIER, type PayrollRow } from '@toprock/shared';
+import { D, PAYROLL_OT_MULTIPLIER, type PayrollRow, PRODUCT_NAME } from '@toprock/shared';
 
 const NAVY = 'FF1F3864';
 const BAND = 'FFD9E1F2';
@@ -13,7 +13,7 @@ const num = (v: string) => D(v).toNumber();
 
 export async function payrollWorkbook(o: { project: { code: string; name: string }; from: string; to: string; dates: string[]; scope: 'OWN' | 'ALL'; rows: PayrollRow[] }) {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'TOPROCK Cost Control';
+  wb.creator = PRODUCT_NAME;
   const ws = wb.addWorksheet('Payroll', { views: [{ state: 'frozen', ySplit: 4 }] });
   const withContractor = o.scope === 'ALL';
   const head = ['S.No', 'Worker ID', 'Name', 'Trade', 'Category', ...(withContractor ? ['Contractor'] : []), 'Present', 'Half days', 'Leave', 'Absent', 'Paid days', 'Regular hrs', 'OT hrs', 'Rate / hr', 'OT rate / hr', 'Regular pay', 'OT pay', 'Gross pay'];

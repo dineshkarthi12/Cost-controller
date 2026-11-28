@@ -11,6 +11,7 @@ import { audit } from '../services/audit.js';
 import { createClientBill, createContractorBill } from '../services/billing.js';
 import { submitDocument, requestHistory } from '../services/workflow.js';
 import { renderPdf } from '../services/pdf.js';
+import { getBrand } from '../services/brand.js';
 import { buildEInvoice } from '../services/gst.js';
 import { getOrgSettings } from '../services/settings.js';
 
@@ -90,6 +91,7 @@ billingRouter.get('/contractor-bills/:id/pdf', async (req, res) => {
   const cur = project.currency;
   const history = await requestHistory(prisma, 'CONTRACTOR_BILL', b.id);
   const pdf = await renderPdf({
+    brand: await getBrand(prisma, ctx.orgId),
     title: `RA Bill ${b.number}`,
     subtitle: `${project.code} — ${project.name}`,
     landscape: true,

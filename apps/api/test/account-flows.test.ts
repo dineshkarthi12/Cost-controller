@@ -24,7 +24,7 @@ describe('multi-factor sign-in (TOTP)', () => {
 
     const setup = await post(a, '/auth/mfa/setup');
     expect(setup.status).toBe(200);
-    expect(setup.body.otpauthUrl).toMatch(/^otpauth:\/\/totp\/TOPROCK:/);
+    expect(setup.body.otpauthUrl).toMatch(/^otpauth:\/\/totp\/Cost%20Control:.*issuer=Cost%20Control/);
     const secret: string = setup.body.secret;
     // Not on until a valid code is given.
     expect((await post(a, '/auth/mfa/enable', { code: '000000' })).status).toBe(422);

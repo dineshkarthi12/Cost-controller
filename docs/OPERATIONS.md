@@ -27,6 +27,7 @@ Build with `npm run build`. Run `node apps/api/dist/server.js` under a process m
 | `SEED_PASSWORD` | only when seeding | Minimum 12 characters; mandatory in production |
 | `LOG_LEVEL` | no | Default `info` (pino JSON logs to stdout) |
 | `DISABLE_JOBS` | no | `true` disables the in-process scheduler (escalations, alerts, recurring tasks) |
+| `SIGNUP_ENABLED` | no | Default `true`: companies can create their own account at `/signup` and start a 14-day trial. `false` hides the link and refuses sign-ups |
 
 Run **one** API instance with jobs enabled. If you scale out, set `DISABLE_JOBS=true` on all but one instance.
 

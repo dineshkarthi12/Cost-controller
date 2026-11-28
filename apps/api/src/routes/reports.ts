@@ -8,6 +8,7 @@ import { accessibleProjectIds, assertCan, assertProjectAccess, can } from '../se
 import { audit } from '../services/audit.js';
 import { findReport, parseRange, reportCatalog } from '../services/reports.js';
 import { toCsv, toPdf, toXlsx } from '../services/exporter.js';
+import { getBrand } from '../services/brand.js';
 import { portfolio, projectDashboard, projectOperations } from '../services/dashboard.js';
 
 export const reportsRouter = Router({ mergeParams: true });
@@ -70,12 +71,12 @@ reportsRouter.get('/reports/:key', async (req, res) => {
   if (format === 'xlsx') {
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${fileBase}.xlsx"`);
-    return res.send(await toXlsx(def.title, meta, result));
+    return res.send(await toXlsx(def.title, meta, result, await getBrand(prisma, ctx.orgId)));
   }
   if (format === 'pdf') {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${fileBase}.pdf"`);
-    return res.send(await toPdf(def.title, `${project.code} — ${project.name}`, meta, result, project.currency));
+    return res.send(await toPdf(def.title, `${project.code} — ${project.name}`, meta, result, project.currency, await getBrand(prisma, ctx.orgId)));
   }
   throw notFound('Format');
 });

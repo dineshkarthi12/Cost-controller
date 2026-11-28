@@ -1,4 +1,4 @@
-/* TOPROCK service worker: the app opens without a connection, and site forms can be filled in offline.
+/* Service worker: the app opens without a connection, and site forms can be filled in offline.
  *  - App files (HTML, scripts, styles) listed in /precache.json are cached at install, so every page opens offline.
  *  - Page loads: network first, the cached app when offline.
  *  - Lists used by forms (/api/auth/me, …/lookups/…): network first, the last copy when offline. Cleared at sign-out.

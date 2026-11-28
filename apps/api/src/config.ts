@@ -37,4 +37,6 @@ export const config = {
   disableJobs: isTest || isVercel || env.DISABLE_JOBS === 'true',
   /** Shared secret Vercel Cron sends as a Bearer token to run scheduled jobs. */
   cronSecret: env.CRON_SECRET ?? '',
+  /** Companies may create their own account at /signup (SIGNUP_ENABLED=false turns it off). */
+  signupEnabled: env.SIGNUP_ENABLED?.trim().toLowerCase() !== 'false',
 };

@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { D, formatMoney, humanize } from '@toprock/shared';
 import type { ReportColumn, ReportResult } from './reports.js';
 import { renderPdf } from './pdf.js';
+import { PRODUCT_BRAND, type Brand } from './brand.js';
 
 function cell(v: unknown, type?: string): string {
   if (v === null || v === undefined || v === '') return '';
@@ -24,11 +25,11 @@ export function toCsv(r: ReportResult): string {
   return '﻿' + [header, ...lines].join('\r\n');
 }
 
-export async function toXlsx(title: string, meta: Array<[string, string]>, r: ReportResult): Promise<Buffer> {
+export async function toXlsx(title: string, meta: Array<[string, string]>, r: ReportResult, brand: Brand = PRODUCT_BRAND): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'TOPROCK GLOBAL';
+  wb.creator = brand.name;
   const ws = wb.addWorksheet(title.slice(0, 31));
-  ws.addRow(['TOPROCK GLOBAL — ' + title]).font = { bold: true, size: 14, color: { argb: 'FF14306B' } };
+  ws.addRow([`${brand.name} — ${title}`]).font = { bold: true, size: 14, color: { argb: 'FF14306B' } };
   for (const [k, v] of meta) ws.addRow([k, v]);
   ws.addRow([]);
   const header = ws.addRow(r.columns.map((c) => c.label));
@@ -53,9 +54,10 @@ export async function toXlsx(title: string, meta: Array<[string, string]>, r: Re
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
-export async function toPdf(title: string, subtitle: string, meta: Array<[string, string]>, r: ReportResult, currency: string) {
+export async function toPdf(title: string, subtitle: string, meta: Array<[string, string]>, r: ReportResult, currency: string, brand: Brand = PRODUCT_BRAND) {
   const fmt = (v: unknown, c: ReportColumn) => (c.type === 'money' && v !== null && v !== undefined && v !== '' && /^-?\d/.test(String(v)) ? formatMoney(D(String(v)), currency) : cell(v, c.type));
   return renderPdf({
+    brand,
     title,
     subtitle,
     meta,

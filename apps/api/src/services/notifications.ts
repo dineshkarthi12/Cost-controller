@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@toprock/shared';
 import { afterCommit, type Db } from '../lib/prisma.js';
 import { appLink, emailConfigured, sendEmail } from './email.js';
 
@@ -46,10 +47,10 @@ export async function notify(db: Db, n: NotifyInput) {
   if (!emailIds.length) return;
   // Repeated alerts with the same dedupe key are not emailed again.
   const fresh = n.dedupeKey ? (await db.notification.findMany({ where: { dedupeKey: n.dedupeKey, userId: { in: emailIds } }, select: { userId: true, createdAt: true } })).filter((x) => Date.now() - x.createdAt.getTime() < 60_000).map((x) => x.userId) : emailIds;
-  const users = await db.user.findMany({ where: { id: { in: fresh }, status: 'ACTIVE' }, select: { email: true, name: true } });
+  const users = await db.user.findMany({ where: { id: { in: fresh }, status: 'ACTIVE' }, select: { email: true, name: true, org: { select: { name: true } } } });
   afterCommit(() => {
     for (const u of users) {
-      void sendEmail({ to: u.email, subject: n.title, text: `Hello ${u.name},\n\n${n.title}${n.body ? `\n\n${n.body}` : ''}`, action: n.link ? { url: appLink(n.link), label: 'Open in TOPROCK' } : undefined });
+      void sendEmail({ to: u.email, subject: n.title, text: `Hello ${u.name},\n\n${n.title}${n.body ? `\n\n${n.body}` : ''}`, action: n.link ? { url: appLink(n.link), label: `Open in ${PRODUCT_NAME}` } : undefined, company: u.org.name });
     }
   });
 }

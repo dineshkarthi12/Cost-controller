@@ -8,6 +8,7 @@
  *
  * Demo passwords come from SEED_PASSWORD (default for local development only).
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import { prisma } from '../src/lib/prisma.js';
@@ -205,6 +206,11 @@ async function removeGeneratedDemoPhotos(orgId: string) {
 
 async function main() {
   const org = await bootstrapOrganisation(prisma, { code: 'TOPROCK', name: 'TOPROCK GLOBAL', isDemo: DEMO });
+  // TOPROCK's logo, from the brand file kept in the repository, unless the company has already uploaded one.
+  const logoFile = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../assets/toprock-logo.png');
+  if (!(await prisma.organisationLogo.findUnique({ where: { orgId: org.id }, select: { orgId: true } })) && fs.existsSync(logoFile)) {
+    await prisma.organisationLogo.create({ data: { orgId: org.id, data: fs.readFileSync(logoFile), mimeType: 'image/png' } });
+  }
   const admin = await createUser(org.id, { key: 'admin', name: 'System Administrator', designation: 'Administrator', department: 'IT', roles: ['SUPER_ADMIN'], employeeId: 'TRG-0001' });
   console.log(`✔ Reference data ready (org ${org.code}). Admin: ${admin.email}`);
   // Optional: your own administrator login (same password). Existing users are never modified.

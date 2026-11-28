@@ -14,7 +14,18 @@ export interface MeProject {
 
 export interface Me {
   user: { id: string; name: string; email: string; designation: string | null; department: string | null; mfaEnabled: boolean; employeeId: string | null };
-  org: { id: string; name: string; code: string; baseCurrency: string; isDemo: boolean };
+  org: {
+    id: string;
+    name: string;
+    code: string;
+    baseCurrency: string;
+    isDemo: boolean;
+    /** TRIAL (signed up on its own) | STANDARD */
+    plan?: string;
+    trialEndsAt?: string | null;
+    /** Changes when the company logo does; null = no logo uploaded. */
+    logoVersion?: number | null;
+  };
   projects: MeProject[];
   /** Where this person last worked (else the first active project): opened when nothing is remembered. */
   defaultProjectId?: string | null;

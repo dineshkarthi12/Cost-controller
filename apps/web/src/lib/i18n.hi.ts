@@ -3558,12 +3558,39 @@ const words: Record<string, string> = {
   'Submission reminder': 'जमा करने का रिमाइंडर',
   'Work Report Reviewed': 'काम रिपोर्ट की समीक्षा हुई',
   'Work Report Submitted': 'काम रिपोर्ट जमा हुई',
+  // Sign-up, trial and company logo
+  'Use your work account.': 'अपना काम वाला खाता इस्तेमाल करें।',
+  'New company?': 'नई कंपनी?',
+  'Create a company account': 'कंपनी खाता बनाएँ',
+  'Create your company account': 'अपनी कंपनी का खाता बनाएँ',
+  'Create company account': 'कंपनी खाता बनाएँ',
+  'Your name': 'आपका नाम',
+  'Phone (optional)': 'फ़ोन (वैकल्पिक)',
+  'Already have an account?': 'पहले से खाता है?',
+  'New companies cannot sign up here. Ask the operator for an account.': 'नई कंपनियाँ यहाँ साइन अप नहीं कर सकतीं। खाते के लिए सेवा देने वाले से पूछें।',
+  'Your free trial has ended': 'आपका मुफ़्त ट्रायल खत्म हो गया',
+  'Set a password to finish setting up your account.': 'अपना खाता सेट करना पूरा करने के लिए पासवर्ड सेट करें।',
+  'Company logo': 'कंपनी लोगो',
+  'Shown in the app header and on PDFs and Excel files. PNG or JPEG, up to 512 KB.': 'ऐप के हेडर और PDF व Excel फ़ाइलों पर दिखता है। PNG या JPEG, 512 KB तक।',
+  'No logo': 'लोगो नहीं',
+  'Upload logo': 'लोगो अपलोड करें',
+  'Change logo': 'लोगो बदलें',
+  'Logo saved': 'लोगो सेव हुआ',
+  'The logo must be a PNG or JPEG image': 'लोगो PNG या JPEG इमेज होना चाहिए',
+  'The logo must be 512 KB or smaller': 'लोगो 512 KB या उससे छोटा होना चाहिए',
+  'Could not save the logo': 'लोगो सेव नहीं हो सका',
+  'Could not read the file': 'फ़ाइल पढ़ी नहीं जा सकी',
+  'Authorised users only': 'केवल अधिकृत उपयोगकर्ता',
+  'An account with this email already exists. Sign in, or reset your password.': 'इस ईमेल का खाता पहले से है। साइन इन करें, या पासवर्ड रीसेट करें।',
+  'Too many sign-ups from this network. Try again later.': 'इस नेटवर्क से बहुत ज़्यादा साइन अप हुए। बाद में कोशिश करें।',
 };
 
 const lakh = (s: string) => s.replace(/\blakh\b/g, 'लाख').replace(/\bcrore\b/g, 'करोड़');
 const VERB: Record<string, string> = { approved: 'मंज़ूर', submitted: 'जमा हुआ', created: 'बना', updated: 'अपडेट हुआ', 'submitted for approval': 'मंज़ूरी के लिए जमा हुआ' };
 
 const patterns: Dictionary['patterns'] = [
+  [/^Free for (\d+) days\. No card needed\.$/, (m) => `${m[1]} दिन मुफ़्त। कार्ड की ज़रूरत नहीं।`],
+  [/^Free trial: (\d+) days? left$/, (m) => `मुफ़्त ट्रायल: ${m[1]} दिन बाकी`],
   [/^New (.+)$/, (m, w) => `${w(m[1])} जोड़ें`],
   [/^Edit (.+)$/, (m, w) => `${w(m[1])} बदलें`],
   [/^Save (.+) draft$/, (m, w) => `${w(m[1])} ड्राफ्ट सेव करें`],

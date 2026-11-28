@@ -48,7 +48,7 @@ describe('email delivery (SMTP)', () => {
   it('admin test email reaches the signed-in administrator', async () => {
     const r = await w.c.admin.ok.post('/admin/email/test');
     expect(r).toMatchObject({ sent: true, to: w.users.admin.email });
-    const m = await waitFor((x) => x.to.includes(w.users.admin.email) && x.subject === 'TOPROCK test email');
+    const m = await waitFor((x) => x.to.includes(w.users.admin.email) && x.subject === 'Cost Control test email');
     expect(m.from).toContain('noreply@test.example');
   });
 
@@ -66,7 +66,7 @@ describe('email delivery (SMTP)', () => {
     const e = await w.c.ap.ok.post(`${w.P}/r/expenses`, { date: day(0), category: 'SITE_OVERHEAD', costCodeId: w.cc.other.id, payeeName: 'Vendor', description: 'Email test', amountBeforeTax: '1200', taxRate: '0' });
     await w.c.ap.ok.post(`${w.P}/r/expenses/${e.id}/submit`);
     const m = await waitFor((x) => x.to.includes(w.users.pm.email) && /approval/i.test(x.subject));
-    expect(m.text).toContain('Open in TOPROCK');
+    expect(m.text).toContain('Open in Cost Control');
     await approveAll(w, e.id, ['pm']);
   });
 

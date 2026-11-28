@@ -5,7 +5,7 @@
  * or a day rate in Excel recalculates the sheet.
  */
 import ExcelJS from 'exceljs';
-import { D } from '@toprock/shared';
+import { D, PRODUCT_NAME } from '@toprock/shared';
 import { reportSummary, type reportsInRange } from './labourReports.js';
 
 type Reports = Awaited<ReturnType<typeof reportsInRange>>;
@@ -219,7 +219,7 @@ function projectSheet(wb: ExcelJS.Workbook, name: string, title: string, reports
 
 export async function buildLabourWorkbook(reports: Reports, range: { from: string; to: string }): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'TOPROCK Cost Control';
+  wb.creator = PRODUCT_NAME;
   wb.calcProperties = { fullCalcOnLoad: true };
   const summary = wb.addWorksheet('Summary', { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
   const used = new Set(['summary']);

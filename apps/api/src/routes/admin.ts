@@ -1,6 +1,7 @@
+import { LOGO_MAX_BYTES, logoMimeType } from '../services/brand.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { ALL_PERMISSIONS, DEFAULT_DOC_TYPES, DEFAULT_ROLES, DEFAULT_ROLE_MENUS, MENU_FOR_EVERYONE, MODULES, roleMenu, validateGstin, zDecimal } from '@toprock/shared';
+import { ALL_PERMISSIONS, DEFAULT_DOC_TYPES, DEFAULT_ROLES, DEFAULT_ROLE_MENUS, MENU_FOR_EVERYONE, MODULES, roleMenu, validateGstin, zDecimal, PRODUCT_NAME } from '@toprock/shared';
 import { prisma, transaction } from '../lib/prisma.js';
 import { pageParams, param, parseBody } from '../lib/http.js';
 import { conflict, forbidden, notFound, validationError } from '../lib/errors.js';
@@ -87,10 +88,12 @@ adminRouter.post('/users/invite', async (req, res) => {
     return { user, link };
   });
   const inviter = ctx.user.name;
+  const company = (await prisma.organisation.findUniqueOrThrow({ where: { id: ctx.orgId }, select: { name: true } })).name;
   const mail = await sendEmail({
     to: email,
-    subject: 'You are invited to TOPROCK GLOBAL Cost Control',
-    text: `Hello ${data.name},\n\n${inviter} has invited you to the TOPROCK GLOBAL cost control system.\n\nSet your password using the button below. The link works once and expires in 7 days.`,
+    company,
+    subject: `You are invited to ${company} on ${PRODUCT_NAME}`,
+    text: `Hello ${data.name},\n\n${inviter} has invited you to ${company}'s workspace on ${PRODUCT_NAME}.\n\nSet your password using the button below. The link works once and expires in 7 days.`,
     action: { url: out.link, label: 'Accept invitation' },
   });
   if (!mail.sent) logger.info({ email, reason: mail.error }, 'invitation email not sent');
@@ -256,6 +259,37 @@ adminRouter.get('/settings', async (req, res) => {
   const ctx = ctxOf(req);
   const org = await prisma.organisation.findUniqueOrThrow({ where: { id: ctx.orgId } });
   res.json({ org: { id: org.id, name: org.name, code: org.code, baseCurrency: org.baseCurrency, timezone: org.timezone, isDemo: org.isDemo }, settings: await getOrgSettings(prisma, ctx.orgId), tallyDefaults: DEFAULT_TALLY_LEDGERS });
+});
+
+/** The company logo (PNG or JPEG) for the app header; any signed-in member of the company may load it. */
+adminRouter.get('/settings/logo', async (req, res) => {
+  const ctx = ctxOf(req);
+  const logo = await prisma.organisationLogo.findUnique({ where: { orgId: ctx.orgId } });
+  if (!logo) throw notFound('Logo');
+  res.setHeader('Content-Type', logo.mimeType);
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.send(Buffer.from(logo.data));
+});
+
+adminRouter.put('/settings/logo', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertCan(ctx, 'settings.manage');
+  const { data } = parseBody(z.object({ data: z.string().min(10).max(Math.ceil((LOGO_MAX_BYTES * 4) / 3) + 100) }), req.body);
+  const bytes = Buffer.from(data.replace(/^data:[^,]*,/, ''), 'base64');
+  if (bytes.length > LOGO_MAX_BYTES) throw validationError('The logo must be 512 KB or smaller');
+  const mimeType = logoMimeType(bytes);
+  if (!mimeType) throw validationError('The logo must be a PNG or JPEG image');
+  const logo = await prisma.organisationLogo.upsert({ where: { orgId: ctx.orgId }, create: { orgId: ctx.orgId, data: bytes, mimeType }, update: { data: bytes, mimeType } });
+  await audit(prisma, ctx, { action: 'LOGO_UPDATED', entityType: 'organisation', entityId: ctx.orgId, summary: `Company logo updated (${Math.round(bytes.length / 1024)} KB)` });
+  res.json({ logoVersion: logo.updatedAt.getTime() });
+});
+
+adminRouter.delete('/settings/logo', async (req, res) => {
+  const ctx = ctxOf(req);
+  assertCan(ctx, 'settings.manage');
+  await prisma.organisationLogo.deleteMany({ where: { orgId: ctx.orgId } });
+  await audit(prisma, ctx, { action: 'LOGO_REMOVED', entityType: 'organisation', entityId: ctx.orgId, summary: 'Company logo removed' });
+  res.json({ logoVersion: null });
 });
 
 adminRouter.put('/settings', async (req, res) => {
@@ -474,7 +508,7 @@ adminRouter.get('/email', async (req, res) => {
 adminRouter.post('/email/test', async (req, res) => {
   const ctx = ctxOf(req);
   assertCan(ctx, 'integration.manage');
-  const r = await sendEmailNow({ to: ctx.user.email, subject: 'TOPROCK test email', text: `Hello ${ctx.user.name},\n\nThis is a test email from the TOPROCK GLOBAL cost control system. If you can read this, email delivery works.`, action: { url: appLink('/'), label: 'Open TOPROCK' } });
+  const r = await sendEmailNow({ to: ctx.user.email, subject: `${PRODUCT_NAME} test email`, text: `Hello ${ctx.user.name},\n\nThis is a test email from ${PRODUCT_NAME}. If you can read this, email delivery works.`, action: { url: appLink('/'), label: `Open ${PRODUCT_NAME}` } });
   await audit(prisma, ctx, { action: 'EMAIL_TEST', entityType: 'integrationConfig', entityId: 'email', summary: r.sent ? `Test email sent to ${ctx.user.email}` : `Test email failed: ${r.error}` });
   res.json({ ...r, to: ctx.user.email });
 });

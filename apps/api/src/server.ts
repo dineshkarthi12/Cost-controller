@@ -5,7 +5,7 @@ import { prisma } from './lib/prisma.js';
 import { startJobs } from './jobs.js';
 
 const app = createApp();
-const server = app.listen(config.port, () => logger.info(`TOPROCK API listening on :${config.port}`));
+const server = app.listen(config.port, () => logger.info(`API listening on :${config.port}`));
 if (!config.disableJobs) startJobs();
 
 async function shutdown(signal: string) {

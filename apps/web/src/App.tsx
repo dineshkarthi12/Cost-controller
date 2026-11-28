@@ -5,7 +5,7 @@ import { useLang } from './lib/i18n';
 import { AppShell } from './components/layout/AppShell';
 import { LoadingBlock, PermissionDenied } from './components/ui';
 import { moduleRoutes, type TabDef } from './features/modules';
-import { AcceptInvitationPage, AccountPage, ForgotPasswordPage, LoginPage, MfaPage, ResetPasswordPage } from './features/auth/AuthPages';
+import { AcceptInvitationPage, AccountPage, ForgotPasswordPage, LoginPage, MfaPage, ResetPasswordPage, SignupPage } from './features/auth/AuthPages';
 const DashboardPage = lazyNamed(() => import('./features/dashboard/DashboardPage'), 'DashboardPage');
 const TodayPage = lazyNamed(() => import('./features/today/TodayPage'), 'TodayPage');
 const ProjectDetailPage = lazyNamed(() => import('./features/projects/ProjectsPage'), 'ProjectDetailPage');
@@ -159,6 +159,7 @@ const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/mfa', element: <MfaPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/signup', element: <SignupPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
   { path: '/accept-invitation', element: <AcceptInvitationPage /> },
   {

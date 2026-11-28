@@ -17,6 +17,7 @@ import { postLedger, sourceBalance } from '../services/ledger.js';
 import { submitDocument, requestHistory } from '../services/workflow.js';
 import { createResource } from '../resources/router.js';
 import { renderPdf } from '../services/pdf.js';
+import { getBrand } from '../services/brand.js';
 import { assertRefsInScope } from '../services/lookups.js';
 import { isMatchDocType, matchCheck } from '../services/matchCheck.js';
 import { poValidationDetail } from '../services/poValidation.js';
@@ -348,6 +349,7 @@ procurementRouter.get('/po/:id/pdf', async (req, res) => {
   const history = await requestHistory(prisma, 'PO', po.id);
   const cur = po.currency;
   const pdf = await renderPdf({
+    brand: await getBrand(prisma, ctx.orgId),
     title: `Purchase Order ${po.number}${po.revision ? ` (Rev ${po.revision})` : ''}`,
     subtitle: `${project.code} — ${project.name}`,
     meta: [

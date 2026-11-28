@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { KeyRound, Mail, Pencil, Plug, Plus, RotateCcw, Save, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
@@ -9,6 +9,7 @@ import { formatDateTime, formatMoney, humanize, formatMoneyShort } from '../../l
 import { Badge, Button, Card, Checkbox, ConfirmDialog, Dialog, ErrorState, Field, Input, LoadingBlock, PermissionDenied, Select, StatusBadge, TabPanel, Tabs, Textarea, cx } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { Page, PageHeader } from '../../components/layout/AppShell';
+import { companyLogoUrl } from '../../components/layout/Brand';
 
 const err = (e: Error) => toast.error(e.message);
 
@@ -532,6 +533,58 @@ export function SettingsPage() {
   );
 }
 
+/** The company logo: shown in the app header and on PDFs and Excel files. PNG or JPEG, up to 512 KB. */
+function CompanyLogoSetting({ readOnly }: { readOnly: boolean }) {
+  const { me } = useAuth();
+  const qc = useQueryClient();
+  const version = me?.org.logoVersion ?? null;
+  const file = useRef<HTMLInputElement>(null);
+  const done = () => qc.invalidateQueries({ queryKey: ['me'] });
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      if (!/^image\/(png|jpeg)$/.test(file.type)) throw new Error('The logo must be a PNG or JPEG image');
+      if (file.size > 512 * 1024) throw new Error('The logo must be 512 KB or smaller');
+      const data = await new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result));
+        r.onerror = () => reject(new Error('Could not read the file'));
+        r.readAsDataURL(file);
+      });
+      return api.put('/admin/settings/logo', { data });
+    },
+    onSuccess: () => {
+      toast.success('Logo saved');
+      void done();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not save the logo'),
+  });
+  const remove = useMutation({ mutationFn: () => api.del('/admin/settings/logo'), onSuccess: () => void done() });
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-4 rounded-lg border border-line p-3">
+      <div className="flex h-16 w-40 items-center justify-center rounded bg-surface">
+        {version ? <img src={companyLogoUrl(version)} alt="Company logo" className="max-h-14 max-w-36 object-contain" /> : <span className="text-xs text-muted">No logo</span>}
+      </div>
+      <div className="min-w-[12rem] flex-1 text-xs text-muted">
+        <p className="font-medium text-ink">Company logo</p>
+        <p>Shown in the app header and on PDFs and Excel files. PNG or JPEG, up to 512 KB.</p>
+      </div>
+      {!readOnly && (
+        <div className="flex gap-2">
+          <input ref={file} type="file" accept="image/png,image/jpeg" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload.mutate(f); }} />
+          <Button variant="outline" onClick={() => file.current?.click()} loading={upload.isPending}>
+            {version ? 'Change logo' : 'Upload logo'}
+          </Button>
+          {version && (
+            <Button variant="ghost" onClick={() => remove.mutate()} loading={remove.isPending}>
+              Remove
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function useSettings() {
   return useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api.get<SettingsResp>('/admin/settings') });
 }
@@ -656,6 +709,7 @@ function GeneralSettings() {
         </div>
       </Card>
       <Card title="Letterhead" subtitle="Printed on client BOQs, with the company logo.">
+        <CompanyLogoSetting readOnly={ro} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Company name" className="sm:col-span-2" help="Leave empty to use the organisation name"><Input value={d.settings.letterhead.legalName} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, legalName: e.target.value } })} /></Field>
           <Field label="Address" className="sm:col-span-2"><Input value={d.settings.letterhead.address} disabled={ro} onChange={(e) => ss({ letterhead: { ...d.settings.letterhead, address: e.target.value } })} /></Field>

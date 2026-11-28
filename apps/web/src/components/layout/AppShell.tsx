@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Popover from '@radix-ui/react-popover';
 import { toast } from 'sonner';
 import { Bell, Camera, ChevronDown, ChevronsLeft, ChevronsRight, Home, Languages, LogOut, Menu as MenuIcon, MoreHorizontal, Search, ShieldCheck, Stamp, Sunrise, User, WifiOff, X } from 'lucide-react';
-import { MODULES, MODULE_GROUPS, type ModuleDef } from '@toprock/shared';
+import { MODULES, MODULE_GROUPS, PRODUCT_NAME, type ModuleDef } from '@toprock/shared';
 import { useAuth } from '../../lib/auth';
 import { api, type Paged } from '../../lib/api';
 import { useOnline, useUploadQueue } from '../../lib/offline';
@@ -12,6 +12,7 @@ import { onOutboxSent, removeOutboxItem, retryOutboxItem, useOutbox } from '../.
 import { relativeTime } from '../../lib/format';
 import { ModuleIcon } from '../../lib/icons';
 import { LANGS, setLang, tr, trNode, useLang } from '../../lib/i18n';
+import { CompanyLogo } from './Brand';
 import { Badge, Button, Dialog, EmptyState, IconButton, Menu, cx } from '../ui';
 
 const COLLAPSE_KEY = 'tr.sidebarCollapsed';
@@ -30,9 +31,11 @@ function useVisibleModules(): ModuleDef[] {
 }
 
 function Logo({ compact }: { compact?: boolean }) {
+  const { me } = useAuth();
+  const org = me?.org ?? { name: PRODUCT_NAME };
   return (
-    <Link to="/" className="flex items-center gap-2" aria-label="TOPROCK GLOBAL — Dashboard">
-      {compact ? <img src="/brand/toprock-mark.png" alt="TOPROCK GLOBAL" className="h-9 w-9 object-contain" /> : <img src="/brand/toprock-logo.png" alt="TOPROCK GLOBAL" className="h-14 w-auto object-contain" />}
+    <Link to="/" className="flex min-w-0 items-center gap-2" aria-label={`${org.name} — ${tr('Dashboard')}`}>
+      <CompanyLogo org={org} compact={compact} />
     </Link>
   );
 }
@@ -312,9 +315,15 @@ function StatusStrip() {
     [qc],
   );
   const failed = outbox.filter((i) => i.status === 'failed').length;
-  const { project } = useAuth();
+  const { project, me } = useAuth();
+  const trialDays = me?.org.plan === 'TRIAL' && me.org.trialEndsAt ? Math.ceil((new Date(me.org.trialEndsAt).getTime() - Date.now()) / 86_400_000) : null;
   return (
     <>
+      {trialDays !== null && (
+        <div className={cx('px-4 py-1.5 text-center text-xs font-medium', trialDays > 3 ? 'bg-brand-50 text-brand-600' : 'bg-amber-50 text-amber-900')} role="note">
+          {trialDays > 0 ? `Free trial: ${trialDays} day${trialDays === 1 ? '' : 's'} left` : 'Your free trial has ended'}
+        </div>
+      )}
       {project?.isDemo && (
         <div className="bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-900" role="note">
           <ShieldCheck className="me-1 inline h-3.5 w-3.5" aria-hidden />
@@ -398,6 +407,7 @@ function ProjectGate({ children }: { children: ReactNode }) {
 }
 
 export function AppShell() {
+  const { me } = useAuth();
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSE_KEY) === '1';
@@ -442,7 +452,8 @@ export function AppShell() {
         <div className={cx('flex items-center justify-center bg-white', rail ? 'h-16 px-2' : 'h-[76px] px-3 pt-2')}>
           <Logo compact={rail} />
         </div>
-        {!rail && <p className="border-b border-navy-950 bg-white px-3 pt-1 pb-2 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-navy-700">Cost Control</p>}
+        {/* Under an uploaded logo, the product's name (without a logo it is already beside the company name). */}
+        {!rail && !!me?.org.logoVersion && <p className="border-b border-navy-950 bg-white px-3 pt-1 pb-2 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-navy-700">{PRODUCT_NAME}</p>}
         <SidebarNav collapsed={rail} />
         <button onClick={toggle} className="flex items-center justify-center gap-2 border-t border-white/10 py-3 text-xs text-blue-100/70 hover:text-white" aria-label={tr(rail ? 'Expand sidebar' : 'Collapse sidebar')}>
           {rail ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
@@ -473,7 +484,7 @@ export function AppShell() {
               <MenuIcon className="h-5 w-5" />
             </IconButton>
             <div className="lg:hidden">
-              <img src="/brand/toprock-mark.png" alt="TOPROCK GLOBAL" className="h-8 w-8" />
+              <CompanyLogo org={me?.org ?? { name: PRODUCT_NAME }} compact />
             </div>
             <div className="min-w-0 flex-1 sm:flex-none">
               <ProjectSwitcher />

@@ -1,5 +1,5 @@
 /*
- * TOPROCK login. Desktop: a light blue panel with the glass sign-in card, and the city artwork on the right.
+ * Sign-in page. Desktop: a light blue panel with the glass sign-in card, and the city artwork on the right.
  * The artwork's left edge is masked with an eased curve and lifted by a light mist, so it dissolves into the
  * panel without a visible line or a grey band. Phones: the artwork is a banner that fades into the panel.
  */
@@ -83,10 +83,19 @@
   box-shadow: 0 2px 6px rgba(22, 58, 125, 0.06), 0 30px 70px -28px rgba(22, 58, 125, 0.38);
 }
 .login-logo {
-  display: block;
-  height: 86px;
-  width: auto;
-  margin: 0 auto 14px;
+  display: flex;
+  justify-content: center;
+  margin: 0 auto 18px;
+}
+.login-signup {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 13.5px;
+  color: #5b6475;
+}
+.login-signup a {
+  font-weight: 600;
+  color: #1f5fbf;
 }
 .login-card h1 {
   text-align: center;

@@ -7,6 +7,8 @@ import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime } from '../../lib/format';
 import { Button, Card, Field, Input, Badge, Select } from '../../components/ui';
+import { ProductLogo } from '../../components/layout/Brand';
+import { PRODUCT_NAME, TRIAL_DAYS } from '@toprock/shared';
 import { LANGS, setLang, useLang, type Lang } from '../../lib/i18n';
 import { Page, PageHeader } from '../../components/layout/AppShell';
 import { LoginScreen } from './login/LoginScreen';
@@ -17,14 +19,14 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: s
       <div className="flex flex-1 items-center justify-center px-4 py-10">
         <div className="w-full max-w-md">
           <div className="mb-8 flex justify-center">
-            <img src="/brand/toprock-logo.png" alt="TOPROCK GLOBAL" className="h-28 w-auto" />
+            <ProductLogo size="lg" />
           </div>
           <div className="card p-6 sm:p-8">
             <h1 className="text-xl font-semibold text-ink">{title}</h1>
             {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
             <div className="mt-6">{children}</div>
           </div>
-          <p className="mt-6 text-center text-xs text-muted">Cost Control · Authorised users only</p>
+          <p className="mt-6 text-center text-xs text-muted">{PRODUCT_NAME} · Authorised users only</p>
         </div>
       </div>
     </div>
@@ -150,6 +152,68 @@ function PasswordForm({ submitLabel, onSubmit, pending, error }: { submitLabel: 
   );
 }
 
+/** A company creates its own workspace and its administrator is signed in straight away. */
+export function SignupPage() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const status = useQuery({ queryKey: ['signup-status'], queryFn: () => api.get<{ enabled: boolean; trialDays: number }>('/auth/signup') });
+  const [f, setF] = useState({ companyName: '', name: '', email: '', phone: '', password: '', confirm: '' });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const mismatch = f.confirm.length > 0 && f.password !== f.confirm;
+  const m = useMutation({
+    mutationFn: () => api.post('/auth/signup', { companyName: f.companyName, name: f.name, email: f.email, phone: f.phone || undefined, password: f.password }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['me'] });
+      navigate('/projects');
+    },
+  });
+  const days = status.data?.trialDays ?? TRIAL_DAYS;
+  if (status.data && !status.data.enabled) {
+    return (
+      <AuthLayout title="Create your company account">
+        <p className="text-sm text-muted">New companies cannot sign up here. Ask the operator for an account.</p>
+        <Link to="/login" className="mt-4 inline-block text-sm text-brand-600 hover:underline">
+          Back to sign in
+        </Link>
+      </AuthLayout>
+    );
+  }
+  return (
+    <AuthLayout title="Create your company account" subtitle={`Free for ${days} days. No card needed.`}>
+      <form onSubmit={(e) => { e.preventDefault(); if (!mismatch) m.mutate(); }} className="space-y-4">
+        <Field label="Company name" htmlFor="su-company" required>
+          <Input id="su-company" autoComplete="organization" value={f.companyName} onChange={set('companyName')} autoFocus />
+        </Field>
+        <Field label="Your name" htmlFor="su-name" required>
+          <Input id="su-name" autoComplete="name" value={f.name} onChange={set('name')} />
+        </Field>
+        <Field label="Work email" htmlFor="su-email" required>
+          <Input id="su-email" type="email" autoComplete="email" value={f.email} onChange={set('email')} />
+        </Field>
+        <Field label="Phone (optional)" htmlFor="su-phone">
+          <Input id="su-phone" type="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} />
+        </Field>
+        <Field label="Password" htmlFor="su-p1" required help="At least 10 characters with upper and lower case letters and a number.">
+          <Input id="su-p1" type="password" autoComplete="new-password" value={f.password} onChange={set('password')} />
+        </Field>
+        <Field label="Confirm password" htmlFor="su-p2" required error={mismatch ? 'Passwords do not match' : undefined}>
+          <Input id="su-p2" type="password" autoComplete="new-password" value={f.confirm} onChange={set('confirm')} invalid={mismatch} />
+        </Field>
+        <ErrorText error={m.error} />
+        <Button type="submit" className="w-full" size="lg" loading={m.isPending} disabled={!f.companyName || !f.name || !f.email || !f.password || mismatch}>
+          Create company account
+        </Button>
+        <p className="text-center text-sm text-muted">
+          Already have an account?{' '}
+          <Link to="/login" className="text-brand-600 hover:underline">
+            Sign in
+          </Link>
+        </p>
+      </form>
+    </AuthLayout>
+  );
+}
+
 export function ResetPasswordPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -166,7 +230,7 @@ export function AcceptInvitationPage() {
   const navigate = useNavigate();
   const m = useMutation({ mutationFn: (password: string) => api.post('/auth/invitations/accept', { token: params.get('token'), password }), onSuccess: () => { toast.success('Account activated. Please sign in.'); navigate('/login'); } });
   return (
-    <AuthLayout title="Activate your account" subtitle="Set a password to finish joining TOPROCK GLOBAL.">
+    <AuthLayout title="Activate your account" subtitle="Set a password to finish setting up your account.">
       <PasswordForm submitLabel="Activate account" onSubmit={(p) => m.mutate(p)} pending={m.isPending} error={m.error} />
     </AuthLayout>
   );
