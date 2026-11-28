@@ -6,7 +6,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Lock, Plus } from 'lucide-rea
 import { TASK_STATUS, TASK_STATUS_LABEL } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
-import { formatDate } from '../../lib/format';
+import { dateLocale, formatDate } from '../../lib/format';
 import { Badge, Button, Card, EmptyState, LoadingBlock, Select, StatusBadge, TabPanel, Tabs, cx } from '../../components/ui';
 import { RefSelect } from '../../components/forms/RefSelect';
 import { PageHeader } from '../../components/layout/AppShell';
@@ -81,7 +81,7 @@ function Calendar({ tasks, onOpen }: { tasks: TaskCard[]; onOpen: (t: TaskCard) 
     <div>
       <div className="mb-3 flex items-center justify-between">
         <Button variant="ghost" size="sm" icon={<ChevronLeft className="h-4 w-4" />} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>Prev</Button>
-        <h3 className="text-sm font-semibold">{new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(month)}</h3>
+        <h3 className="text-sm font-semibold">{new Intl.DateTimeFormat(dateLocale(), { month: 'long', year: 'numeric' }).format(month)}</h3>
         <Button variant="ghost" size="sm" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>Next <ChevronRight className="h-4 w-4" /></Button>
       </div>
       <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-line bg-line text-xs">

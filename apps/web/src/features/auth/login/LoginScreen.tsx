@@ -69,7 +69,7 @@ export function LoginScreen(p: LoginScreenProps) {
           <p className="login-langs" translate="no">
             {LANGS.filter((l) => l.value !== lang).map((l) => (
               <button key={l.value} type="button" className="login-lang" onClick={() => void setLang(l.value)} lang={l.value}>
-                {l.value === 'en' ? 'English' : l.value === 'ar' ? 'العربية' : 'தமிழ்'}
+                {l.native}
               </button>
             ))}
           </p>

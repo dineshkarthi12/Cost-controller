@@ -35,6 +35,14 @@
   html[lang='ar'] {
     --font-sans: 'IBM Plex Sans Arabic', 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
   }
+  /* Hindi: Devanagari letters in Noto Sans Devanagari (loaded with the language), Latin letters and digits as before. */
+  html[lang='hi'] {
+    --font-sans: 'Inter', 'Noto Sans Devanagari', 'Nirmala UI', 'Kohinoor Devanagari', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  }
+  /* Letter spacing pulls Devanagari letters and their vowel signs apart, so Hindi screens use none. */
+  html[lang='hi'] * {
+    letter-spacing: 0 !important;
+  }
   /* Right-to-left: arrows that mean "next", "back" or "open" point the other way. */
   [dir='rtl'] :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-chevrons-right, .lucide-chevrons-left, .lucide-arrow-right, .lucide-arrow-left, .lucide-move-right, .lucide-undo-2, .lucide-redo-2, .lucide-log-out) {
     scale: -1 1;

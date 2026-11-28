@@ -11,11 +11,12 @@ import { useSyncExternalStore, type ReactNode } from 'react';
  * Values people type (names, descriptions, remarks) are left as entered. The choice is kept on this device
  * (site phones are often shared by a crew, and the language must work before sign-in and offline).
  */
-export type Lang = 'en' | 'ta' | 'ar';
-export const LANGS: Array<{ value: Lang; label: string }> = [
-  { value: 'en', label: 'English' },
-  { value: 'ar', label: 'العربية (Arabic)' },
-  { value: 'ta', label: 'தமிழ் (Tamil)' },
+export type Lang = 'en' | 'hi' | 'ta' | 'ar';
+export const LANGS: Array<{ value: Lang; label: string; native: string }> = [
+  { value: 'en', label: 'English', native: 'English' },
+  { value: 'hi', label: 'हिन्दी (Hindi)', native: 'हिन्दी' },
+  { value: 'ar', label: 'العربية (Arabic)', native: 'العربية' },
+  { value: 'ta', label: 'தமிழ் (Tamil)', native: 'தமிழ்' },
 ];
 export const isRtl = (lang: Lang) => lang === 'ar';
 
@@ -27,13 +28,14 @@ export interface Dictionary {
 }
 
 const LOADERS: Record<Exclude<Lang, 'en'>, () => Promise<{ default: Dictionary }>> = {
+  hi: () => import('./i18n.hi'),
   ta: () => import('./i18n.ta'),
   ar: () => import('./i18n.ar'),
 };
 
 const KEY = 'tr.lang';
 const listeners = new Set<() => void>();
-const isLang = (v: unknown): v is Lang => v === 'en' || v === 'ta' || v === 'ar';
+const isLang = (v: unknown): v is Lang => LANGS.some((l) => l.value === v);
 
 function stored(): Lang {
   try {
@@ -63,6 +65,15 @@ async function load(lang: Exclude<Lang, 'en'>): Promise<Loaded> {
 }
 
 async function loadFont(lang: Lang) {
+  if (lang === 'hi') {
+    await Promise.all([
+      import('@fontsource/noto-sans-devanagari/devanagari-400.css'),
+      import('@fontsource/noto-sans-devanagari/devanagari-500.css'),
+      import('@fontsource/noto-sans-devanagari/devanagari-600.css'),
+      import('@fontsource/noto-sans-devanagari/devanagari-700.css'),
+    ]).catch(() => undefined); // offline before the font was cached: the system's Devanagari font is used
+    return;
+  }
   if (lang !== 'ar') return;
   await Promise.all([
     import('@fontsource/ibm-plex-sans-arabic/arabic-400.css'),
@@ -136,11 +147,13 @@ function translateTrimmed(t: string): string | undefined {
   const p = /^(.*?[^\s:.…?!*])(\s*[:.…?!*]+)$/.exec(t);
   if (p) {
     const h = lookup(p[1]);
-    if (h) return h + (current === 'ar' ? p[2].replace('?', '؟') : p[2]);
+    if (h) return h + (current === 'ar' ? p[2].replace('?', '؟') : current === 'hi' && p[2] === '.' ? '।' : p[2]);
   }
   for (const [re, f] of dict!.patterns) {
     const m = re.exec(t);
-    if (m) return f(m, word);
+    if (!m) continue;
+    const r = f(m, word);
+    if (r !== t) return r; // a pattern that leaves the text as it was lets the next ones try
   }
   // "RH · Site engineer verification · from Suresh" → each part on its own
   if (t.includes(' · ')) {

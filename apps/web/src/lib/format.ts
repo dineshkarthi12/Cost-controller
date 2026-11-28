@@ -11,12 +11,17 @@ export function formatMoneyShort(v: string | number | null | undefined, currency
   return formatMoney(String(Math.round(n)), currency).replace(/\.00$/, '').replace(/^(-?)(\S+) /, '$1$2');
 }
 
+/** Locale for dates: Arabic and Hindi month names with the usual 0–9 digits, otherwise Indian English. */
+export function dateLocale() {
+  const lang = getLang();
+  return lang === 'ar' ? 'ar-AE-u-nu-latn' : lang === 'hi' ? 'hi-IN-u-nu-latn' : 'en-IN';
+}
+
 export function formatDate(v: string | Date | null | undefined, opts: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' }) {
   if (!v) return '—';
   const d = typeof v === 'string' ? new Date(v.length === 10 ? v + 'T00:00:00Z' : v) : v;
   if (Number.isNaN(d.getTime())) return '—';
-  // Arabic: Arabic month names with the usual 0–9 digits.
-  return new Intl.DateTimeFormat(getLang() === 'ar' ? 'ar-AE-u-nu-latn' : 'en-IN', { ...opts, timeZone: v && typeof v === 'string' && v.length === 10 ? 'UTC' : undefined }).format(d);
+  return new Intl.DateTimeFormat(dateLocale(), { ...opts, timeZone: v && typeof v === 'string' && v.length === 10 ? 'UTC' : undefined }).format(d);
 }
 
 export function formatDateTime(v: string | Date | null | undefined) {

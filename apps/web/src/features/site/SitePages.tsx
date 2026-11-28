@@ -7,7 +7,7 @@ import { CalendarRange, CheckCircle2, ClipboardList, Flag, RotateCcw, Save, User
 import { WEEKDAYS } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
-import { formatDate, formatMoney, formatQty, humanize, todayIso, formatMoneyShort } from '../../lib/format';
+import { dateLocale, formatDate, formatMoney, formatQty, humanize, todayIso, formatMoneyShort } from '../../lib/format';
 import { Badge, Button, Card, ConfirmDialog, Dialog, EmptyState, Field, Input, KpiCard, LoadingBlock, PermissionDenied, ProgressBar, Select, StatusBadge, TabPanel, Tabs, Textarea, cx } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { ChartCard, ChartTooltip, GRID, SERIES, axisProps } from '../../components/data/charts';
@@ -384,7 +384,7 @@ export function SchedulePage() {
     d.setUTCDate(1);
     for (let t = d.getTime(); t <= max; ) {
       const dt = new Date(t);
-      if (t >= min) months.push({ t, label: dt.toLocaleDateString(undefined, { month: 'short', year: '2-digit', timeZone: 'UTC' }), show: true });
+      if (t >= min) months.push({ t, label: dt.toLocaleDateString(dateLocale(), { month: 'short', year: '2-digit', timeZone: 'UTC' }), show: true });
       dt.setUTCMonth(dt.getUTCMonth() + 1);
       t = dt.getTime();
     }

@@ -81,3 +81,49 @@ describe('Arabic screen language', () => {
     expect(formatDate('2026-11-27')).toBe('27 Nov 2026');
   });
 });
+
+describe('Hindi screen language', () => {
+  it('translates texts left-to-right and keeps document short forms', async () => {
+    await setLang('hi');
+    expect(localStorage.getItem('tr.lang')).toBe('hi');
+    expect(document.documentElement.lang).toBe('hi');
+    expect(document.documentElement.dir).toBe('ltr');
+    expect(tr('Submit for approval')).toBe('मंज़ूरी के लिए जमा करें');
+    expect(tr('weather')).toBe('मौसम'); // letter case is ignored
+    expect(tr('Approved MR')).toBe('मंज़ूर MR');
+    expect(tr('Notes.')).toBe('नोट।'); // a full stop becomes the Hindi danda
+    expect(tr('Purchase order PO-0001')).toBe('Purchase order PO-0001'); // not in the dictionary: unchanged
+  });
+
+  it('builds texts from patterns', async () => {
+    await setLang('hi');
+    expect(tr('Add materials line')).toBe('मटीरियल लाइन जोड़ें');
+    expect(tr('3 late')).toBe('3 देर से');
+    expect(tr('Page 2 of 5')).toBe('पेज 2 / 5');
+    expect(tr('2 of 7 lines have a rate')).toBe('7 में से 2 लाइनों का रेट है');
+    expect(tr('Good morning, Rajesh')).toBe('सुप्रभात, Rajesh');
+    expect(tr('Actual ₹ 1.20 Cr · accrued ₹ 0.00')).toBe('वास्तविक ₹ 1.20 Cr · एक्रूअल हुआ ₹ 0.00');
+    expect(tr('Purchase requisitions approved')).toBe('परचेज़ रिक्विज़िशन मंज़ूर');
+    expect(tr('PO Register')).toBe('PO रजिस्टर');
+    expect(tr('Nobody here approved')).toBe('Nobody here approved'); // a pattern that cannot translate leaves the text as it is
+  });
+
+  it('translates buttons, field labels and statuses', async () => {
+    await setLang('hi');
+    render(
+      <>
+        <Button>Save changes</Button>
+        <Field label="Weather" htmlFor="w"><Input id="w" /></Field>
+        <StatusBadge status="APPROVED" />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'बदलाव सेव करें' })).toBeTruthy();
+    expect(screen.getByLabelText('मौसम')).toBeTruthy();
+    expect(screen.getByText('मंज़ूर')).toBeTruthy();
+  });
+
+  it('writes dates with Hindi month names and the usual digits', async () => {
+    await setLang('hi');
+    expect(formatDate('2026-11-27')).toMatch(/27.*नव.*2026/);
+  });
+});

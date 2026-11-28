@@ -32,7 +32,7 @@ import {
 import { humanize } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
-import { formatDate, formatMoney, formatMoneyCompact, relativeTime } from '../../lib/format';
+import { dateLocale, formatDate, formatMoney, formatMoneyCompact, relativeTime } from '../../lib/format';
 import { Badge, EmptyState, ErrorState, Input, LoadingBlock, ProgressBar, StatusBadge, cx } from '../../components/ui';
 import { Page } from '../../components/layout/AppShell';
 import { ChartTooltip, SERIES, axisProps, moneyTick } from '../../components/data/charts';
@@ -78,7 +78,7 @@ interface InboxItem {
 }
 
 const n = (v: unknown) => Number(v ?? 0);
-const short = (m: string) => new Intl.DateTimeFormat('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(new Date(m + '-01T00:00:00Z'));
+const short = (m: string) => new Intl.DateTimeFormat(dateLocale(), { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(new Date(m + '-01T00:00:00Z'));
 const CHART_GRID = 'rgba(15, 42, 95, 0.08)';
 const DAY = 86_400_000;
 
