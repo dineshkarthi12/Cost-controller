@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computeEvm, D, formatMoney, humanize, money, sum, TASK_STATUS_LABEL } from '@toprock/shared';
 import { prisma } from '../lib/prisma.js';
-import { isoDate, periodCode, today, toDateOnly } from '../lib/dates.js';
+import { addDays, isoDate, periodCode, today, toDateOnly } from '../lib/dates.js';
 import { can, type AccessContext } from './access.js';
 import { projectCostPositions } from './budget.js';
 
@@ -17,10 +17,27 @@ export interface ReportResult {
   totals?: Record<string, unknown>;
   notes?: string[];
 }
+export type GroupBy = 'day' | 'week' | 'month';
+export const GROUP_BY: GroupBy[] = ['day', 'week', 'month'];
 export interface ReportParams {
   projectId: string;
   from?: Date;
   to?: Date;
+  /** Show the rows totalled per day, week (Monday to Sunday) or month instead of one by one. */
+  groupBy?: GroupBy;
+}
+/**
+ * How a report uses dates:
+ * - range: only what happened between from and to (both optional, inclusive)
+ * - asOf:  a position as on the "to" date (blank = today)
+ * - none:  always the current position
+ */
+export type DateMode = 'range' | 'asOf' | 'none';
+/** Generic day / week / month totals of a register: the row date column, the columns to add up, and the rows that count. */
+interface GroupSpec {
+  date: string;
+  sum: string[];
+  include?: (row: Record<string, unknown>) => boolean;
 }
 interface ReportDef {
   key: string;
@@ -28,11 +45,59 @@ interface ReportDef {
   group: string;
   permission: string;
   description: string;
-  dateFilter?: boolean;
+  dateMode?: DateMode;
+  /** GroupSpec for registers; 'custom' when the report totals per period itself (p.groupBy). */
+  groupable?: GroupSpec | 'custom';
   run: (p: ReportParams, ctx: AccessContext) => Promise<ReportResult>;
 }
 
+/** Range on a @db.Date column. */
 const dr = (p: ReportParams, field = 'date') => (p.from || p.to ? { [field]: { ...(p.from ? { gte: p.from } : {}), ...(p.to ? { lte: p.to } : {}) } } : {});
+/** Range on a timestamp column: the whole "to" day is included. */
+const drTs = (p: ReportParams, field = 'createdAt') => (p.from || p.to ? { [field]: { ...(p.from ? { gte: p.from } : {}), ...(p.to ? { lt: addDays(p.to, 1) } : {}) } } : {});
+const monthInRange = (p: ReportParams, m: string) => (!p.from || m >= periodCode(p.from)) && (!p.to || m <= periodCode(p.to));
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dmy = (d: Date) => `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+/** The period a date falls in: a sortable key and the label shown (weeks run Monday to Sunday). */
+export function periodOf(day: string | Date, g: GroupBy): { key: string; label: string } {
+  const d = toDateOnly(day)!;
+  if (g === 'day') return { key: isoDate(d)!, label: isoDate(d)! };
+  if (g === 'month') return { key: periodCode(d), label: `${SHORT_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` };
+  const monday = addDays(d, -((d.getUTCDay() + 6) % 7));
+  return { key: isoDate(monday)!, label: `${dmy(monday)} – ${dmy(addDays(monday, 6))}` };
+}
+const PERIOD_LABEL: Record<GroupBy, string> = { day: 'Date', week: 'Week (Mon–Sun)', month: 'Month' };
+const periodColumn = (g: GroupBy): ReportColumn => ({ key: 'period', label: PERIOD_LABEL[g], type: g === 'day' ? 'date' : 'text' });
+
+/** Totals a register per day, week or month: one row per period with the number of entries and the summed columns. */
+export function groupRows(res: ReportResult, spec: GroupSpec, g: GroupBy): ReportResult {
+  const sumCols = spec.sum.map((k) => res.columns.find((c) => c.key === k)).filter((c): c is ReportColumn => !!c);
+  const buckets = new Map<string, { label: string; entries: number; sums: Record<string, ReturnType<typeof D>> }>();
+  let undated = 0;
+  for (const row of res.rows) {
+    if (spec.include && !spec.include(row)) continue;
+    const day = row[spec.date];
+    if (!day) { undated++; continue; }
+    const { key, label } = periodOf(String(day), g);
+    const b = buckets.get(key) ?? { label, entries: 0, sums: Object.fromEntries(sumCols.map((c) => [c.key, D(0)])) };
+    b.entries++;
+    for (const c of sumCols) b.sums[c.key] = b.sums[c.key].plus(D(String(row[c.key] ?? 0) || 0));
+    buckets.set(key, b);
+  }
+  const fmt = (c: ReportColumn, v: ReturnType<typeof D>) => (c.type === 'int' ? v.toNumber() : c.type === 'qty' ? v.toFixed(3) : money(v));
+  const rows = [...buckets.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, b]) => ({ period: b.label, entries: b.entries, ...Object.fromEntries(sumCols.map((c) => [c.key, fmt(c, b.sums[c.key])])) }));
+  const total = (k: string) => sum(rows.map((r) => String((r as Record<string, unknown>)[k] ?? 0)));
+  const notes = [...(res.notes ?? [])];
+  if (spec.include) notes.push('Draft, rejected and cancelled documents are left out of the totals.');
+  if (undated) notes.push(`${undated} row(s) without a date are not in any period.`);
+  return {
+    columns: [periodColumn(g), { key: 'entries', label: 'Entries', type: 'int' }, ...sumCols],
+    rows,
+    totals: { period: 'TOTAL', entries: rows.reduce((a, r) => a + r.entries, 0), ...Object.fromEntries(sumCols.map((c) => [c.key, fmt(c, total(c.key))])) },
+    notes,
+  };
+}
+const notVoid = (r: Record<string, unknown>) => !['DRAFT', 'REJECTED', 'CANCELLED'].includes(String(r.status));
 const totalOf = (rows: Record<string, unknown>[], keys: string[]) => Object.fromEntries(keys.map((k) => [k, money(sum(rows.map((r) => (r[k] as string) ?? 0)))]));
 const names = async (ids: (string | null | undefined)[]) => new Map((await prisma.user.findMany({ where: { id: { in: ids.filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
 const partyNames = async (ids: (string | null | undefined)[]) => new Map((await prisma.party.findMany({ where: { id: { in: ids.filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
@@ -68,6 +133,7 @@ const REPORTS: ReportDef[] = [
   // ───────── Project & cost ─────────
   {
     key: 'project-cost-summary',
+    dateMode: 'asOf',
     title: 'Project Cost Summary',
     group: 'Project & Cost',
     permission: 'budget.view',
@@ -94,6 +160,7 @@ const REPORTS: ReportDef[] = [
   },
   {
     key: 'budget-vs-actual',
+    dateMode: 'asOf',
     title: 'Budget vs Actual',
     group: 'Project & Cost',
     permission: 'budget.view',
@@ -110,6 +177,7 @@ const REPORTS: ReportDef[] = [
   },
   {
     key: 'budget-actual-forecast',
+    dateMode: 'asOf',
     title: 'Budget vs Actual vs Forecast',
     group: 'Project & Cost',
     permission: 'forecast.view',
@@ -121,6 +189,7 @@ const REPORTS: ReportDef[] = [
   },
   {
     key: 'cost-code-variance',
+    dateMode: 'asOf',
     title: 'Cost Code Variance',
     group: 'Project & Cost',
     permission: 'budget.view',
@@ -132,6 +201,7 @@ const REPORTS: ReportDef[] = [
   },
   {
     key: 'cost-overrun',
+    dateMode: 'asOf',
     title: 'Cost Overrun Analysis',
     group: 'Project & Cost',
     permission: 'budget.view',
@@ -144,12 +214,13 @@ const REPORTS: ReportDef[] = [
   },
   {
     key: 'cost-to-complete',
+    dateMode: 'asOf',
     title: 'Cost-to-Complete / EAC-ETC',
     group: 'Project & Cost',
     permission: 'forecast.view',
     description: 'ETC, method and documented assumptions per cost code.',
     async run(p) {
-      const { p: pos, rows } = await positionRows(p.projectId);
+      const { p: pos, rows } = await positionRows(p.projectId, p.to);
       return {
         columns: [positionCols[0], positionCols[1], positionCols[4], positionCols[5], { key: 'uncommittedEtc', label: 'Uncommitted ETC', type: 'money' }, positionCols[6], positionCols[7], { key: 'forecastMethod', label: 'Method', type: 'status' }, { key: 'forecastPeriod', label: 'Period' }, { key: 'assumptions', label: 'Assumptions' }],
         rows,
@@ -163,39 +234,43 @@ const REPORTS: ReportDef[] = [
     group: 'Project & Cost',
     permission: 'forecast.view',
     description: 'EAC snapshots recorded per period.',
+    dateMode: 'range',
     async run(p) {
-      const rows = await prisma.costForecast.groupBy({ by: ['periodCode'], where: { projectId: p.projectId }, _sum: { eacSnapshot: true, uncommittedEtc: true }, _count: true, orderBy: { periodCode: 'asc' } });
+      const rows = await prisma.costForecast.groupBy({ by: ['periodCode'], where: { projectId: p.projectId, ...(p.from || p.to ? { periodCode: { ...(p.from ? { gte: periodCode(p.from) } : {}), ...(p.to ? { lte: periodCode(p.to) } : {}) } } : {}) }, _sum: { eacSnapshot: true, uncommittedEtc: true }, _count: true, orderBy: { periodCode: 'asc' } });
       return { columns: [{ key: 'periodCode', label: 'Period' }, { key: 'entries', label: 'Cost codes forecast', type: 'int' }, { key: 'uncommittedEtc', label: 'Uncommitted ETC', type: 'money' }, { key: 'eac', label: 'EAC (forecast codes)', type: 'money' }], rows: rows.map((r) => ({ periodCode: r.periodCode, entries: r._count, uncommittedEtc: money(r._sum.uncommittedEtc ?? 0), eac: money(r._sum.eacSnapshot ?? 0) })), notes: ['EAC here sums only cost codes that had a forecast entry in the period.'] };
     },
   },
   {
     key: 'monthly-cost',
-    title: 'Monthly Cost Report',
+    title: 'Cost by Period',
     group: 'Project & Cost',
     permission: 'budget.view',
-    description: 'Ledger movements by month and kind.',
-    dateFilter: true,
+    description: 'Cost ledger movements per day, week or month (month unless chosen).',
+    dateMode: 'range',
+    groupable: 'custom',
     async run(p) {
+      const g = p.groupBy ?? 'month';
       const rows = await prisma.costLedgerEntry.findMany({ where: { projectId: p.projectId, ...dr(p) }, select: { date: true, kind: true, amount: true } });
-      const by = new Map<string, Record<string, ReturnType<typeof D>>>();
+      const by = new Map<string, { label: string; v: Record<string, ReturnType<typeof D>> }>();
       for (const r of rows) {
-        const m = periodCode(r.date);
-        const cur = by.get(m) ?? { ACTUAL: D(0), ACCRUAL: D(0), COMMITMENT: D(0) };
-        cur[r.kind] = cur[r.kind].plus(D(r.amount));
-        by.set(m, cur);
+        const { key, label } = periodOf(r.date, g);
+        const cur = by.get(key) ?? { label, v: { ACTUAL: D(0), ACCRUAL: D(0), COMMITMENT: D(0) } };
+        cur.v[r.kind] = cur.v[r.kind].plus(D(r.amount));
+        by.set(key, cur);
       }
-      const out = [...by.entries()].sort().map(([month, v]) => ({ month, actual: money(v.ACTUAL), accrued: money(v.ACCRUAL), incurred: money(v.ACTUAL.plus(v.ACCRUAL)), commitmentMovement: money(v.COMMITMENT) }));
-      return { columns: [{ key: 'month', label: 'Month' }, { key: 'actual', label: 'Actual', type: 'money' }, { key: 'accrued', label: 'Accrual movement', type: 'money' }, { key: 'incurred', label: 'Cost incurred', type: 'money' }, { key: 'commitmentMovement', label: 'Commitment movement', type: 'money' }], rows: out, totals: { month: 'TOTAL', ...totalOf(out, ['actual', 'accrued', 'incurred', 'commitmentMovement']) } };
+      const out = [...by.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, { label, v }]) => ({ period: label, actual: money(v.ACTUAL), accrued: money(v.ACCRUAL), incurred: money(v.ACTUAL.plus(v.ACCRUAL)), commitmentMovement: money(v.COMMITMENT) }));
+      return { columns: [periodColumn(g), { key: 'actual', label: 'Actual', type: 'money' }, { key: 'accrued', label: 'Accrual movement', type: 'money' }, { key: 'incurred', label: 'Cost incurred', type: 'money' }, { key: 'commitmentMovement', label: 'Commitment movement', type: 'money' }], rows: out, totals: { period: 'TOTAL', ...totalOf(out, ['actual', 'accrued', 'incurred', 'commitmentMovement']) } };
     },
   },
   {
     key: 'earned-value',
+    dateMode: 'asOf',
     title: 'Earned Value Report',
     group: 'Project & Cost',
     permission: 'forecast.view',
     description: 'PV, EV, AC, CPI and SPI with calculation notes.',
     async run(p) {
-      const pos = await projectCostPositions(prisma, p.projectId);
+      const pos = await projectCostPositions(prisma, p.projectId, { asOf: p.to });
       const acts = await prisma.activity.findMany({ where: { projectId: p.projectId }, select: { weight: true, percentComplete: true, baselineStart: true, baselineFinish: true } });
       const e = computeEvm(acts, pos.total.approvedBudget, pos.total.incurred, p.to ?? today());
       return {
@@ -272,10 +347,13 @@ const REPORTS: ReportDef[] = [
     group: 'Project & Cost',
     permission: 'cashflow.view',
     description: 'Planned vs actual inflow and outflow by month.',
+    dateMode: 'range',
     async run(p) {
       const [plans, pays] = await Promise.all([prisma.cashFlowPlan.findMany({ where: { projectId: p.projectId }, orderBy: { month: 'asc' } }), prisma.payment.findMany({ where: { projectId: p.projectId, status: 'APPROVED' } })]);
-      const months = [...new Set([...plans.map((x) => x.month), ...pays.map((x) => periodCode(x.date))])].sort();
-      let cum = D(0);
+      const all = [...new Set([...plans.map((x) => x.month), ...pays.map((x) => periodCode(x.date))])].sort();
+      // The running balance starts from everything before the first month shown.
+      let cum = sum(pays.filter((x) => p.from && periodCode(x.date) < periodCode(p.from)).map((x) => (x.direction === 'IN' ? D(x.amount) : D(x.amount).neg())));
+      const months = all.filter((m) => monthInRange(p, m));
       const rows = months.map((m) => {
         const pl = plans.find((x) => x.month === m);
         const inn = sum(pays.filter((x) => x.direction === 'IN' && periodCode(x.date) === m).map((x) => x.amount));
@@ -293,7 +371,8 @@ const REPORTS: ReportDef[] = [
     group: 'Manpower & Progress',
     permission: 'manpower.view',
     description: 'Manpower lines by date, contractor and trade.',
-    dateFilter: true,
+    dateMode: 'range',
+    groupable: { date: 'date', sum: ['planned', 'actual', 'cost'] },
     async run(p) {
       const reps = await prisma.manpowerReport.findMany({ where: { projectId: p.projectId, ...dr(p) }, include: { lines: true, contractor: { select: { name: true } } }, orderBy: { date: 'desc' } });
       const rows = reps.flatMap((r) => r.lines.map((l) => ({ date: isoDate(r.date), number: r.number, shift: r.shift, contractor: r.contractor?.name ?? 'Own labour', trade: l.trade, category: humanize(l.category), planned: l.plannedCount, actual: l.actualCount, regularHours: l.regularHours, overtimeHours: l.overtimeHours, cost: l.amount, status: r.status })));
@@ -305,22 +384,25 @@ const REPORTS: ReportDef[] = [
     title: 'Labour Cost Report',
     group: 'Manpower & Progress',
     permission: 'manpower.view',
-    description: 'Labour cost and man-days by trade.',
-    dateFilter: true,
+    description: 'Labour cost and man-days by trade (per day, week or month when chosen).',
+    dateMode: 'range',
+    groupable: 'custom',
     async run(p) {
-      const lines = await prisma.manpowerLine.findMany({ where: { report: { projectId: p.projectId, ...dr(p) } }, include: { report: { select: { status: true } } } });
-      const by = new Map<string, { workers: number; regular: ReturnType<typeof D>; ot: ReturnType<typeof D>; cost: ReturnType<typeof D>; verified: ReturnType<typeof D> }>();
+      const lines = await prisma.manpowerLine.findMany({ where: { report: { projectId: p.projectId, ...dr(p) } }, include: { report: { select: { status: true, date: true } } } });
+      const by = new Map<string, { period: string; trade: string; workers: number; regular: ReturnType<typeof D>; ot: ReturnType<typeof D>; cost: ReturnType<typeof D>; verified: ReturnType<typeof D> }>();
       for (const l of lines) {
-        const c = by.get(l.trade) ?? { workers: 0, regular: D(0), ot: D(0), cost: D(0), verified: D(0) };
+        const per = p.groupBy ? periodOf(l.report.date, p.groupBy) : { key: '', label: '' };
+        const key = `${per.key}|${l.trade}`;
+        const c = by.get(key) ?? { period: per.label, trade: l.trade, workers: 0, regular: D(0), ot: D(0), cost: D(0), verified: D(0) };
         c.workers += l.actualCount;
         c.regular = c.regular.plus(D(l.regularHours).times(l.actualCount));
         c.ot = c.ot.plus(D(l.overtimeHours).times(l.actualCount));
         c.cost = c.cost.plus(D(l.amount));
         if (l.report.status === 'VERIFIED') c.verified = c.verified.plus(D(l.amount));
-        by.set(l.trade, c);
+        by.set(key, c);
       }
-      const rows = [...by.entries()].map(([trade, c]) => ({ trade, manDays: c.workers, regularHours: c.regular.toFixed(1), overtimeHours: c.ot.toFixed(1), cost: money(c.cost), verifiedCost: money(c.verified) }));
-      return { columns: [{ key: 'trade', label: 'Trade' }, { key: 'manDays', label: 'Man-days', type: 'int' }, { key: 'regularHours', label: 'Regular man-hours', type: 'qty' }, { key: 'overtimeHours', label: 'OT man-hours', type: 'qty' }, { key: 'cost', label: 'Reported cost', type: 'money' }, { key: 'verifiedCost', label: 'Verified cost', type: 'money' }], rows, totals: { trade: 'TOTAL', ...totalOf(rows, ['cost', 'verifiedCost']) }, notes: ['Only verified own-labour cost is posted to the cost ledger.'] };
+      const rows = [...by.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, c]) => ({ period: c.period, trade: c.trade, manDays: c.workers, regularHours: c.regular.toFixed(1), overtimeHours: c.ot.toFixed(1), cost: money(c.cost), verifiedCost: money(c.verified) }));
+      return { columns: [...(p.groupBy ? [periodColumn(p.groupBy)] : []), { key: 'trade', label: 'Trade' }, { key: 'manDays', label: 'Man-days', type: 'int' }, { key: 'regularHours', label: 'Regular man-hours', type: 'qty' }, { key: 'overtimeHours', label: 'OT man-hours', type: 'qty' }, { key: 'cost', label: 'Reported cost', type: 'money' }, { key: 'verifiedCost', label: 'Verified cost', type: 'money' }], rows, totals: { [p.groupBy ? 'period' : 'trade']: 'TOTAL', manDays: rows.reduce((a, r) => a + r.manDays, 0), ...totalOf(rows, ['cost', 'verifiedCost']) }, notes: ['Only verified own-labour cost is posted to the cost ledger.'] };
     },
   },
   {
@@ -329,7 +411,8 @@ const REPORTS: ReportDef[] = [
     group: 'Manpower & Progress',
     permission: 'manpower.view',
     description: 'Attendance records with overtime and corrections.',
-    dateFilter: true,
+    dateMode: 'range',
+    groupable: { date: 'date', sum: ['regularHours', 'overtimeHours'] },
     async run(p) {
       const recs = await prisma.attendanceRecord.findMany({ where: { projectId: p.projectId, ...dr(p) }, include: { worker: { select: { name: true, workerCode: true, trade: true } } }, orderBy: [{ date: 'desc' }] });
       return { columns: [{ key: 'date', label: 'Date', type: 'date' }, { key: 'code', label: 'Worker ID' }, { key: 'name', label: 'Name' }, { key: 'trade', label: 'Trade' }, { key: 'status', label: 'Status', type: 'status' }, { key: 'regularHours', label: 'Reg hrs', type: 'qty' }, { key: 'overtimeHours', label: 'OT hrs', type: 'qty' }, { key: 'correction', label: 'Correction reason' }], rows: recs.map((r) => ({ date: isoDate(r.date), code: r.worker.workerCode, name: r.worker.name, trade: r.worker.trade, status: r.status, regularHours: r.regularHours, overtimeHours: r.overtimeHours, correction: r.correctionReason })) };
@@ -341,16 +424,17 @@ const REPORTS: ReportDef[] = [
     group: 'Manpower & Progress',
     permission: 'progress.view',
     description: 'Executed quantity per man-hour by activity.',
+    dateMode: 'range',
     async run(p) {
       const acts = await prisma.activity.findMany({ where: { projectId: p.projectId } });
-      const lines = await prisma.manpowerLine.findMany({ where: { report: { projectId: p.projectId }, activityId: { not: null } } });
+      const lines = await prisma.manpowerLine.findMany({ where: { report: { projectId: p.projectId, ...dr(p) }, activityId: { not: null } } });
       const rows = acts
         .map((a) => {
           const mh = sum(lines.filter((l) => l.activityId === a.id).map((l) => D(l.regularHours).plus(D(l.overtimeHours)).times(l.actualCount)));
           return { code: a.code, activity: a.name, unit: a.unit, executedQty: a.executedQty, manHours: mh.toFixed(1), productivity: mh.isZero() ? null : D(a.executedQty).div(mh).toFixed(4) };
         })
         .filter((r) => D(r.manHours).gt(0));
-      return { columns: [{ key: 'code', label: 'Code' }, { key: 'activity', label: 'Activity' }, { key: 'unit', label: 'Unit' }, { key: 'executedQty', label: 'Executed qty', type: 'qty' }, { key: 'manHours', label: 'Man-hours', type: 'qty' }, { key: 'productivity', label: 'Qty / man-hour', type: 'qty' }], rows, notes: rows.length ? [] : ['Productivity needs manpower lines linked to activities.'] };
+      return { columns: [{ key: 'code', label: 'Code' }, { key: 'activity', label: 'Activity' }, { key: 'unit', label: 'Unit' }, { key: 'executedQty', label: 'Executed qty', type: 'qty' }, { key: 'manHours', label: 'Man-hours', type: 'qty' }, { key: 'productivity', label: 'Qty / man-hour', type: 'qty' }], rows, notes: rows.length ? (p.from || p.to ? ['Man-hours are those of the period; executed quantity is to date.'] : []) : ['Productivity needs manpower lines linked to activities.'] };
     },
   },
   {
@@ -359,7 +443,7 @@ const REPORTS: ReportDef[] = [
     group: 'Manpower & Progress',
     permission: 'diary.view',
     description: 'Site diaries with weather, stoppages and delays.',
-    dateFilter: true,
+    dateMode: 'range',
     async run(p) {
       const rows = await prisma.siteDiary.findMany({ where: { projectId: p.projectId, ...dr(p) }, orderBy: { date: 'desc' } });
       return { columns: [{ key: 'date', label: 'Date', type: 'date' }, { key: 'number', label: 'DPR' }, { key: 'shift', label: 'Shift' }, { key: 'weather', label: 'Weather' }, { key: 'activitiesPerformed', label: 'Activities' }, { key: 'workStoppages', label: 'Stoppages' }, { key: 'delays', label: 'Delays' }, { key: 'status', label: 'Status', type: 'status' }], rows: rows.map((r) => ({ ...r, date: isoDate(r.date) })) };
@@ -367,6 +451,7 @@ const REPORTS: ReportDef[] = [
   },
   {
     key: 'planned-vs-actual',
+    dateMode: 'asOf',
     title: 'Planned vs Actual Progress',
     group: 'Manpower & Progress',
     permission: 'progress.view',
@@ -392,7 +477,7 @@ const REPORTS: ReportDef[] = [
     group: 'Manpower & Progress',
     permission: 'progress.view',
     description: 'Delays recorded on activities and progress entries.',
-    dateFilter: true,
+    dateMode: 'range',
     async run(p) {
       const [acts, entries] = await Promise.all([prisma.activity.findMany({ where: { projectId: p.projectId, delayReason: { not: null } } }), prisma.progressEntry.findMany({ where: { projectId: p.projectId, delayReason: { not: null }, ...dr(p) }, include: { activity: { select: { code: true, name: true } } } })]);
       const rows = [
@@ -410,15 +495,16 @@ const REPORTS: ReportDef[] = [
       group: 'Materials & Procurement',
       permission: kind === 'grn' ? 'receiving.view' : kind === 'mr' ? 'requisition.view' : 'procurement.view',
       description: `All ${kind.toUpperCase()} documents with status.`,
-      dateFilter: true,
+      dateMode: 'range',
+      groupable: kind === 'mr' ? { date: 'raised', sum: ['lines'] } : kind === 'pr' ? { date: 'raised', sum: ['estimatedTotal'], include: notVoid } : kind === 'po' ? { date: 'orderDate', sum: ['netAmount', 'total'], include: notVoid } : { date: 'receivedDate', sum: ['acceptedValue'], include: notVoid },
       async run(p) {
         if (kind === 'mr') {
-          const rows = await prisma.materialRequisition.findMany({ where: { projectId: p.projectId, ...dr(p, 'requiredBy') }, include: { lines: true, requestedBy: { select: { name: true } } }, orderBy: { createdAt: 'desc' } });
-          return { columns: [{ key: 'number', label: 'MR' }, { key: 'requiredBy', label: 'Required by', type: 'date' }, { key: 'requestedBy', label: 'Requested by' }, { key: 'lines', label: 'Items', type: 'int' }, { key: 'priority', label: 'Priority', type: 'status' }, { key: 'status', label: 'Status', type: 'status' }], rows: rows.map((r) => ({ number: r.number, requiredBy: isoDate(r.requiredBy), requestedBy: r.requestedBy.name, lines: r.lines.length, priority: r.priority, status: r.status })) };
+          const rows = await prisma.materialRequisition.findMany({ where: { projectId: p.projectId, ...drTs(p) }, include: { lines: true, requestedBy: { select: { name: true } } }, orderBy: { createdAt: 'desc' } });
+          return { columns: [{ key: 'number', label: 'MR' }, { key: 'raised', label: 'Raised', type: 'date' }, { key: 'requiredBy', label: 'Required by', type: 'date' }, { key: 'requestedBy', label: 'Requested by' }, { key: 'lines', label: 'Items', type: 'int' }, { key: 'priority', label: 'Priority', type: 'status' }, { key: 'status', label: 'Status', type: 'status' }], rows: rows.map((r) => ({ number: r.number, raised: isoDate(r.createdAt), requiredBy: isoDate(r.requiredBy), requestedBy: r.requestedBy.name, lines: r.lines.length, priority: r.priority, status: r.status })) };
         }
         if (kind === 'pr') {
-          const rows = await prisma.purchaseRequisition.findMany({ where: { projectId: p.projectId, ...dr(p, 'requiredBy') }, include: { mr: { select: { number: true } } }, orderBy: { createdAt: 'desc' } });
-          return { columns: [{ key: 'number', label: 'PR' }, { key: 'mr', label: 'MR' }, { key: 'requiredBy', label: 'Required by', type: 'date' }, { key: 'estimatedTotal', label: 'Estimated', type: 'money' }, { key: 'budgetExceeded', label: 'Budget check' }, { key: 'status', label: 'Status', type: 'status' }], rows: rows.map((r) => ({ number: r.number, mr: r.mr?.number, requiredBy: isoDate(r.requiredBy), estimatedTotal: r.estimatedTotal, budgetExceeded: r.budgetCheck ? ((r.budgetCheck as any).exceeded ? 'Exceeded' : 'Within budget') : '—', status: r.status })), totals: { number: 'TOTAL', estimatedTotal: money(sum(rows.map((r) => r.estimatedTotal))) } };
+          const rows = await prisma.purchaseRequisition.findMany({ where: { projectId: p.projectId, ...drTs(p) }, include: { mr: { select: { number: true } } }, orderBy: { createdAt: 'desc' } });
+          return { columns: [{ key: 'number', label: 'PR' }, { key: 'raised', label: 'Raised', type: 'date' }, { key: 'mr', label: 'MR' }, { key: 'requiredBy', label: 'Required by', type: 'date' }, { key: 'estimatedTotal', label: 'Estimated', type: 'money' }, { key: 'budgetExceeded', label: 'Budget check' }, { key: 'status', label: 'Status', type: 'status' }], rows: rows.map((r) => ({ number: r.number, raised: isoDate(r.createdAt), mr: r.mr?.number, requiredBy: isoDate(r.requiredBy), estimatedTotal: r.estimatedTotal, budgetExceeded: r.budgetCheck ? ((r.budgetCheck as any).exceeded ? 'Exceeded' : 'Within budget') : '—', status: r.status })), totals: { number: 'TOTAL', estimatedTotal: money(sum(rows.map((r) => r.estimatedTotal))) } };
         }
         if (kind === 'po') {
           const rows = await prisma.purchaseOrder.findMany({ where: { projectId: p.projectId, ...dr(p, 'orderDate') }, include: { supplier: { select: { name: true } } }, orderBy: { orderDate: 'desc' } });
@@ -470,24 +556,28 @@ const REPORTS: ReportDef[] = [
     title: 'Material Consumption',
     group: 'Materials & Procurement',
     permission: 'stock.view',
-    description: 'Issues by material and cost code.',
-    dateFilter: true,
+    description: 'Issues by material (per day, week or month when chosen).',
+    dateMode: 'range',
+    groupable: 'custom',
     async run(p) {
       const tx = await prisma.stockTransaction.findMany({ where: { projectId: p.projectId, type: { in: ['ISSUE', 'RETURN_TO_STORE'] }, ...dr(p) } });
       const mats = new Map((await prisma.material.findMany({ where: { id: { in: tx.map((t) => t.materialId) } } })).map((m) => [m.id, m]));
-      const by = new Map<string, { qty: ReturnType<typeof D>; value: ReturnType<typeof D> }>();
+      const by = new Map<string, { period: string; id: string; qty: ReturnType<typeof D>; value: ReturnType<typeof D> }>();
       for (const t of tx) {
-        const c = by.get(t.materialId) ?? { qty: D(0), value: D(0) };
+        const per = p.groupBy ? periodOf(t.date, p.groupBy) : { key: '', label: '' };
+        const key = `${per.key}|${mats.get(t.materialId)?.code ?? t.materialId}`;
+        const c = by.get(key) ?? { period: per.label, id: t.materialId, qty: D(0), value: D(0) };
         c.qty = c.qty.minus(D(t.qty));
         c.value = c.value.minus(D(t.value));
-        by.set(t.materialId, c);
+        by.set(key, c);
       }
-      const rows = [...by.entries()].map(([id, c]) => ({ code: mats.get(id)?.code, name: mats.get(id)?.name, unit: mats.get(id)?.unit, consumedQty: c.qty.toFixed(3), value: money(c.value) }));
-      return { columns: [{ key: 'code', label: 'Code' }, { key: 'name', label: 'Material' }, { key: 'unit', label: 'Unit' }, { key: 'consumedQty', label: 'Net issued', type: 'qty' }, { key: 'value', label: 'Value (WAC)', type: 'money' }], rows, totals: { code: 'TOTAL', ...totalOf(rows, ['value']) } };
+      const rows = [...by.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, c]) => ({ period: c.period, code: mats.get(c.id)?.code, name: mats.get(c.id)?.name, unit: mats.get(c.id)?.unit, consumedQty: c.qty.toFixed(3), value: money(c.value) }));
+      return { columns: [...(p.groupBy ? [periodColumn(p.groupBy)] : []), { key: 'code', label: 'Code' }, { key: 'name', label: 'Material' }, { key: 'unit', label: 'Unit' }, { key: 'consumedQty', label: 'Net issued', type: 'qty' }, { key: 'value', label: 'Value (WAC)', type: 'money' }], rows, totals: { [p.groupBy ? 'period' : 'code']: 'TOTAL', ...totalOf(rows, ['value']) } };
     },
   },
   {
     key: 'stock-valuation',
+    dateMode: 'asOf',
     title: 'Stock Valuation',
     group: 'Materials & Procurement',
     permission: 'stock.view',
@@ -506,7 +596,7 @@ const REPORTS: ReportDef[] = [
     group: 'Materials & Procurement',
     permission: 'stock.view',
     description: 'Every stock movement in the period.',
-    dateFilter: true,
+    dateMode: 'range',
     async run(p) {
       const tx = await prisma.stockTransaction.findMany({ where: { projectId: p.projectId, ...dr(p) }, orderBy: [{ date: 'asc' }, { createdAt: 'asc' }], take: 5000 });
       const mats = new Map((await prisma.material.findMany({ where: { id: { in: tx.map((t) => t.materialId) } } })).map((m) => [m.id, m]));
@@ -519,7 +609,8 @@ const REPORTS: ReportDef[] = [
     group: 'Materials & Procurement',
     permission: 'stock.view',
     description: 'Wastage and damage movements.',
-    dateFilter: true,
+    dateMode: 'range',
+    groupable: { date: 'date', sum: ['value'] },
     async run(p) {
       const tx = await prisma.stockTransaction.findMany({ where: { projectId: p.projectId, type: { in: ['WASTAGE', 'DAMAGE'] }, ...dr(p) }, orderBy: { date: 'desc' } });
       const mats = new Map((await prisma.material.findMany({ where: { id: { in: tx.map((t) => t.materialId) } } })).map((m) => [m.id, m]));
@@ -533,9 +624,10 @@ const REPORTS: ReportDef[] = [
     group: 'Materials & Procurement',
     permission: 'procurement.view',
     description: 'Order value, on-time delivery and rejection rates per supplier.',
+    dateMode: 'range',
     async run(p) {
-      const pos = await prisma.purchaseOrder.findMany({ where: { projectId: p.projectId, status: { notIn: ['DRAFT', 'REJECTED', 'CANCELLED', 'SUBMITTED', 'RETURNED'] } }, include: { supplier: { select: { name: true } } } });
-      const grns = await prisma.grn.findMany({ where: { projectId: p.projectId, status: 'APPROVED' }, include: { lines: true, po: { select: { deliveryDate: true } } } });
+      const pos = await prisma.purchaseOrder.findMany({ where: { projectId: p.projectId, status: { notIn: ['DRAFT', 'REJECTED', 'CANCELLED', 'SUBMITTED', 'RETURNED'] }, ...dr(p, 'orderDate') }, include: { supplier: { select: { name: true } } } });
+      const grns = await prisma.grn.findMany({ where: { projectId: p.projectId, status: 'APPROVED', ...dr(p, 'receivedDate') }, include: { lines: true, po: { select: { deliveryDate: true } } } });
       const sup = new Map<string, { name: string; pos: number; value: ReturnType<typeof D>; grns: number; onTime: number; received: ReturnType<typeof D>; rejected: ReturnType<typeof D> }>();
       for (const o of pos) {
         const s = sup.get(o.supplierId) ?? { name: o.supplier.name, pos: 0, value: D(0), grns: 0, onTime: 0, received: D(0), rejected: D(0) };
@@ -544,8 +636,9 @@ const REPORTS: ReportDef[] = [
         sup.set(o.supplierId, s);
       }
       for (const g of grns) {
-        const s = sup.get(g.supplierId);
+        const s = sup.get(g.supplierId) ?? (p.from || p.to ? { name: (await prisma.party.findUnique({ where: { id: g.supplierId }, select: { name: true } }))?.name ?? '', pos: 0, value: D(0), grns: 0, onTime: 0, received: D(0), rejected: D(0) } : undefined);
         if (!s) continue;
+        sup.set(g.supplierId, s);
         s.grns++;
         if (!g.po.deliveryDate || g.receivedDate <= g.po.deliveryDate) s.onTime++;
         s.received = s.received.plus(sum(g.lines.map((l) => l.receivedQty)));
@@ -560,9 +653,10 @@ const REPORTS: ReportDef[] = [
     title: 'PO–GRN–Invoice Reconciliation',
     group: 'Materials & Procurement',
     permission: 'procurement.view',
-    description: 'Ordered, received and invoiced quantity per PO line.',
+    description: 'Ordered, received and invoiced quantity per PO line (POs dated in the period).',
+    dateMode: 'range',
     async run(p) {
-      const lines = await prisma.purchaseOrderLine.findMany({ where: { po: { projectId: p.projectId, status: { notIn: ['DRAFT', 'REJECTED', 'CANCELLED'] } } }, include: { po: { select: { number: true, supplier: { select: { name: true } } } } }, orderBy: [{ po: { number: 'asc' } }, { lineNo: 'asc' }] });
+      const lines = await prisma.purchaseOrderLine.findMany({ where: { po: { projectId: p.projectId, status: { notIn: ['DRAFT', 'REJECTED', 'CANCELLED'] }, ...dr(p, 'orderDate') } }, include: { po: { select: { number: true, supplier: { select: { name: true } } } } }, orderBy: [{ po: { number: 'asc' } }, { lineNo: 'asc' }] });
       const rows = lines.map((l) => ({ po: l.po.number, supplier: l.po.supplier.name, line: l.lineNo, description: l.description, ordered: l.qty, received: l.receivedQty, invoiced: l.invoicedQty, toReceive: D(l.qty).minus(D(l.receivedQty)).toFixed(3), receivedNotInvoiced: D(l.receivedQty).minus(D(l.invoicedQty)).toFixed(3), flag: D(l.invoicedQty).gt(D(l.receivedQty)) ? 'Invoiced > received' : D(l.receivedQty).gt(D(l.qty)) ? 'Over-received' : '' }));
       return { columns: [{ key: 'po', label: 'PO' }, { key: 'supplier', label: 'Supplier' }, { key: 'line', label: 'Line', type: 'int' }, { key: 'description', label: 'Description' }, { key: 'ordered', label: 'Ordered', type: 'qty' }, { key: 'received', label: 'Received', type: 'qty' }, { key: 'invoiced', label: 'Invoiced', type: 'qty' }, { key: 'toReceive', label: 'To receive', type: 'qty' }, { key: 'receivedNotInvoiced', label: 'Received not invoiced', type: 'qty' }, { key: 'flag', label: 'Exception' }], rows };
     },
@@ -590,8 +684,9 @@ const REPORTS: ReportDef[] = [
     group: 'Measurement & Billing',
     permission: 'boq.view',
     description: 'Takeoff records with dimensions.',
+    dateMode: 'range',
     async run(p) {
-      const rows = await prisma.quantityTakeoff.findMany({ where: { projectId: p.projectId }, include: { boqItem: { select: { itemCode: true, unit: true } } }, orderBy: { date: 'desc' } });
+      const rows = await prisma.quantityTakeoff.findMany({ where: { projectId: p.projectId, ...dr(p) }, include: { boqItem: { select: { itemCode: true, unit: true } } }, orderBy: { date: 'desc' } });
       return { columns: [{ key: 'number', label: 'QTO' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'item', label: 'BOQ item' }, { key: 'location', label: 'Location' }, { key: 'formula', label: 'Formula' }, { key: 'quantity', label: 'Qty', type: 'qty' }, { key: 'unit', label: 'Unit' }], rows: rows.map((r) => ({ ...r, date: isoDate(r.date), item: r.boqItem.itemCode, unit: r.boqItem.unit })) };
     },
   },
@@ -601,7 +696,8 @@ const REPORTS: ReportDef[] = [
     group: 'Measurement & Billing',
     permission: 'measurement.view',
     description: 'All measurements with dimensions and status.',
-    dateFilter: true,
+    dateMode: 'range',
+    groupable: { date: 'measuredOn', sum: [], include: notVoid },
     async run(p) {
       const rows = await prisma.measurement.findMany({ where: { projectId: p.projectId, ...dr(p, 'measuredOn') }, include: { boqItem: { select: { itemCode: true } } }, orderBy: { measuredOn: 'desc' } });
       return { columns: [{ key: 'number', label: 'Ref' }, { key: 'type', label: 'Type' }, { key: 'measuredOn', label: 'Date', type: 'date' }, { key: 'item', label: 'BOQ item' }, { key: 'location', label: 'Location' }, { key: 'grid', label: 'Grid' }, { key: 'formula', label: 'Formula' }, { key: 'calculatedQty', label: 'Calculated', type: 'qty' }, { key: 'submittedQty', label: 'Submitted', type: 'qty' }, { key: 'verifiedQty', label: 'Verified', type: 'qty' }, { key: 'unit', label: 'Unit' }, { key: 'status', label: 'Status', type: 'status' }], rows: rows.map((r) => ({ ...r, measuredOn: isoDate(r.measuredOn), item: r.boqItem.itemCode })) };
@@ -612,9 +708,10 @@ const REPORTS: ReportDef[] = [
     title: 'Measurement Verification',
     group: 'Measurement & Billing',
     permission: 'measurement.view',
-    description: 'Submitted vs verified quantities and variance.',
+    description: 'Submitted vs verified quantities and variance (verified in the period).',
+    dateMode: 'range',
     async run(p) {
-      const rows = await prisma.measurement.findMany({ where: { projectId: p.projectId, verifiedQty: { not: null } }, include: { boqItem: { select: { itemCode: true } } }, orderBy: { verifiedAt: 'desc' } });
+      const rows = await prisma.measurement.findMany({ where: { projectId: p.projectId, verifiedQty: { not: null }, ...drTs(p, 'verifiedAt') }, include: { boqItem: { select: { itemCode: true } } }, orderBy: { verifiedAt: 'desc' } });
       const users = await names(rows.map((r) => r.verifiedById));
       return { columns: [{ key: 'number', label: 'Ref' }, { key: 'item', label: 'BOQ item' }, { key: 'submittedQty', label: 'Submitted', type: 'qty' }, { key: 'verifiedQty', label: 'Verified', type: 'qty' }, { key: 'variance', label: 'Variance', type: 'qty' }, { key: 'verifiedBy', label: 'Verified by' }, { key: 'verifiedAt', label: 'Verified on', type: 'date' }, { key: 'status', label: 'Status', type: 'status' }], rows: rows.map((r) => ({ ...r, item: r.boqItem.itemCode, verifiedBy: users.get(r.verifiedById ?? ''), verifiedAt: isoDate(r.verifiedAt) })) };
     },
@@ -624,11 +721,13 @@ const REPORTS: ReportDef[] = [
     title: 'Contractor Bill Register',
     group: 'Measurement & Billing',
     permission: 'subbill.view',
-    description: 'All RA bills with deductions and payment.',
+    description: 'All RA bills with deductions and payment (by the date the bill period ends).',
+    dateMode: 'range',
+    groupable: { date: 'periodTo', sum: ['currentWorkValue', 'retention', 'advanceRecovery', 'taxAmount', 'tdsAmount', 'netPayable', 'paidAmount'], include: notVoid },
     async run(p) {
-      const rows = await prisma.contractorBill.findMany({ where: { projectId: p.projectId }, include: { contractor: { select: { name: true } } }, orderBy: { createdAt: 'desc' } });
-      const out = rows.map((r) => ({ number: r.number, contractor: r.contractor.name, period: `${isoDate(r.periodFrom)} – ${isoDate(r.periodTo)}`, currentWorkValue: r.currentWorkValue, retention: r.retention, advanceRecovery: r.advanceRecovery, taxAmount: r.taxAmount, tdsAmount: r.tdsAmount, netPayable: r.netPayable, paidAmount: r.paidAmount, status: r.status }));
-      return { columns: [{ key: 'number', label: 'Bill' }, { key: 'contractor', label: 'Contractor' }, { key: 'period', label: 'Period' }, { key: 'currentWorkValue', label: 'Work value', type: 'money' }, { key: 'retention', label: 'Retention', type: 'money' }, { key: 'advanceRecovery', label: 'Adv. recovery', type: 'money' }, { key: 'taxAmount', label: 'Tax', type: 'money' }, { key: 'tdsAmount', label: 'TDS', type: 'money' }, { key: 'netPayable', label: 'Net payable', type: 'money' }, { key: 'paidAmount', label: 'Paid', type: 'money' }, { key: 'status', label: 'Status', type: 'status' }], rows: out, totals: { number: 'TOTAL', ...totalOf(out.filter((r) => !['DRAFT', 'REJECTED', 'CANCELLED'].includes(r.status)), ['currentWorkValue', 'retention', 'advanceRecovery', 'taxAmount', 'tdsAmount', 'netPayable', 'paidAmount']) }, notes: ['Totals exclude draft, rejected and cancelled bills.'] };
+      const rows = await prisma.contractorBill.findMany({ where: { projectId: p.projectId, ...dr(p, 'periodTo') }, include: { contractor: { select: { name: true } } }, orderBy: { createdAt: 'desc' } });
+      const out = rows.map((r) => ({ number: r.number, contractor: r.contractor.name, periodFrom: isoDate(r.periodFrom), periodTo: isoDate(r.periodTo), currentWorkValue: r.currentWorkValue, retention: r.retention, advanceRecovery: r.advanceRecovery, taxAmount: r.taxAmount, tdsAmount: r.tdsAmount, netPayable: r.netPayable, paidAmount: r.paidAmount, status: r.status }));
+      return { columns: [{ key: 'number', label: 'Bill' }, { key: 'contractor', label: 'Contractor' }, { key: 'periodFrom', label: 'Period from', type: 'date' }, { key: 'periodTo', label: 'Period to', type: 'date' }, { key: 'currentWorkValue', label: 'Work value', type: 'money' }, { key: 'retention', label: 'Retention', type: 'money' }, { key: 'advanceRecovery', label: 'Adv. recovery', type: 'money' }, { key: 'taxAmount', label: 'Tax', type: 'money' }, { key: 'tdsAmount', label: 'TDS', type: 'money' }, { key: 'netPayable', label: 'Net payable', type: 'money' }, { key: 'paidAmount', label: 'Paid', type: 'money' }, { key: 'status', label: 'Status', type: 'status' }], rows: out, totals: { number: 'TOTAL', ...totalOf(out.filter((r) => !['DRAFT', 'REJECTED', 'CANCELLED'].includes(r.status)), ['currentWorkValue', 'retention', 'advanceRecovery', 'taxAmount', 'tdsAmount', 'netPayable', 'paidAmount']) }, notes: ['Totals exclude draft, rejected and cancelled bills.'] };
     },
   },
   {
@@ -636,11 +735,12 @@ const REPORTS: ReportDef[] = [
     title: 'TDS Register (contractors)',
     group: 'Measurement & Billing',
     permission: 'subbill.view',
-    dateFilter: true,
+    dateMode: 'range',
+    groupable: { date: 'certifiedOn', sum: ['currentWorkValue', 'tdsAmount'] },
     description: 'Income-tax TDS deducted on certified RA bills: contractor, PAN, section, rate and amount, by month of certification — for challans and quarterly returns.',
     async run(p) {
       const rows = await prisma.contractorBill.findMany({
-        where: { projectId: p.projectId, status: { in: ['CERTIFIED', 'PARTIALLY_PAID', 'PAID'] }, tdsAmount: { gt: 0 }, ...(p.from || p.to ? { certifiedAt: { ...(p.from ? { gte: new Date(p.from) } : {}), ...(p.to ? { lte: new Date(`${p.to}T23:59:59Z`) } : {}) } } : {}) },
+        where: { projectId: p.projectId, status: { in: ['CERTIFIED', 'PARTIALLY_PAID', 'PAID'] }, tdsAmount: { gt: 0 }, ...drTs(p, 'certifiedAt') },
         include: { contractor: { select: { name: true, pan: true, taxId: true } } },
         orderBy: { certifiedAt: 'asc' },
       });
@@ -668,11 +768,13 @@ const REPORTS: ReportDef[] = [
     title: 'Client RA Bill Register',
     group: 'Measurement & Billing',
     permission: 'clientbill.view',
-    description: 'Client bills: claimed, certified and received.',
+    description: 'Client bills: claimed, certified and received (by the date the bill period ends).',
+    dateMode: 'range',
+    groupable: { date: 'periodTo', sum: ['currentWorkValue', 'netAmount', 'certifiedAmount', 'receivedAmount', 'outstanding'], include: notVoid },
     async run(p) {
-      const rows = await prisma.clientBill.findMany({ where: { projectId: p.projectId }, orderBy: { billSeq: 'asc' } });
-      const out = rows.map((r) => ({ number: r.number, type: r.type, invoiceNo: r.invoiceNo, currentWorkValue: r.currentWorkValue, netAmount: r.netAmount, certifiedAmount: r.certifiedAmount, receivedAmount: r.receivedAmount, outstanding: money(D(r.certifiedAmount ?? 0).minus(D(r.receivedAmount))), status: r.status }));
-      return { columns: [{ key: 'number', label: 'Bill' }, { key: 'type', label: 'Type' }, { key: 'invoiceNo', label: 'Invoice' }, { key: 'currentWorkValue', label: 'Work value', type: 'money' }, { key: 'netAmount', label: 'Claimed (net)', type: 'money' }, { key: 'certifiedAmount', label: 'Certified', type: 'money' }, { key: 'receivedAmount', label: 'Received', type: 'money' }, { key: 'outstanding', label: 'Outstanding', type: 'money' }, { key: 'status', label: 'Status', type: 'status' }], rows: out, totals: { number: 'TOTAL', ...totalOf(out, ['certifiedAmount', 'receivedAmount', 'outstanding']) } };
+      const rows = await prisma.clientBill.findMany({ where: { projectId: p.projectId, ...dr(p, 'periodTo') }, orderBy: { billSeq: 'asc' } });
+      const out = rows.map((r) => ({ number: r.number, periodTo: isoDate(r.periodTo), type: r.type, invoiceNo: r.invoiceNo, currentWorkValue: r.currentWorkValue, netAmount: r.netAmount, certifiedAmount: r.certifiedAmount, receivedAmount: r.receivedAmount, outstanding: money(D(r.certifiedAmount ?? 0).minus(D(r.receivedAmount))), status: r.status }));
+      return { columns: [{ key: 'number', label: 'Bill' }, { key: 'periodTo', label: 'Period to', type: 'date' }, { key: 'type', label: 'Type' }, { key: 'invoiceNo', label: 'Invoice' }, { key: 'currentWorkValue', label: 'Work value', type: 'money' }, { key: 'netAmount', label: 'Claimed (net)', type: 'money' }, { key: 'certifiedAmount', label: 'Certified', type: 'money' }, { key: 'receivedAmount', label: 'Received', type: 'money' }, { key: 'outstanding', label: 'Outstanding', type: 'money' }, { key: 'status', label: 'Status', type: 'status' }], rows: out, totals: { number: 'TOTAL', ...totalOf(out, ['certifiedAmount', 'receivedAmount', 'outstanding']) } };
     },
   },
   {
@@ -680,10 +782,11 @@ const REPORTS: ReportDef[] = [
     title: 'Certified vs Invoiced vs Paid',
     group: 'Measurement & Billing',
     permission: 'subbill.view',
-    description: 'Subcontract reconciliation of certified, invoiced and paid amounts.',
+    description: 'Subcontract reconciliation of certified, invoiced and paid amounts (bills certified in the period).',
+    dateMode: 'range',
     async run(p) {
       const subs = await prisma.subcontract.findMany({ where: { projectId: p.projectId }, include: { contractor: { select: { name: true } } } });
-      const bills = await prisma.contractorBill.findMany({ where: { projectId: p.projectId, status: { in: ['CERTIFIED', 'PARTIALLY_PAID', 'PAID'] } } });
+      const bills = await prisma.contractorBill.findMany({ where: { projectId: p.projectId, status: { in: ['CERTIFIED', 'PARTIALLY_PAID', 'PAID'] }, ...drTs(p, 'certifiedAt') } });
       const rows = subs.map((s) => {
         const b = bills.filter((x) => x.subcontractId === s.id);
         return { number: s.number, contractor: s.contractor.name, contractValue: s.contractValue, certifiedGross: money(sum(b.map((x) => x.currentWorkValue))), netPayable: money(sum(b.map((x) => x.netPayable))), invoicedRef: b.filter((x) => x.contractorInvoiceNo).length, paid: money(sum(b.map((x) => x.paidAmount))), outstanding: money(sum(b.map((x) => D(x.netPayable).minus(D(x.paidAmount))))) };
@@ -696,11 +799,13 @@ const REPORTS: ReportDef[] = [
     title: 'Retention Report',
     group: 'Measurement & Billing',
     permission: 'subbill.view',
-    description: 'Retention payable (subcontractors) and receivable (client).',
+    description: 'Retention payable (subcontractors) and receivable (client), as on the date chosen.',
+    dateMode: 'asOf',
     async run(p) {
-      const bills = await prisma.contractorBill.findMany({ where: { projectId: p.projectId, status: { in: ['CERTIFIED', 'PARTIALLY_PAID', 'PAID'] } }, include: { contractor: { select: { name: true } } } });
-      const releases = await prisma.paymentAllocation.findMany({ where: { retentionRelease: true, payment: { projectId: p.projectId, status: 'APPROVED' } } });
-      const client = await prisma.clientBill.findMany({ where: { projectId: p.projectId, status: { in: ['CERTIFIED', 'PARTIALLY_PAID', 'PAID'] } } });
+      const upTo = p.to ? { certifiedAt: { lt: addDays(p.to, 1) } } : {};
+      const bills = await prisma.contractorBill.findMany({ where: { projectId: p.projectId, status: { in: ['CERTIFIED', 'PARTIALLY_PAID', 'PAID'] }, ...upTo }, include: { contractor: { select: { name: true } } } });
+      const releases = await prisma.paymentAllocation.findMany({ where: { retentionRelease: true, payment: { projectId: p.projectId, status: 'APPROVED', ...(p.to ? { date: { lte: p.to } } : {}) } } });
+      const client = await prisma.clientBill.findMany({ where: { projectId: p.projectId, status: { in: ['CERTIFIED', 'PARTIALLY_PAID', 'PAID'] }, ...upTo } });
       const rows = [
         ...bills.map((b) => ({ side: 'Payable', party: b.contractor.name, document: b.number, retention: b.retention, released: money(sum(releases.filter((r) => r.contractorBillId === b.id).map((r) => r.amount))), held: money(D(b.retention).minus(sum(releases.filter((r) => r.contractorBillId === b.id).map((r) => r.amount)))) })),
         ...client.map((b) => ({ side: 'Receivable', party: 'Client', document: b.number, retention: b.retention, released: '0.00', held: money(b.retention) })),
@@ -750,10 +855,13 @@ const REPORTS: ReportDef[] = [
     title: 'Variation Register',
     group: 'Measurement & Billing',
     permission: 'variation.view',
-    description: 'Variations with revenue, cost and schedule impact.',
+    description: 'Variations with revenue, cost and schedule impact (raised in the period).',
+    dateMode: 'range',
+    groupable: { date: 'raised', sum: ['revenueImpact', 'costImpact', 'approvedValue'], include: notVoid },
     async run(p) {
-      const rows = await prisma.variation.findMany({ where: { projectId: p.projectId }, orderBy: { createdAt: 'desc' } });
-      return { columns: [{ key: 'number', label: 'VO' }, { key: 'title', label: 'Title' }, { key: 'origin', label: 'Origin' }, { key: 'revenueImpact', label: 'Revenue', type: 'money' }, { key: 'costImpact', label: 'Cost', type: 'money' }, { key: 'scheduleImpactDays', label: 'Days', type: 'int' }, { key: 'approvedValue', label: 'Approved', type: 'money' }, { key: 'status', label: 'Status', type: 'status' }], rows, totals: { number: 'APPROVED', revenueImpact: money(sum(rows.filter((r) => r.status === 'APPROVED').map((r) => r.revenueImpact))), costImpact: money(sum(rows.filter((r) => r.status === 'APPROVED').map((r) => r.costImpact))) }, notes: ['Totals include approved variations only; pending variations are exposure.'] };
+      const found = await prisma.variation.findMany({ where: { projectId: p.projectId, ...drTs(p) }, orderBy: { createdAt: 'desc' } });
+      const rows = found.map((r) => ({ ...r, raised: isoDate(r.createdAt) }));
+      return { columns: [{ key: 'number', label: 'VO' }, { key: 'raised', label: 'Raised', type: 'date' }, { key: 'title', label: 'Title' }, { key: 'origin', label: 'Origin' }, { key: 'revenueImpact', label: 'Revenue', type: 'money' }, { key: 'costImpact', label: 'Cost', type: 'money' }, { key: 'scheduleImpactDays', label: 'Days', type: 'int' }, { key: 'approvedValue', label: 'Approved', type: 'money' }, { key: 'status', label: 'Status', type: 'status' }], rows, totals: { number: 'APPROVED', revenueImpact: money(sum(rows.filter((r) => r.status === 'APPROVED').map((r) => r.revenueImpact))), costImpact: money(sum(rows.filter((r) => r.status === 'APPROVED').map((r) => r.costImpact))) }, notes: ['Totals include approved variations only; pending variations are exposure.'] };
     },
   },
   {
@@ -761,9 +869,10 @@ const REPORTS: ReportDef[] = [
     title: 'Claims & EOT Register',
     group: 'Measurement & Billing',
     permission: 'risk.view',
-    description: 'Claims by and against the company.',
+    description: 'Claims by and against the company (recorded in the period).',
+    dateMode: 'range',
     async run(p) {
-      const rows = await prisma.claim.findMany({ where: { projectId: p.projectId }, orderBy: { createdAt: 'desc' } });
+      const rows = await prisma.claim.findMany({ where: { projectId: p.projectId, ...drTs(p) }, orderBy: { createdAt: 'desc' } });
       const parties = await partyNames(rows.map((r) => r.counterpartyId));
       return { columns: [{ key: 'number', label: 'Claim' }, { key: 'type', label: 'Type' }, { key: 'direction', label: 'Direction' }, { key: 'counterparty', label: 'Counterparty' }, { key: 'title', label: 'Title' }, { key: 'claimedAmount', label: 'Claimed', type: 'money' }, { key: 'claimedDays', label: 'Days', type: 'int' }, { key: 'approvedAmount', label: 'Approved', type: 'money' }, { key: 'status', label: 'Status', type: 'status' }], rows: rows.map((r) => ({ ...r, counterparty: parties.get(r.counterpartyId ?? '') })) };
     },
@@ -775,9 +884,10 @@ const REPORTS: ReportDef[] = [
     group: 'Operational',
     permission: 'evidence.view',
     description: 'Photos with category, uploader and verification status.',
-    dateFilter: true,
+    dateMode: 'range',
+    groupable: { date: 'uploaded', sum: [] },
     async run(p) {
-      const rows = await prisma.evidence.findMany({ where: { projectId: p.projectId, ...dr(p, 'createdAt') }, include: { file: { select: { originalName: true, sha256: true } } }, orderBy: { createdAt: 'desc' } });
+      const rows = await prisma.evidence.findMany({ where: { projectId: p.projectId, ...drTs(p) }, include: { file: { select: { originalName: true, sha256: true } } }, orderBy: { createdAt: 'desc' } });
       const users = await names(rows.flatMap((r) => [r.submittedById, r.verifiedById]));
       return { columns: [{ key: 'number', label: 'Ref' }, { key: 'uploaded', label: 'Uploaded (server time)', type: 'date' }, { key: 'category', label: 'Category' }, { key: 'caption', label: 'Caption' }, { key: 'location', label: 'Location' }, { key: 'submittedBy', label: 'Uploaded by' }, { key: 'verifiedBy', label: 'Reviewed by' }, { key: 'status', label: 'Status', type: 'status' }, { key: 'sha256', label: 'SHA-256' }], rows: rows.map((r) => ({ number: r.number, uploaded: isoDate(r.createdAt), category: humanize(r.category), caption: r.caption, location: r.location, submittedBy: users.get(r.submittedById), verifiedBy: users.get(r.verifiedById ?? ''), status: r.status, sha256: r.file.sha256.slice(0, 16) + '…' })), notes: ['Capture time and GPS reported by devices are not independently validated.'] };
     },
@@ -788,8 +898,10 @@ const REPORTS: ReportDef[] = [
     group: 'Operational',
     permission: 'quality.view',
     description: 'All inspections and results.',
+    dateMode: 'range',
+    groupable: { date: 'requestedDate', sum: [] },
     async run(p) {
-      const rows = await prisma.inspection.findMany({ where: { projectId: p.projectId }, orderBy: { requestedDate: 'desc' } });
+      const rows = await prisma.inspection.findMany({ where: { projectId: p.projectId, ...dr(p, 'requestedDate') }, orderBy: { requestedDate: 'desc' } });
       return { columns: [{ key: 'number', label: 'No.' }, { key: 'type', label: 'Type' }, { key: 'title', label: 'Title' }, { key: 'location', label: 'Location' }, { key: 'requestedDate', label: 'Requested', type: 'date' }, { key: 'inspectedDate', label: 'Inspected', type: 'date' }, { key: 'result', label: 'Result', type: 'status' }, { key: 'status', label: 'Status', type: 'status' }], rows: rows.map((r) => ({ ...r, requestedDate: isoDate(r.requestedDate), inspectedDate: isoDate(r.inspectedDate) })) };
     },
   },
@@ -798,12 +910,14 @@ const REPORTS: ReportDef[] = [
     title: 'NCR & Rework Report',
     group: 'Operational',
     permission: 'quality.view',
-    description: 'Non-conformances with estimated and actual rework cost.',
+    description: 'Non-conformances with estimated and actual rework cost (raised in the period).',
+    dateMode: 'range',
+    groupable: { date: 'raised', sum: ['estimatedReworkCost', 'actualReworkCost'] },
     async run(p) {
-      const rows = await prisma.ncr.findMany({ where: { projectId: p.projectId }, orderBy: { createdAt: 'desc' } });
+      const rows = await prisma.ncr.findMany({ where: { projectId: p.projectId, ...drTs(p) }, orderBy: { createdAt: 'desc' } });
       const actual = await prisma.expense.groupBy({ by: ['ncrId'], where: { projectId: p.projectId, ncrId: { not: null }, status: 'APPROVED' }, _sum: { amountBeforeTax: true } });
-      const out = rows.map((r) => ({ number: r.number, title: r.title, severity: r.severity, dueDate: isoDate(r.dueDate), estimatedReworkCost: r.estimatedReworkCost, actualReworkCost: money(actual.find((a) => a.ncrId === r.id)?._sum.amountBeforeTax ?? 0), status: r.status }));
-      return { columns: [{ key: 'number', label: 'NCR' }, { key: 'title', label: 'Title' }, { key: 'severity', label: 'Severity', type: 'status' }, { key: 'dueDate', label: 'Due', type: 'date' }, { key: 'estimatedReworkCost', label: 'Est. rework', type: 'money' }, { key: 'actualReworkCost', label: 'Actual rework', type: 'money' }, { key: 'status', label: 'Status', type: 'status' }], rows: out, totals: { number: 'TOTAL', ...totalOf(out, ['estimatedReworkCost', 'actualReworkCost']) } };
+      const out = rows.map((r) => ({ number: r.number, raised: isoDate(r.createdAt), title: r.title, severity: r.severity, dueDate: isoDate(r.dueDate), estimatedReworkCost: r.estimatedReworkCost, actualReworkCost: money(actual.find((a) => a.ncrId === r.id)?._sum.amountBeforeTax ?? 0), status: r.status }));
+      return { columns: [{ key: 'number', label: 'NCR' }, { key: 'raised', label: 'Raised', type: 'date' }, { key: 'title', label: 'Title' }, { key: 'severity', label: 'Severity', type: 'status' }, { key: 'dueDate', label: 'Due', type: 'date' }, { key: 'estimatedReworkCost', label: 'Est. rework', type: 'money' }, { key: 'actualReworkCost', label: 'Actual rework', type: 'money' }, { key: 'status', label: 'Status', type: 'status' }], rows: out, totals: { number: 'TOTAL', ...totalOf(out, ['estimatedReworkCost', 'actualReworkCost']) } };
     },
   },
   {
@@ -812,7 +926,8 @@ const REPORTS: ReportDef[] = [
     group: 'Operational',
     permission: 'safety.view',
     description: 'Incidents, near misses and observations.',
-    dateFilter: true,
+    dateMode: 'range',
+    groupable: { date: 'date', sum: ['injuredCount'] },
     async run(p) {
       const rows = await prisma.safetyIncident.findMany({ where: { projectId: p.projectId, ...dr(p) }, orderBy: { date: 'desc' } });
       return { columns: [{ key: 'number', label: 'No.' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'type', label: 'Type', type: 'status' }, { key: 'severity', label: 'Severity', type: 'status' }, { key: 'description', label: 'Description' }, { key: 'injuredCount', label: 'Injured', type: 'int' }, { key: 'status', label: 'Status', type: 'status' }], rows: rows.map((r) => ({ ...r, date: isoDate(r.date) })) };
@@ -857,13 +972,14 @@ const REPORTS: ReportDef[] = [
     title: 'Team Workload & Productivity',
     group: 'Operational',
     permission: 'team.view',
-    description: 'Open, overdue and completed tasks per team member.',
+    description: 'Open and overdue tasks now; tasks completed in the period, per team member.',
+    dateMode: 'range',
     async run(p) {
       const members = await prisma.projectMember.findMany({ where: { projectId: p.projectId, isActive: true }, include: { user: { select: { id: true, name: true, designation: true } } } });
       const rows = await Promise.all(
         members.map(async (m) => {
           const base = { projectId: p.projectId, ownerId: m.userId };
-          const [open, overdue, completed, eff] = await Promise.all([prisma.task.count({ where: { ...base, status: { notIn: ['COMPLETED', 'CANCELLED'] } } }), prisma.task.count({ where: { ...base, status: { notIn: ['COMPLETED', 'CANCELLED'] }, dueDate: { lt: today() } } }), prisma.task.count({ where: { ...base, status: 'COMPLETED', ...(p.from ? { completedAt: { gte: p.from } } : {}) } }), prisma.task.aggregate({ where: { ...base, status: 'COMPLETED' }, _sum: { estimatedHours: true, actualHours: true } })]);
+          const [open, overdue, completed, eff] = await Promise.all([prisma.task.count({ where: { ...base, status: { notIn: ['COMPLETED', 'CANCELLED'] } } }), prisma.task.count({ where: { ...base, status: { notIn: ['COMPLETED', 'CANCELLED'] }, dueDate: { lt: today() } } }), prisma.task.count({ where: { ...base, status: 'COMPLETED', ...drTs(p, 'completedAt') } }), prisma.task.aggregate({ where: { ...base, status: 'COMPLETED', ...drTs(p, 'completedAt') }, _sum: { estimatedHours: true, actualHours: true } })]);
           return { name: m.user.name, designation: m.user.designation, open, overdue, completed, estimatedHours: eff._sum.estimatedHours ?? '0', actualHours: eff._sum.actualHours ?? '0' };
         }),
       );
@@ -888,9 +1004,9 @@ const REPORTS: ReportDef[] = [
     group: 'Operational',
     permission: 'audit.view',
     description: 'Audit events for this project.',
-    dateFilter: true,
+    dateMode: 'range',
     async run(p) {
-      const rows = await prisma.auditEvent.findMany({ where: { projectId: p.projectId, ...dr(p, 'createdAt') }, orderBy: { createdAt: 'desc' }, take: 5000 });
+      const rows = await prisma.auditEvent.findMany({ where: { projectId: p.projectId, ...drTs(p) }, orderBy: { createdAt: 'desc' }, take: 5000 });
       const users = await names(rows.map((r) => r.actorId));
       return { columns: [{ key: 'at', label: 'When (UTC)' }, { key: 'actor', label: 'User' }, { key: 'action', label: 'Action' }, { key: 'entityType', label: 'Record type' }, { key: 'summary', label: 'Summary' }, { key: 'reason', label: 'Reason' }], rows: rows.map((r) => ({ at: r.createdAt.toISOString().slice(0, 19).replace('T', ' '), actor: users.get(r.actorId ?? '') ?? 'System', action: r.action, entityType: r.entityType, summary: r.summary, reason: r.reason })) };
     },
@@ -922,7 +1038,19 @@ const REPORTS: ReportDef[] = [
 ];
 
 export function reportCatalog(ctx: AccessContext, projectId: string) {
-  return REPORTS.filter((r) => can(ctx, r.permission, projectId)).map(({ key, title, group, description, dateFilter }) => ({ key, title, group, description, dateFilter: !!dateFilter }));
+  return REPORTS.filter((r) => can(ctx, r.permission, projectId)).map(({ key, title, group, description, dateMode, groupable }) => ({ key, title, group, description, dateMode: dateMode ?? 'none', dateFilter: dateMode === 'range', groupable: !!groupable }));
+}
+
+/** Runs a report with its date rules: dates are ignored where the report has none, and rows are totalled per period when asked. */
+export async function runReport(def: ReportDef, params: ReportParams, ctx: AccessContext): Promise<ReportResult> {
+  const mode = def.dateMode ?? 'none';
+  const p: ReportParams = { projectId: params.projectId, ...(mode === 'range' ? { from: params.from, to: params.to } : mode === 'asOf' ? { to: params.to } : {}), ...(def.groupable && params.groupBy ? { groupBy: params.groupBy } : {}) };
+  const res = await def.run(p, ctx);
+  return p.groupBy && def.groupable && def.groupable !== 'custom' ? groupRows(res, def.groupable, p.groupBy) : res;
+}
+
+export function parseGroupBy(v: unknown): GroupBy | undefined {
+  return typeof v === 'string' && (GROUP_BY as string[]).includes(v) ? (v as GroupBy) : undefined;
 }
 
 export function findReport(key: string) {

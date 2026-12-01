@@ -402,7 +402,7 @@ function MobileBottomNav({ onMore }: { onMore: () => void }) {
   const { can } = useAuth();
   const menu = useVisibleModules();
   // Third button: photo capture for site roles, else the first module of the person's own work.
-  const own = menu.find((m) => !['dashboard', 'projects', 'approvals', 'tasks', 'notifications', 'team'].includes(m.key));
+  const own = menu.find((m) => !['today', 'dashboard', 'projects', 'approvals', 'tasks', 'notifications', 'team'].includes(m.key));
   const item = (to: string, label: string, icon: ReactNode) => (
     <NavLink to={to} end={to === '/'} className={({ isActive }) => cx('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium', isActive ? 'text-navy-800' : 'text-muted')}>
       {icon}

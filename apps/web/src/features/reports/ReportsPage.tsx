@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, Search } from 'lucide-react';
+import { BarChart3, CalendarRange, Search } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
 import { formatDate, formatMoney, formatPct, formatQty } from '../../lib/format';
 import { Button, Card, EmptyState, ErrorState, Field, Input, LoadingBlock, PermissionDenied, StatusBadge, cx } from '../../components/ui';
 import { ExportMenu } from '../../components/data/DataTable';
 import { Page, PageHeader } from '../../components/layout/AppShell';
+import { AS_OF_PRESETS, RANGE_PRESETS, asOfOf, matchingRange, rangeOf } from './periods';
 
 type ColType = 'text' | 'money' | 'qty' | 'pct' | 'date' | 'int' | 'status';
 interface CatalogEntry {
@@ -16,7 +17,10 @@ interface CatalogEntry {
   group: string;
   description: string;
   dateFilter: boolean;
+  dateMode: 'range' | 'asOf' | 'none';
+  groupable: boolean;
 }
+type GroupBy = '' | 'day' | 'week' | 'month';
 interface ReportData {
   key: string;
   title: string;
@@ -25,6 +29,8 @@ interface ReportData {
   rows: Array<Record<string, unknown>>;
   totals?: Record<string, unknown>;
   notes?: string[];
+  period?: string;
+  showBy?: string | null;
 }
 
 export function cell(v: unknown, type: ColType | undefined, currency?: string) {
@@ -57,14 +63,31 @@ export function ReportsPage() {
   const [params, setParams] = useSearchParams();
   const selected = params.get('r');
   const [search, setSearch] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  // The period stays in the address, so it carries over from report to report and a link opens the same view.
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
+  const by = (params.get('by') ?? '') as GroupBy;
+  const setQuery = (next: Record<string, string | null>) =>
+    setParams((prev) => {
+      const n = new URLSearchParams(prev);
+      for (const [k, v] of Object.entries(next)) {
+        if (v) n.set(k, v);
+        else n.delete(k);
+      }
+      return n;
+    });
   const catalog = useQuery({ queryKey: ['p', 'reports', projectId], queryFn: () => api.get<{ reports: CatalogEntry[]; canExport: boolean }>(`/projects/${projectId}/reports`) });
   const def = catalog.data?.reports.find((r) => r.key === selected);
+  const mode = def?.dateMode ?? 'none';
+  const query: Record<string, string> = {
+    ...(mode === 'range' ? { from, to } : mode === 'asOf' ? { to } : {}),
+    ...(def?.groupable && by ? { groupBy: by } : {}),
+  };
+  const badRange = mode === 'range' && !!from && !!to && from > to;
   const report = useQuery({
-    queryKey: ['p', 'report', projectId, selected, def?.dateFilter ? from : '', def?.dateFilter ? to : ''],
-    queryFn: () => api.get<ReportData>(`/projects/${projectId}/reports/${selected}`, def?.dateFilter ? { from, to } : {}),
-    enabled: !!selected && !!def,
+    queryKey: ['p', 'report', projectId, selected, query],
+    queryFn: () => api.get<ReportData>(`/projects/${projectId}/reports/${selected}`, query),
+    enabled: !!selected && !!def && !badRange,
   });
   const groups = useMemo(() => {
     const m = new Map<string, CatalogEntry[]>();
@@ -77,7 +100,7 @@ export function ReportsPage() {
   if (!can('report.view')) return <Page><PermissionDenied /></Page>;
   const cur = project?.currency;
   const exportTo = (format: 'csv' | 'xlsx' | 'pdf') => {
-    window.location.href = api.url(`/projects/${projectId}/reports/${selected}`, { format, ...(def?.dateFilter ? { from, to } : {}) });
+    window.location.href = api.url(`/projects/${projectId}/reports/${selected}`, { format, ...query });
   };
   return (
     <Page>
@@ -100,7 +123,7 @@ export function ReportsPage() {
                 <div key={g} className="mb-2">
                   <p className="px-4 py-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{g}</p>
                   {items.map((r) => (
-                    <button key={r.key} type="button" onClick={() => setParams({ r: r.key })} className={cx('block w-full px-4 py-1.5 text-start text-sm hover:bg-surface-50', selected === r.key && 'bg-brand-50 font-medium text-navy-800')}>
+                    <button key={r.key} type="button" onClick={() => setQuery({ r: r.key })} className={cx('block w-full px-4 py-1.5 text-start text-sm hover:bg-surface-50', selected === r.key && 'bg-brand-50 font-medium text-navy-800')}>
                       {r.title}
                     </button>
                   ))}
@@ -118,20 +141,16 @@ export function ReportsPage() {
               subtitle={def.description}
               actions={
                 <>
-                  <Button size="sm" variant="ghost" className="lg:hidden" onClick={() => setParams({})}>All reports</Button>
+                  <Button size="sm" variant="ghost" className="lg:hidden" onClick={() => setQuery({ r: null })}>All reports</Button>
                   {catalog.data?.canExport && <ExportMenu onExport={exportTo} disabled={!report.data?.rows.length} />}
                 </>
               }
               bodyClassName="p-0"
             >
-              {def.dateFilter && (
-                <div className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3">
-                  <Field label="From"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-                  <Field label="To"><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
-                  {(from || to) && <Button size="sm" variant="ghost" onClick={() => { setFrom(''); setTo(''); }}>Clear</Button>}
-                </div>
-              )}
-              {report.isLoading ? (
+              <PeriodBar mode={mode} groupable={def.groupable} from={from} to={to} by={by} onChange={setQuery} period={report.data?.period} showBy={report.data?.showBy} />
+              {badRange ? (
+                <EmptyState title="Check the dates" description={'"From" must be on or before "To".'} />
+              ) : report.isLoading ? (
                 <div className="p-4"><LoadingBlock rows={6} /></div>
               ) : report.error ? (
                 <ErrorState error={report.error} onRetry={() => report.refetch()} />
@@ -183,3 +202,83 @@ export function ReportsPage() {
   );
 }
 
+
+/** Calendar bar above a report: quick periods, from / to (or "as on") dates, and day / week / month totals. */
+function PeriodBar({ mode, groupable, from, to, by, onChange, period, showBy }: { mode: CatalogEntry['dateMode']; groupable: boolean; from: string; to: string; by: GroupBy; onChange: (q: Record<string, string | null>) => void; period?: string; showBy?: string | null }) {
+  if (mode === 'none') {
+    return (
+      <p className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-xs text-muted">
+        <CalendarRange className="h-4 w-4 shrink-0" />
+        <span>Current position. This report has no date filter.</span>
+      </p>
+    );
+  }
+  const active = mode === 'range' ? matchingRange(from, to) : null;
+  // "As on" a date after today (e.g. kept from "This month") is today.
+  const today = asOfOf('today');
+  const asOf = to && to <= today ? to : '';
+  const chip = (on: boolean) => cx('rounded-full border px-3 py-1 text-xs font-medium transition-colors', on ? 'border-navy-700 bg-navy-700 text-white' : 'border-line bg-white text-ink hover:bg-surface-50');
+  return (
+    <div className="space-y-3 border-b border-line px-4 py-3">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick period">
+        {mode === 'range' ? (
+          <>
+            {RANGE_PRESETS.map((p) => (
+              <button key={p.key} type="button" aria-pressed={active === p.key} className={chip(active === p.key)} onClick={() => onChange(rangeOf(p.key))}>
+                {p.label}
+              </button>
+            ))}
+            <button type="button" aria-pressed={!from && !to} className={chip(!from && !to)} onClick={() => onChange({ from: null, to: null })}>
+              All dates
+            </button>
+          </>
+        ) : (
+          AS_OF_PRESETS.map((p) => {
+            const v = asOfOf(p.key);
+            const on = p.key === 'today' ? !asOf || asOf === v : asOf === v;
+            return (
+              <button key={p.key} type="button" aria-pressed={on} className={chip(on)} onClick={() => onChange({ to: p.key === 'today' ? null : v })}>
+                {p.label}
+              </button>
+            );
+          })
+        )}
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        {mode === 'range' ? (
+          <>
+            <Field label="From"><Input type="date" value={from} onChange={(e) => onChange({ from: e.target.value })} /></Field>
+            <Field label="To"><Input type="date" value={to} onChange={(e) => onChange({ to: e.target.value })} /></Field>
+          </>
+        ) : (
+          <Field label="As on"><Input type="date" value={asOf} max={today} onChange={(e) => onChange({ to: e.target.value })} /></Field>
+        )}
+        {groupable && mode === 'range' && (
+          <Field label="Show by">
+            <div className="inline-flex overflow-hidden rounded-lg border border-line" role="group" aria-label="Show by">
+              {([['', 'Each entry'], ['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']] as const).map(([v, label]) => (
+                <button key={v || 'each'} type="button" aria-pressed={by === v} className={cx('px-3 py-1.5 text-sm', by === v ? 'bg-navy-700 font-medium text-white' : 'bg-white hover:bg-surface-50', v && 'border-s border-line')} onClick={() => onChange({ by: v || null })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Field>
+        )}
+      </div>
+      {period && (
+        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+          <CalendarRange className="h-3.5 w-3.5" />
+          <span>Showing:</span>
+          <b className="text-ink">{period}</b>
+          {showBy && (
+            <>
+              <span>·</span>
+              <span>Show by:</span>
+              <b className="text-ink">{showBy}</b>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
