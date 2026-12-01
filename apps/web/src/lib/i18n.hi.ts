@@ -6,6 +6,9 @@
 import type { Dictionary } from './i18n';
 
 const words: Record<string, string> = {
+  "Another person verifies your measurement": "आपके माप को कोई दूसरा व्यक्ति सत्यापित करेगा",
+  "Blank: the day after the last bill": "खाली छोड़ें: पिछले बिल के अगले दिन से",
+  "Choose a payee, or type a name in the next box": "प्राप्तकर्ता चुनें, या अगले बॉक्स में नाम लिखें",
   // Bulk actions on ticked documents
   "Each document is checked on its own: approval limits, your own submissions and purchase match checks still apply. Anything that needs its own reason is left for its page.": "हर दस्तावेज़ अलग से जाँचा जाता है: मंज़ूरी सीमा, आपके अपने जमा किए दस्तावेज़ और खरीद मिलान जाँच लागू रहती हैं। जिसे अपना अलग कारण चाहिए, वह उसके पेज के लिए छोड़ दिया जाता है।",
   "Not done:": "नहीं हुए:",
@@ -3735,6 +3738,7 @@ const lakh = (s: string) => s.replace(/\blakh\b/g, 'लाख').replace(/\bcrore
 const VERB: Record<string, string> = { approved: 'मंज़ूर', submitted: 'जमा हुआ', created: 'बना', updated: 'अपडेट हुआ', 'submitted for approval': 'मंज़ूरी के लिए जमा हुआ' };
 
 const patterns: Dictionary['patterns'] = [
+  [/^There is already (an|a) (.+) with this (.+)\.$/, (m, w) => `इस ${w(m[3])} के साथ एक ${w(m[2])} पहले से मौजूद है।`],
   [/^(Approve|Return for correction|Reject): (\d+) selected$/, (m, w) => `${w(m[1])}: ${m[2]} चुने गए`],
   [/^Summary: (\d+) selected$/, (m) => `सारांश: ${m[1]} चुने गए`],
   [/^One task for each document \((\d+)\)$/, (m) => `हर दस्तावेज़ के लिए एक कार्य (${m[1]})`],

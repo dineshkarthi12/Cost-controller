@@ -36,7 +36,7 @@ export const expenses: ResourceDef = {
     { name: 'date', label: 'Date', type: 'date', required: true, list: true, sortable: true, filter: true },
     { name: 'category', label: 'Category', type: 'select', options: EXPENSE_CATEGORIES, required: true, list: true, filter: true },
     { name: 'costCodeId', label: 'Cost code', type: 'ref', ref: 'costCodes', required: true, list: true, filter: true },
-    { name: 'payeeId', label: 'Payee (party)', type: 'ref', ref: 'parties' },
+    { name: 'payeeId', label: 'Payee (party)', type: 'ref', ref: 'parties', help: 'Choose a payee, or type a name in the next box' },
     { name: 'payeeName', label: 'Payee name (if not a party)', type: 'text', list: true },
     { name: 'description', label: 'Description', type: 'textarea', required: true, span: 3, list: true },
     { name: 'quantity', label: 'Quantity', type: 'decimal', min: 0, section: 'Amount' },

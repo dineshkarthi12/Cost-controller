@@ -45,7 +45,8 @@ function fieldSchema(f: FieldDef): z.ZodTypeAny {
       s = dateString;
       break;
     case 'select':
-      s = z.enum(f.options as [string, ...string[]]);
+      // Nothing chosen (or a value no longer offered) reads like any other missing field, not a list of codes.
+      s = z.enum(f.options as [string, ...string[]], { message: `${f.label} is required` });
       break;
     case 'boolean':
       s = z.boolean();

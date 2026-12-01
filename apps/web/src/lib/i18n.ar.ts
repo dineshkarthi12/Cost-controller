@@ -5,6 +5,9 @@
 import type { Dictionary } from './i18n';
 
 const words: Record<string, string> = {
+  "Another person verifies your measurement": "يتحقق شخص آخر من قياسك",
+  "Blank: the day after the last bill": "فارغ: من اليوم التالي لآخر مستخلص",
+  "Choose a payee, or type a name in the next box": "اختر المستفيد، أو اكتب اسمًا في الحقل التالي",
   // Bulk actions on ticked documents
   "Each document is checked on its own: approval limits, your own submissions and purchase match checks still apply. Anything that needs its own reason is left for its page.": "يُتحقق من كل مستند على حدة: حدود الاعتماد، وطلباتك أنت، وفحص مطابقة المشتريات تظل سارية. ما يحتاج سببًا خاصًا يُترك لصفحته.",
   "Not done:": "لم يُنفَّذ:",
@@ -3679,6 +3682,7 @@ const words: Record<string, string> = {
 };
 
 const patterns: Dictionary['patterns'] = [
+  [/^There is already (an|a) (.+) with this (.+)\.$/, (m, w) => `يوجد بالفعل ${w(m[2])} بهذا ${w(m[3])}.`],
   [/^(Approve|Return for correction|Reject): (\d+) selected$/, (m, w) => `${w(m[1])}: ${m[2]} محدد`],
   [/^Summary: (\d+) selected$/, (m) => `ملخص: ${m[1]} محدد`],
   [/^One task for each document \((\d+)\)$/, (m) => `مهمة لكل مستند (${m[1]})`],

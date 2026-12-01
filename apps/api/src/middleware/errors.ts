@@ -4,6 +4,7 @@ import { MulterError } from 'multer';
 import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import { databaseSource } from '../lib/dbUrl.js';
+import { RESOURCES, lowerLabel } from '@toprock/shared';
 
 /** Standard error envelope: { error: { code, message, details? } }. Never leaks internals. */
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
@@ -21,8 +22,8 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   }
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === 'P2002') {
-      const target = (err.meta?.target as string[] | undefined)?.join(', ');
-      return res.status(409).json({ error: { code: 'DUPLICATE', message: `A record with the same ${target ?? 'unique value'} already exists`, details: { target } } });
+      const fields = (err.meta?.target as string[] | undefined) ?? [];
+      return res.status(409).json({ error: { code: 'DUPLICATE', message: duplicateMessage(err.meta?.modelName as string | undefined, fields), details: { target: fields.join(', ') } } });
     }
     if (err.code === 'P2003') return res.status(409).json({ error: { code: 'REFERENCE', message: 'This record is referenced by other records or references a missing record' } });
     if (err.code === 'P2025') return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Record not found' } });
@@ -48,4 +49,19 @@ export function databaseProblem(err: unknown): { code: string; message: string }
     return { code: 'DATABASE_NOT_MIGRATED', message: 'The database has not been set up yet. Redeploy the project (Deployments → ⋯ → Redeploy) so the tables are created.' };
   }
   return null;
+}
+
+/** "There is already an equipment log for this equipment and date." — in the words of the form, not column names. */
+export function duplicateMessage(modelName: string | undefined, fields: string[]) {
+  const model = modelName ? modelName[0].toLowerCase() + modelName.slice(1) : '';
+  const def = Object.values(RESOURCES).find((d) => d.model === model);
+  const words = fields
+    .filter((f) => f !== 'projectId' && f !== 'orgId')
+    .map((f) => {
+      const label = def?.fields.find((x) => x.name === f)?.label;
+      return lowerLabel(label ?? f.replace(/Id$/, '').replace(/([a-z])([A-Z])/g, '$1 $2'));
+    });
+  const what = def ? lowerLabel(def.label) : 'record';
+  const article = /^[aeiou]/i.test(what) ? 'an' : 'a';
+  return words.length ? `There is already ${article} ${what} with this ${words.join(' and ')}.` : `This ${what} already exists.`;
 }

@@ -5,6 +5,9 @@
 import type { Dictionary } from './i18n';
 
 const T: Record<string, string> = {
+  "Another person verifies your measurement": "உங்கள் அளவீட்டை வேறொருவர் சரிபார்ப்பார்",
+  "Blank: the day after the last bill": "காலியாக விட்டால்: கடைசி பில்லுக்கு அடுத்த நாள்",
+  "Choose a payee, or type a name in the next box": "பெறுநரைத் தேர்ந்தெடுங்கள், அல்லது அடுத்த பெட்டியில் பெயரை எழுதுங்கள்",
   // Bulk actions on ticked documents
   "Each document is checked on its own: approval limits, your own submissions and purchase match checks still apply. Anything that needs its own reason is left for its page.": "ஒவ்வொரு ஆவணமும் தனித்தனியாகச் சரிபார்க்கப்படும்: ஒப்புதல் வரம்பு, உங்கள் சொந்தச் சமர்ப்பிப்புகள், கொள்முதல் பொருத்தச் சரிபார்ப்பு எல்லாம் பொருந்தும். தனிக் காரணம் தேவைப்படுவது அதன் பக்கத்துக்கே விடப்படும்.",
   "Not done:": "செய்யப்படாதவை:",
@@ -3714,6 +3717,7 @@ const T: Record<string, string> = {
 };
 
 const patterns: Dictionary['patterns'] = [
+  [/^There is already (an|a) (.+) with this (.+)\.$/, (m, w) => `இந்த ${w(m[3])} உடன் ஏற்கெனவே ஒரு ${w(m[2])} உள்ளது.`],
   [/^(Approve|Return for correction|Reject): (\d+) selected$/, (m, w) => `${w(m[1])}: ${m[2]} தேர்ந்தெடுக்கப்பட்டது`],
   [/^Summary: (\d+) selected$/, (m) => `சுருக்கம்: ${m[1]} தேர்ந்தெடுக்கப்பட்டது`],
   [/^One task for each document \((\d+)\)$/, (m) => `ஒவ்வொரு ஆவணத்துக்கும் ஒரு பணி (${m[1]})`],

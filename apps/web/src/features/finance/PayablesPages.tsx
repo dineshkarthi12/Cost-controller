@@ -229,7 +229,8 @@ export function PaymentNewPage() {
   const { can, project } = useAuth();
   // Opened from a certified bill ("Record payment"): payee and that bill come pre-filled.
   const [params] = useSearchParams();
-  const [f, setF] = useState({ direction: params.get('direction') === 'IN' ? 'IN' : 'OUT', partyId: params.get('party') || (null as string | null), date: todayIso(), method: 'BANK_TRANSFER', reference: '', remarks: '' });
+  // A receipt is from the project's client unless another is chosen.
+  const [f, setF] = useState({ direction: params.get('direction') === 'IN' ? 'IN' : 'OUT', partyId: params.get('party') || (params.get('direction') === 'IN' ? project?.clientId ?? null : null), date: todayIso(), method: 'BANK_TRANSFER', reference: '', remarks: '' });
   const [alloc, setAlloc] = useState<Record<string, string>>({});
   const [prefilled, setPrefilled] = useState(false);
   const [retention, setRetention] = useState<Record<string, boolean>>({});
@@ -269,7 +270,7 @@ export function PaymentNewPage() {
       <Card>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Direction" required>
-            <Select options={[{ value: 'OUT', label: 'Payment to supplier / contractor' }, { value: 'IN', label: 'Receipt from client' }]} value={f.direction} onChange={(e) => { setF({ ...f, direction: e.target.value, partyId: null }); setAlloc({}); }} />
+            <Select options={[{ value: 'OUT', label: 'Payment to supplier / contractor' }, { value: 'IN', label: 'Receipt from client' }]} value={f.direction} onChange={(e) => { setF({ ...f, direction: e.target.value, partyId: e.target.value === 'IN' ? project?.clientId ?? null : null }); setAlloc({}); }} />
           </Field>
           <Field label={f.direction === 'IN' ? 'Client' : 'Payee'} required>
             <RefSelect source={f.direction === 'IN' ? 'clients' : 'parties'} value={f.partyId} onChange={(v) => { setF({ ...f, partyId: v }); setAlloc({}); }} />

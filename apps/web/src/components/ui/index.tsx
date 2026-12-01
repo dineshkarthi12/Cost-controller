@@ -62,7 +62,8 @@ export function IconButton({ label, className, children, ...rest }: ButtonHTMLAt
  * The label id of the surrounding <Field> when the field has no htmlFor: its controls name themselves after it
  * (aria-labelledby), so every input, select and text area is announced with its label.
  */
-const FieldLabelContext = createContext<string | null>(null);
+/** Id of the label of the Field a control sits in (when the Field has no htmlFor), so custom controls can name themselves by it. */
+export const FieldLabelContext = createContext<string | null>(null);
 function useFieldName<T extends { id?: string; 'aria-label'?: string; 'aria-labelledby'?: string }>(props: T): T {
   const labelId = useContext(FieldLabelContext);
   return labelId && !props.id && !props['aria-label'] && !props['aria-labelledby'] ? { ...props, 'aria-labelledby': labelId } : props;

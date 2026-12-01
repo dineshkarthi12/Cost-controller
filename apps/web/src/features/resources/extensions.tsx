@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, ClipboardCheck, FileDown, FileUp, Handshake, PackageCheck, Receipt, Scale, ShieldCheck, ShoppingCart, Upload, Users, XCircle } from 'lucide-react';
 import { blockingHoldPoint, checklistSummary, humanize, TASK_STATUS_LABEL, type ChecklistItem, type ChecklistResult } from '@toprock/shared';
 import { api } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { tr } from '../../lib/i18n';
 import { formatDate, formatDateTime, formatMoney, formatQty, todayIso } from '../../lib/format';
 import { Badge, Button, ConfirmDialog, DescriptionList, Dialog, Field, Input, StatusBadge, Textarea, LoadingBlock, cx } from '../../components/ui';
 import { RefSelect } from '../../components/forms/RefSelect';
@@ -388,6 +390,9 @@ function InvoiceMatch({ record }: { record: Rec }) {
 
 function MeasurementActions({ ctx }: { ctx: ExtensionContext }) {
   const r = ctx.record;
+  const { me } = useAuth();
+  // Separation of duties: whoever recorded or submitted it cannot verify it (the server refuses too).
+  const ownWork = !!me && (r.createdById === me.user.id || r.submittedById === me.user.id);
   const [verify, setVerify] = useState(false);
   const [ret, setRet] = useState(false);
   const [vq, setVq] = useState(String(r.submittedQty ?? ''));
@@ -405,7 +410,8 @@ function MeasurementActions({ ctx }: { ctx: ExtensionContext }) {
           Submit for verification
         </Button>
       )}
-      {s === 'SUBMITTED' && ctx.can('measurement.approve') && (
+      {s === 'SUBMITTED' && ctx.can('measurement.approve') && ownWork && <span className="self-center text-sm text-muted">{tr('Another person verifies your measurement')}</span>}
+      {s === 'SUBMITTED' && ctx.can('measurement.approve') && !ownWork && (
         <>
           <Button variant="success" icon={<ClipboardCheck className="h-4 w-4" />} onClick={() => setVerify(true)}>
             Verify

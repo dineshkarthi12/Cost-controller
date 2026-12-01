@@ -115,6 +115,25 @@ Found and fixed in that pass:
 5. Tamil covered only menus and a few forms (about 500 texts); every screen text is now translated (3,500+), and dates use Tamil month names.
 6. Required-field stars were read out by screen readers as part of the field name ("Date star").
 
+**Role-by-role end-to-end walk-through (1 Dec 2026)** on a fresh demo database. A crawler signed in as all 16 demo users (21 runs with the phone runs, about 1,100 page visits with every tab), then each business process was driven through the screens by the role that does it:
+- Material request (site engineer) → PM approval from the bar → PR with budget check (procurement) → RFQ to three suppliers, quotations, award of the lowest → PO through procurement manager, QS validation and director → GRN (storekeeper, verified by a site engineer) → stock → issue to the work → supplier invoice with three-way match → payment from the invoice list (finance) → cost ledger showing commitment → accrual → actual of ₹77,000.
+- Tender (estimator) → BOQ items → estimate v1 → approval by estimation head and director → submitted → won (estimation head) → converted to a project by the director with its budget (₹60.37 L, 9.1 % margin).
+- Measurement (site engineer) → QS verification → certification → RA bill → PM and cost-control certification → payment pre-filled from the bill → bill marked paid; client bill approval and client certification; client receipt; variation with a quantity line through approval.
+- Expense, inspection, NCR, safety observation, toolbox talk, task, risk, claim, RFI, transmittal, document, equipment log (approved by another site engineer), site diary on a phone, budget transfer through approval, month-end checklist and close, reports with periods and exports, Daily Send PDF, inviting a user, company settings, the platform console, the auditor's read-only access, Tamil on a phone.
+
+Found and fixed in that walk-through (regressions in `qa-regressions.test.ts`):
+1. Creating a risk, claim, NCR or toolbox talk (and saving any form where an optional number with a default, such as cost exposure or fuel litres, was left empty) failed with a server error. Such fields now take their default.
+2. A person who submitted a document saw "Waiting for your approval" and an Approve button on it, which then failed; the bar now offers only Withdraw.
+3. In forms with lines, every line's fields shared one id: clicking a label on line 2 moved to line 1, and screen readers could not name line 2's fields.
+4. A required list with nothing chosen looked as if its first option were chosen, and saving said "Invalid option: expected one of …"; it now shows "Select…" and "Origin is required".
+5. Lookups inside dialogs (subcontract, assign to…) were read out as "Select…" without their label.
+6. A bill left without a start date was saved as a one-day period; it now runs from the day after the previous bill.
+7. A site engineer saw Verify on a measurement they recorded (refused by the server); they now see that another person verifies it.
+8. Task pages offered a Photo evidence tab to roles without access to site photos, whose list then failed.
+9. A client receipt started with no client chosen; it now starts with the project's client.
+10. Duplicates were reported in column names ("same equipmentId, date"); now "There is already an equipment log with this equipment and date."
+11. Currency showed as "Inr"; "Invoice lines line 1" read twice; the expense payee rule is now explained on the form.
+
 Defects found by these tests and fixed during this phase:
 1. Cost was double-counted when an invoice was approved before the goods receipt.
 2. Site engineers could create purchase orders; MR rights are now a separate `requisition` permission.

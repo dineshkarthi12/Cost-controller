@@ -586,7 +586,8 @@ export function ResourceDetail({ resourceKey, basePath, breadcrumbs }: { resourc
     ...(ext?.panels?.(ctx) ?? []).map((p) => ({ value: p.value, label: p.label })),
     ...(def.workflow ? [{ value: 'approvals', label: 'Approvals' }] : []),
     ...(def.projectScoped ? [{ value: 'comments', label: 'Comments' }, ...(ATTACHABLE_MODELS.includes(def.model) ? [{ value: 'attachments', label: 'Attachments' }] : [])] : []),
-    ...(['measurement', 'manpowerReport', 'siteDiary', 'grn', 'inspection', 'ncr', 'safetyIncident', 'equipmentLog', 'task', 'expense'].includes(def.model) ? [{ value: 'evidence', label: 'Photo evidence' }] : []),
+    // Only for people who may see site photos (the tab would otherwise fail to load them).
+    ...(['measurement', 'manpowerReport', 'siteDiary', 'grn', 'inspection', 'ncr', 'safetyIncident', 'equipmentLog', 'task', 'expense'].includes(def.model) && can('evidence.view') ? [{ value: 'evidence', label: 'Photo evidence' }] : []),
     { value: 'history', label: 'History' },
   ];
 

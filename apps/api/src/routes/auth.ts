@@ -195,7 +195,7 @@ authRouter.get('/me', requireAuth, async (req, res) => {
     prisma.organisation.findUniqueOrThrow({ where: { id: ctx.orgId }, select: { id: true, name: true, code: true, baseCurrency: true, isDemo: true, plan: true, trialEndsAt: true, billingCycle: true, subscriptionStatus: true, currentPeriodEnd: true, logo: { select: { updatedAt: true } } } }),
     accessibleProjectIds(prisma, ctx),
   ]);
-  const projects = await prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true, status: true, currency: true, isDemo: true, location: true }, orderBy: { name: 'asc' } });
+  const projects = await prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true, status: true, currency: true, isDemo: true, location: true, clientId: true }, orderBy: { name: 'asc' } });
   // Project to open when the browser has none remembered: where this person last worked (last 90 days),
   // else the first active project, else the first one.
   const lastUsed = projectIds.length

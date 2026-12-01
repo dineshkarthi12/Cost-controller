@@ -11,6 +11,7 @@ export interface MeProject {
   currency: string;
   isDemo: boolean;
   location: string | null;
+  clientId?: string | null;
 }
 
 export interface Me {

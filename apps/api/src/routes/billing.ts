@@ -4,7 +4,7 @@ import { D, formatMoney, humanize, money, sum, zDate, zDecimal } from '@toprock/
 import { prisma, transaction } from '../lib/prisma.js';
 import { pageParams, param, parseBody } from '../lib/http.js';
 import { businessRule, conflict, notFound, validationError } from '../lib/errors.js';
-import { isoDate, toDateOnly } from '../lib/dates.js';
+import { addDays, isoDate, toDateOnly } from '../lib/dates.js';
 import { ctxOf } from '../middleware/auth.js';
 import { assertCan, assertProjectAccess, can } from '../services/access.js';
 import { audit } from '../services/audit.js';
@@ -37,11 +37,21 @@ billingRouter.get('/contractor-bills', async (req, res) => {
   res.json({ items, total, page, pageSize });
 });
 
+/** A bill left without a start date runs from the day after the previous bill, else from the start of the work. */
+function defaultPeriodFrom(prevTo: Date | null | undefined, start: Date | null, periodTo: string) {
+  const from = prevTo ? addDays(prevTo, 1) : start;
+  const to = toDateOnly(periodTo)!;
+  return isoDate(from && from <= to ? from : to)!;
+}
+
 billingRouter.post('/contractor-bills', async (req, res) => {
   const ctx = ctxOf(req);
   const projectId = param(req, 'projectId');
   assertCan(ctx, 'subbill.manage', projectId);
-  const data = parseBody(z.object({ subcontractId: z.string(), periodFrom: zDate, periodTo: zDate, otherDeductions: zDecimal(2).optional(), deductionNotes: z.string().max(1000).optional(), contractorInvoiceNo: z.string().max(100).optional() }), req.body);
+  const body = parseBody(z.object({ subcontractId: z.string(), periodFrom: zDate.optional(), periodTo: zDate, otherDeductions: zDecimal(2).optional(), deductionNotes: z.string().max(1000).optional(), contractorInvoiceNo: z.string().max(100).optional() }), req.body);
+  const prev = await prisma.contractorBill.findFirst({ where: { projectId, subcontractId: body.subcontractId, status: { notIn: ['REJECTED', 'CANCELLED'] } }, orderBy: { billSeq: 'desc' }, select: { periodTo: true } });
+  const sub = await prisma.subcontract.findFirst({ where: { id: body.subcontractId, projectId }, select: { startDate: true } });
+  const data = { ...body, periodFrom: body.periodFrom ?? defaultPeriodFrom(prev?.periodTo, sub?.startDate ?? null, body.periodTo) };
   if (toDateOnly(data.periodTo)! < toDateOnly(data.periodFrom)!) throw validationError('Period end must be after start');
   const bill = await transaction((tx) => createContractorBill(tx, ctx, projectId, data));
   res.status(201).json(bill);
@@ -202,7 +212,11 @@ billingRouter.post('/client-bills', async (req, res) => {
   const ctx = ctxOf(req);
   const projectId = param(req, 'projectId');
   assertCan(ctx, 'clientbill.manage', projectId);
-  const data = parseBody(z.object({ periodFrom: zDate, periodTo: zDate, type: z.enum(['RA', 'MILESTONE', 'FINAL']).default('RA'), milestoneId: z.string().optional(), otherDeductions: zDecimal(2).optional() }), req.body);
+  const body = parseBody(z.object({ periodFrom: zDate.optional(), periodTo: zDate, type: z.enum(['RA', 'MILESTONE', 'FINAL']).default('RA'), milestoneId: z.string().optional(), otherDeductions: zDecimal(2).optional() }), req.body);
+  const prev = await prisma.clientBill.findFirst({ where: { projectId, status: { notIn: ['REJECTED', 'CANCELLED'] } }, orderBy: { billSeq: 'desc' }, select: { periodTo: true } });
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { startDate: true } });
+  const data = { ...body, periodFrom: body.periodFrom ?? defaultPeriodFrom(prev?.periodTo, project?.startDate ?? null, body.periodTo) };
+  if (toDateOnly(data.periodTo)! < toDateOnly(data.periodFrom)!) throw validationError('Period end must be after start');
   const bill = await transaction((tx) => createClientBill(tx, ctx, projectId, data));
   res.status(201).json(bill);
 });

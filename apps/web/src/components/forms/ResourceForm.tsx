@@ -59,8 +59,8 @@ export function defaultValues(def: ResourceDef, record?: Record<string, unknown>
 
 const AUTOFILL_ALIASES: Record<string, string[]> = { standardRate: ['estimatedRate', 'rate'], unitRate: ['rate'], unit: ['unit'], description: ['description'], costCodeId: ['costCodeId'], taxRate: ['taxRate'] };
 
-export function FieldInput({ f, value, onChange, error, label, refParams, onRefPicked, disabled, suggestionItems }: { f: FieldDef; value: unknown; onChange: (v: unknown) => void; error?: string; label?: string | null; refParams?: Record<string, string | undefined>; onRefPicked?: (o?: RefOption) => void; disabled?: boolean; suggestionItems?: Suggestion[] }) {
-  const id = `f-${f.name}`;
+export function FieldInput({ f, value, onChange, error, label, refParams, onRefPicked, disabled, suggestionItems, id: idProp }: { f: FieldDef; value: unknown; onChange: (v: unknown) => void; error?: string; label?: string | null; refParams?: Record<string, string | undefined>; onRefPicked?: (o?: RefOption) => void; disabled?: boolean; suggestionItems?: Suggestion[]; /** Unique id when the same field repeats (lines). */ id?: string }) {
+  const id = idProp ?? `f-${f.name}`;
   const common = { id, disabled, invalid: !!error };
   switch (f.type) {
     case 'textarea':
@@ -81,7 +81,8 @@ export function FieldInput({ f, value, onChange, error, label, refParams, onRefP
     case 'datetime':
       return <Input {...common} type="date" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'select':
-      return <Select {...common} options={f.options ?? []} placeholder={f.required ? undefined : '—'} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
+      // A required list with nothing chosen yet shows "Select…" rather than looking as if its first option were chosen.
+      return <Select {...common} options={f.options ?? []} placeholder={f.required ? (value ? undefined : 'Select…') : '—'} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'boolean':
       return <Checkbox id={id} disabled={disabled} label={f.label} checked={!!value} onChange={(e) => onChange(e.target.checked)} />;
     case 'ref':
@@ -265,7 +266,7 @@ function LinesEditor({ f, form, errors, disabled, refParams, resourceKey }: { f:
           <div key={item.id} className={cx('rounded-lg border p-3', problems.length ? 'border-amber-300 bg-amber-50/60' : 'border-line bg-slate-50/60')}>
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-semibold text-muted">
-                {tr(`${f.label} line ${idx + 1}`)}
+                {tr(`${f.label.replace(/ lines$/i, '')} line ${idx + 1}`)}
                 {row._row !== undefined && <span className="ms-1 font-normal">(Excel row {String(row._row)})</span>}
                 {preview && <span className="ms-2 font-normal text-ink">≈ {preview}</span>}
                 {problems.length > 0 && <span className="ms-2 font-normal text-amber-800">{problems.join(' · ')}</span>}
@@ -288,11 +289,12 @@ function LinesEditor({ f, form, errors, disabled, refParams, resourceKey }: { f:
                     render={({ field }) =>
                       lf.type === 'boolean' ? (
                         <div className="flex items-end pb-2">
-                          <FieldInput f={lf} value={field.value} onChange={field.onChange} disabled={disabled} />
+                          <FieldInput id={`f-${f.name}-${idx}-${lf.name}`} f={lf} value={field.value} onChange={field.onChange} disabled={disabled} />
                         </div>
                       ) : (
-                        <Field label={lf.label} htmlFor={`f-${lf.name}`} required={lf.required} error={err} className={cx(lf.type === 'textarea' && 'sm:col-span-2')}>
+                        <Field label={lf.label} htmlFor={`f-${f.name}-${idx}-${lf.name}`} required={lf.required} error={err} className={cx(lf.type === 'textarea' && 'sm:col-span-2')}>
                           <FieldInput
+                            id={`f-${f.name}-${idx}-${lf.name}`}
                             f={lf}
                             value={field.value}
                             onChange={field.onChange}
@@ -331,7 +333,7 @@ function LinesEditor({ f, form, errors, disabled, refParams, resourceKey }: { f:
       {!disabled && (
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => append(toUiRow(f.lines ?? [], {}) as never)}>
-            {`Add ${lowerLabel(f.label)} line`}
+            {`Add ${lowerLabel(f.label.replace(/ lines$/i, ''))} line`}
           </Button>
           {resourceKey && (
             <ExcelLines

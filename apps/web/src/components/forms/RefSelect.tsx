@@ -1,11 +1,11 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronDown, Loader2, X } from 'lucide-react';
 import type { RefSource } from '@toprock/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { cx } from '../ui';
+import { cx, FieldLabelContext } from '../ui';
 import { tr } from '../../lib/i18n';
 
 export interface RefOption {
@@ -40,6 +40,9 @@ function lookupPath(source: RefSource, projectId: string | null) {
 
 /** Accessible async combobox for reference fields (cost codes, suppliers, materials…). */
 export function RefSelect({ source, value, onChange, label, initialLabel, placeholder = 'Select…', disabled, invalid, params, id }: { source: RefSource; value: string | null | undefined; onChange: (value: string | null, option?: RefOption) => void; label?: string; initialLabel?: string | null; placeholder?: string; disabled?: boolean; invalid?: boolean; params?: Record<string, string | undefined>; id?: string }) {
+  // Named by the Field it sits in ("Subcontract: Select…") when no label is passed.
+  const fieldLabelId = useContext(FieldLabelContext);
+  const valueId = useId();
   const { projectId } = useAuth();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -83,11 +86,12 @@ export function RefSelect({ source, value, onChange, label, initialLabel, placeh
           id={id}
           disabled={disabled}
           aria-label={label}
+          aria-labelledby={!label && fieldLabelId ? `${fieldLabelId} ${valueId}` : undefined}
           aria-haspopup="listbox"
           aria-expanded={open}
           className={cx('input flex items-center justify-between gap-2 text-start', !value && 'text-slate-500', invalid && 'border-red-400')}
         >
-          <span className="truncate">{value ? display : tr(placeholder)}</span>
+          <span id={valueId} className="truncate">{value ? display : tr(placeholder)}</span>
           <span className="flex items-center gap-1">
             {value && !disabled && (
               <span

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Router, type Request } from 'express';
 import { RESOURCES, buildResourceSchemas, lowerLabel, DEFAULT_EDITABLE, type FieldDef, type ResourceDef } from '@toprock/shared';
-import { prisma, transaction, type Db, type Tx } from '../lib/prisma.js';
+import { Prisma, prisma, transaction, type Db, type Tx } from '../lib/prisma.js';
 import { conflict, forbidden, notFound, validationError } from '../lib/errors.js';
 import { toDateOnly } from '../lib/dates.js';
 import { ctxOf } from '../middleware/auth.js';
@@ -164,6 +164,28 @@ export async function getResource(ctx: AccessContext, def: ResourceDef, scope: S
   return rec;
 }
 
+/** Columns that cannot be null, and list relations (lines) with their model, per model — from the Prisma schema. */
+const NOT_NULL = new Map<string, { scalars: Set<string>; lines: Map<string, string> }>();
+const lowerFirst = (n: string) => n[0].toLowerCase() + n.slice(1);
+for (const m of Prisma.dmmf.datamodel.models) {
+  NOT_NULL.set(lowerFirst(m.name), {
+    scalars: new Set(m.fields.filter((f) => f.kind !== 'object' && f.isRequired).map((f) => f.name)),
+    lines: new Map(m.fields.filter((f) => f.kind === 'object' && f.isList).map((f) => [f.name, lowerFirst(f.type)])),
+  });
+}
+/**
+ * An optional field left empty arrives as null. Where the column cannot be null (it has a default, such as a
+ * risk's cost exposure or a log's fuel litres), leave it out: a new record takes the default, an edit keeps the value.
+ */
+export function dropNullsOnNotNull(model: string, data: Record<string, any>) {
+  const m = NOT_NULL.get(model);
+  if (!m) return;
+  for (const [k, v] of Object.entries(data)) {
+    if (v === null && m.scalars.has(k)) delete data[k];
+    else if (Array.isArray(v) && m.lines.has(k)) for (const row of v) if (row && typeof row === 'object') dropNullsOnNotNull(m.lines.get(k)!, row);
+  }
+}
+
 function nestedLines(def: ResourceDef, data: Record<string, any>, mode: 'create' | 'update') {
   for (const f of def.fields.filter((x) => x.type === 'lines')) {
     if (!Array.isArray(data[f.name])) continue;
@@ -195,6 +217,7 @@ export async function createResource(ctx: AccessContext, def: ResourceDef, scope
     }
     if (def.creatorField) data[def.creatorField] = ctx.user.id;
     Object.assign(data, scopeWhere(def, scope));
+    dropNullsOnNotNull(def.model, data);
     nestedLines(def, data, 'create');
     const rec = await delegate(t, def.model).create({ data });
     await hooksFor(def.key).afterSave?.(t, ctx, scope, rec, null);
@@ -227,6 +250,7 @@ export async function updateResource(ctx: AccessContext, def: ResourceDef, scope
     }
     await validateRefs(t, scope, def.fields, data);
     await hooksFor(def.key).prepare?.(t, ctx, scope, data, existing);
+    dropNullsOnNotNull(def.model, data);
     nestedLines(def, data, 'update');
     const rec = await delegate(t, def.model).update({ where: { id }, data });
     await hooksFor(def.key).afterSave?.(t, ctx, scope, rec, existing);

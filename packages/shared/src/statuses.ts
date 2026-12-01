@@ -98,6 +98,6 @@ export function humanize(v: string | null | undefined): string {
   return v
     .toLowerCase()
     .split('_')
-    .map((w) => (w.length <= 3 && ['mr', 'pr', 'po', 'grn', 'mir', 'ncr', 'rfi', 'boq', 'ra', 'vo', 'eot', 'wir', 'mpr', 'dpr', 'jmr', 'mb', 'itp', 'lti'].includes(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .map((w) => (w.length <= 3 && ['mr', 'pr', 'po', 'grn', 'mir', 'ncr', 'rfi', 'boq', 'ra', 'vo', 'eot', 'wir', 'mpr', 'dpr', 'jmr', 'mb', 'itp', 'lti', 'inr', 'usd', 'eur', 'gbp', 'aed', 'gst', 'tds', 'pdf', 'ipc'].includes(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
     .join(' ');
 }

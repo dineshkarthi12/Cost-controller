@@ -64,7 +64,7 @@ function NewBillDialog({ open, onOpenChange, subcontractId }: { open: boolean; o
   const [f, setF] = useState({ subcontractId: subcontractId ?? null, periodFrom: '', periodTo: todayIso(), contractorInvoiceNo: '', otherDeductions: '', deductionNotes: '' });
   useEffect(() => setF((x) => ({ ...x, subcontractId: subcontractId ?? x.subcontractId })), [subcontractId]);
   const m = useMutation({
-    mutationFn: () => api.post<ContractorBill>(`/projects/${projectId}/billing/contractor-bills`, { ...f, periodFrom: f.periodFrom || f.periodTo, otherDeductions: f.otherDeductions || undefined, deductionNotes: f.deductionNotes || undefined, contractorInvoiceNo: f.contractorInvoiceNo || undefined }),
+    mutationFn: () => api.post<ContractorBill>(`/projects/${projectId}/billing/contractor-bills`, { ...f, periodFrom: f.periodFrom || undefined, otherDeductions: f.otherDeductions || undefined, deductionNotes: f.deductionNotes || undefined, contractorInvoiceNo: f.contractorInvoiceNo || undefined }),
     onSuccess: (b) => { toast.success(`RA bill ${b.number} prepared`); navigate(`/subcontractor-bills/${b.id}`); },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -72,7 +72,7 @@ function NewBillDialog({ open, onOpenChange, subcontractId }: { open: boolean; o
     <Dialog open={open} onOpenChange={onOpenChange} title="Prepare RA bill" description="Quantities come only from certified measurements not yet billed. Previous bills, retention, advance recovery and tax are calculated by the system." footer={<Button loading={m.isPending} disabled={!f.subcontractId} onClick={() => m.mutate()}>Prepare bill</Button>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Subcontract" required className="sm:col-span-2"><RefSelect source="subcontracts" value={f.subcontractId} onChange={(v) => setF({ ...f, subcontractId: v })} /></Field>
-        <Field label="Period from"><Input type="date" value={f.periodFrom} onChange={(e) => setF({ ...f, periodFrom: e.target.value })} /></Field>
+        <Field label="Period from" help="Blank: the day after the last bill"><Input type="date" value={f.periodFrom} onChange={(e) => setF({ ...f, periodFrom: e.target.value })} /></Field>
         <Field label="Period to" required help="Certified measurements up to this date are included"><Input type="date" value={f.periodTo} onChange={(e) => setF({ ...f, periodTo: e.target.value })} /></Field>
         <Field label="Contractor invoice no."><Input value={f.contractorInvoiceNo} onChange={(e) => setF({ ...f, contractorInvoiceNo: e.target.value })} /></Field>
         <Field label="Other deductions"><Input inputMode="decimal" value={f.otherDeductions} onChange={(e) => setF({ ...f, otherDeductions: e.target.value })} /></Field>
@@ -380,7 +380,7 @@ export function ClientBillingPage() {
   const [f, setF] = useState({ periodFrom: '', periodTo: todayIso(), type: 'RA', milestoneId: null as string | null });
   const bills = useQuery({ queryKey: ['p', 'client-bills', projectId], queryFn: () => api.get<Paged<ClientBill>>(`/projects/${projectId}/billing/client-bills`) });
   const aging = useQuery({ queryKey: ['p', 'ar-aging', projectId], queryFn: () => api.get<Aging>(`/projects/${projectId}/billing/receivables-aging`) });
-  const create = useMutation({ mutationFn: () => api.post<ClientBill>(`/projects/${projectId}/billing/client-bills`, { ...f, periodFrom: f.periodFrom || f.periodTo, milestoneId: f.milestoneId ?? undefined }), onSuccess: (b) => { toast.success(`Client bill ${b.number} prepared`); navigate(`/client-billing/bills/${b.id}`); }, onError: (e: Error) => toast.error(e.message) });
+  const create = useMutation({ mutationFn: () => api.post<ClientBill>(`/projects/${projectId}/billing/client-bills`, { ...f, periodFrom: f.periodFrom || undefined, milestoneId: f.milestoneId ?? undefined }), onSuccess: (b) => { toast.success(`Client bill ${b.number} prepared`); navigate(`/client-billing/bills/${b.id}`); }, onError: (e: Error) => toast.error(e.message) });
   if (!can('clientbill.view')) return <PermissionDenied />;
   const cur = project?.currency;
   const total = Object.values(aging.data?.buckets ?? {}).reduce((a, v) => a + Number(v), 0);
@@ -416,7 +416,7 @@ export function ClientBillingPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Bill type"><Select options={['RA', 'MILESTONE', 'FINAL']} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} /></Field>
           {f.type === 'MILESTONE' && <Field label="Milestone"><RefSelect source="milestones" value={f.milestoneId} onChange={(v) => setF({ ...f, milestoneId: v })} /></Field>}
-          <Field label="Period from"><Input type="date" value={f.periodFrom} onChange={(e) => setF({ ...f, periodFrom: e.target.value })} /></Field>
+          <Field label="Period from" help="Blank: the day after the last bill"><Input type="date" value={f.periodFrom} onChange={(e) => setF({ ...f, periodFrom: e.target.value })} /></Field>
           <Field label="Period to"><Input type="date" value={f.periodTo} onChange={(e) => setF({ ...f, periodTo: e.target.value })} /></Field>
         </div>
       </Dialog>

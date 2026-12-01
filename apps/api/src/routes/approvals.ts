@@ -113,7 +113,12 @@ approvalsRouter.get('/:id', async (req, res) => {
   await assertProjectAccess(prisma, ctx, r.projectId);
   const [row] = await enrich([r]);
   const elig = r.status === 'PENDING' ? await eligibility(prisma, ctx, r) : { ok: false };
-  res.json({ ...row, canAct: elig.ok, history: await requestHistory(prisma, r.docType, r.entityId), match: isMatchDocType(r.docType) ? await matchCheck(prisma, ctx.orgId, r.docType, r.entityId) : null });
+  // Only offer the buttons to someone who may really act: not on their own submission (unless the workflow
+  // allows it), and not twice on the same step.
+  let canAct = elig.ok;
+  if (canAct && r.submittedById === ctx.user.id) canAct = !!(await prisma.workflowDefinition.findUnique({ where: { id: r.definitionId }, select: { allowSelfApproval: true } }))?.allowSelfApproval;
+  if (canAct && (await prisma.approvalAction.findFirst({ where: { requestId: r.id, stepNo: r.currentStepNo, actorId: ctx.user.id, action: 'APPROVE' } }))) canAct = false;
+  res.json({ ...row, canAct, history: await requestHistory(prisma, r.docType, r.entityId), match: isMatchDocType(r.docType) ? await matchCheck(prisma, ctx.orgId, r.docType, r.entityId) : null });
 });
 
 const decisionSchema = z.object({ comment: z.string().max(2000).optional() });
