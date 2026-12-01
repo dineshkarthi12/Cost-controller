@@ -16,8 +16,26 @@
       "destination": "/api"
     },
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "tr_session"
+        }
+      ],
+      "destination": "/app.html"
+    },
+    {
+      "source": "/",
+      "destination": "/site/index.html"
+    },
+    {
+      "source": "/:page(features|pricing|ta|hi|construction-cost-control-software|boq-estimation-software|construction-material-management-software|subcontractor-billing-software|site-diary-app)",
+      "destination": "/site/:page.html"
+    },
+    {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": "/app.html"
     }
   ],
   "headers": [
@@ -27,6 +45,24 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/site/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(sitemap.xml|robots.txt)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
         }
       ]
     },

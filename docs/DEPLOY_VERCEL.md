@@ -30,6 +30,7 @@ Project → **Settings → Environment Variables**:
 | `CRON_SECRET` | Any long random string | Protects the daily scheduled-jobs endpoint |
 | `APP_BASE_URL` | `https://<your-project>.vercel.app` | Used in invitation and password-reset links |
 | `CORS_ORIGINS` | Same as `APP_BASE_URL` | Allowed browser origin |
+| `SITE_URL` | Your own domain, e.g. `https://costcontrol.in` (optional) | Address search engines and WhatsApp previews use for the public website. Default: the Vercel production address |
 
 ### 5. (Optional) Email from your Gmail
 1. Google account → **Security** → turn on **2-Step Verification** → search **App passwords** → create one named "TOPROCK". Google shows a 16-letter password.

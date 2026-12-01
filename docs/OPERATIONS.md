@@ -10,6 +10,13 @@ Verified in development (2026-10-27): both images build. The stack starts, migra
 ### Without containers
 Build with `npm run build`. Run `node apps/api/dist/server.js` under a process manager (systemd, PM2) with the environment below. Serve `apps/web/dist` from any static server that proxies `/api/` to the API and falls back to `index.html` for unknown paths. `apps/web/nginx.conf` is a working reference.
 
+### Public website
+`npm run build` also writes the public website (home, features, pricing, five topic pages, Tamil and Hindi home pages) as plain HTML in `apps/web/dist/site/`, with `sitemap.xml` and `robots.txt` at the root. The sources are in `apps/web/site/` (`pages-en.ts`, `pages-local.ts`; prices come from the plans, so they never disagree with the app).
+- **Vercel**: `/` shows the website to visitors and the app to people who are signed in (the `tr_session` cookie); `/features`, `/pricing`, `/ta`, `/hi` and the topic pages are the website; every other path is the app (`app.html`, marked `noindex`). Preview deployments get a `robots.txt` that blocks search engines.
+- **nginx** (self-hosted): `/` stays the app; the website pages are served at their paths.
+- To check it locally: `npm run build -w @toprock/web && node scripts/site-preview.mjs` → http://localhost:4300 (same rules as Vercel; `/api` goes to the API on port 4000).
+- After the first production deploy: add the site in Google Search Console and submit `https://<your address>/sitemap.xml`.
+
 ## 2. Configuration (environment variables)
 
 | Variable | Required | Notes |
@@ -32,6 +39,7 @@ Build with `npm run build`. Run `node apps/api/dist/server.js` under a process m
 | `RAZORPAY_PLAN_STARTER_MONTHLY`, `…_STARTER_YEARLY`, `…_GROWTH_MONTHLY`, `…_GROWTH_YEARLY` | for online payment | Razorpay plan ids. The price charged and shown is the Razorpay plan's amount; to change a price, create a new Razorpay plan and put its id here |
 | `PLATFORM_ADMIN_EMAILS` | no | Comma-separated emails of the people who run the service. They see **Platform console** in the account menu (`/platform`): every company with plan, status, usage, last sign-in and payments; set plan, extend a trial, suspend and reactivate. In production they must have two-step sign-in turned on. Everyone else gets "not found" |
 | `SUPPORT_EMAIL` | no | Shown on Plan & billing for Enterprise enquiries and when online payment is not set up |
+| `SITE_URL` | no | Public address of the website, used in canonical links, the sitemap and share previews, e.g. `https://costcontrol.in`. Read at **build** time. Default: the Vercel production address, then `APP_BASE_URL` |
 | `SIGNUP_ENABLED` | no | Default `true`: companies can create their own account at `/signup` and start a 14-day trial. `false` hides the link and refuses sign-ups |
 
 Run **one** API instance with jobs enabled. If you scale out, set `DISABLE_JOBS=true` on all but one instance.

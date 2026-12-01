@@ -8,6 +8,15 @@ const SHELL = 'shell-';
 const RUNTIME = 'runtime-v1';
 const API = 'api-v1';
 
+async function hasAppHtml() {
+  try {
+    const res = await fetch('/app.html', { method: 'HEAD', cache: 'no-store' });
+    return res.ok && (res.headers.get('content-type') || '').includes('html');
+  } catch {
+    return false;
+  }
+}
+
 async function precacheList() {
   const res = await fetch('/precache.json', { cache: 'no-store' });
   if (!res.ok) throw new Error('precache.json missing');
@@ -19,7 +28,8 @@ self.addEventListener('install', (event) => {
     (async () => {
       const { id, files } = await precacheList();
       const cache = await caches.open(SHELL + id);
-      await cache.addAll(['/', ...files]);
+      // app.html is the signed-in app ("/" may be the public home page); older builds only have "/".
+      await cache.addAll([...(await hasAppHtml() ? ['/app.html'] : ['/']), ...files]);
       await self.skipWaiting();
     })(),
   );
@@ -65,7 +75,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
     if (url.pathname.startsWith('/api/')) return;
-    event.respondWith(networkFirst(req, RUNTIME, '/'));
+    event.respondWith(networkFirst(req, RUNTIME, '/app.html').catch(() => caches.match('/')));
     return;
   }
   if (url.pathname.startsWith('/api/')) {

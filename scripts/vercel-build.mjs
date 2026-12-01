@@ -3,6 +3,7 @@
  * idempotent seed. Runs from the repository root. Safe to run on every deployment.
  */
 import { execSync } from 'node:child_process';
+import { existsSync, rmSync } from 'node:fs';
 
 const run = (cmd, cwd = '.', extraEnv = {}) => {
   console.log(`\n▶ ${cmd}`);
@@ -10,6 +11,10 @@ const run = (cmd, cwd = '.', extraEnv = {}) => {
 };
 
 run('npm run build -w @toprock/web');
+// "/" is the public home page for visitors (vercel.json sends signed-in people to app.html).
+// Vercel serves a static index.html before any rewrite, so the app's copy is removed; app.html stays.
+if (!existsSync('apps/web/dist/app.html')) throw new Error('apps/web/dist/app.html is missing: the public site build did not run.');
+rmSync('apps/web/dist/index.html', { force: true });
 run('npx prisma generate', 'apps/api');
 run('npx tsup', 'apps/api');
 

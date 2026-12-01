@@ -95,6 +95,8 @@ The web app is served on http://localhost:8080; nginx proxies `/api` to the API 
 
 Import the repository as **one project with Root Directory `./`**, then connect a Neon Postgres database and a private Blob store, and set `SEED_PASSWORD`. `vercel.json` handles everything else. Full steps: [`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md).
 
+The public website (home, features, pricing, topic pages, Tamil and Hindi pages, sitemap) is built with the web app from `apps/web/site/`. On Vercel, visitors see it at `/`; signed-in people get the app. Preview it locally with `node scripts/site-preview.mjs` after a build. Details: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) → Public website.
+
 ## Security model, in brief
 
 - Cookie sessions: HttpOnly, SameSite=Lax, hashed server-side, with TTL and idle timeout. Passwords are hashed with scrypt. Accounts lock after failed sign-ins. Optional TOTP MFA.
