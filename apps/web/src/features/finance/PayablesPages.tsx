@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -227,10 +227,20 @@ export function PaymentNewPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { can, project } = useAuth();
-  const [f, setF] = useState({ direction: 'OUT', partyId: null as string | null, date: todayIso(), method: 'BANK_TRANSFER', reference: '', remarks: '' });
+  // Opened from a certified bill ("Record payment"): payee and that bill come pre-filled.
+  const [params] = useSearchParams();
+  const [f, setF] = useState({ direction: params.get('direction') === 'IN' ? 'IN' : 'OUT', partyId: params.get('party') || (null as string | null), date: todayIso(), method: 'BANK_TRANSFER', reference: '', remarks: '' });
   const [alloc, setAlloc] = useState<Record<string, string>>({});
+  const [prefilled, setPrefilled] = useState(false);
   const [retention, setRetention] = useState<Record<string, boolean>>({});
   const docs = useQuery({ queryKey: ['p', 'outstanding', projectId, f.direction, f.partyId], queryFn: () => api.get<Outstanding[]>(`/projects/${projectId}/billing/outstanding`, { direction: f.direction, partyId: f.partyId ?? '' }), enabled: f.direction === 'IN' || !!f.partyId });
+  useEffect(() => {
+    const doc = params.get('doc');
+    const row = doc && docs.data?.find((d) => d.id === doc);
+    if (prefilled || !row) return;
+    setAlloc({ [row.id]: row.outstanding });
+    setPrefilled(true);
+  }, [docs.data, params, prefilled]);
   const total = Object.values(alloc).reduce((a, v) => a + Number(v || 0), 0);
   const save = useMutation({
     mutationFn: () =>

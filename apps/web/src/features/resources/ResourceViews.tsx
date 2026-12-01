@@ -12,7 +12,7 @@ import { Badge, Button, Card, ConfirmDialog, DescriptionList, ErrorState, Input,
 import { DataTable, downloadCsv, type Column } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
 import { ResourceForm } from '../../components/forms/ResourceForm';
-import { ApprovalTimeline, AttachmentsPanel, AuditTimeline, CommentsPanel, LinkedEvidence } from '../../components/record/Panels';
+import { ApprovalTimeline, AttachmentsPanel, AuditTimeline, CommentsPanel, LinkedEvidence, PendingApprovalBar } from '../../components/record/Panels';
 import { Page, PageHeader } from '../../components/layout/AppShell';
 import { EXTENSIONS } from './extensions';
 import { RecordPeek } from './RecordPeek';
@@ -666,6 +666,7 @@ export function ResourceDetail({ resourceKey, basePath, breadcrumbs }: { resourc
         }
       />
       {ext?.banner?.(ctx)}
+      {def.workflow && docType && <PendingApprovalBar docType={docType} entityId={id} onOpen={() => setTab('approvals')} />}
       <Card bodyClassName="p-0">
         <Tabs value={tab} onValueChange={setTab} tabs={tabs} className="px-4 pt-1">
           <TabPanel value="details" className="space-y-6 py-5">

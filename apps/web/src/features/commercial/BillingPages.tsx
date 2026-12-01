@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertTriangle, BadgeCheck, Ban, FileDown, Plus, Send } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Ban, FileDown, Plus, Send, Wallet } from 'lucide-react';
 import { api, type Paged } from '../../lib/api';
 import { useAuth, useProjectId } from '../../lib/auth';
 import { formatDate, formatMoney, formatMoneyCompact, formatQty, todayIso, formatMoneyShort } from '../../lib/format';
 import { Badge, Button, Card, ConfirmDialog, DescriptionList, Dialog, ErrorState, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, StatusBadge, TabPanel, Tabs, Textarea, cx } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
-import { ApprovalTimeline, AttachmentsPanel, AuditTimeline, CommentsPanel } from '../../components/record/Panels';
+import { ApprovalTimeline, AttachmentsPanel, AuditTimeline, CommentsPanel, PendingApprovalBar } from '../../components/record/Panels';
 import { Page, PageHeader } from '../../components/layout/AppShell';
 
 interface BillLine {
@@ -184,7 +184,8 @@ function LinesTable({ lines, cur }: { lines: BillLine[]; cur?: string }) {
 export function ContractorBillDetail() {
   const { id = '' } = useParams();
   const projectId = useProjectId();
-  const { project } = useAuth();
+  const { project, can } = useAuth();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const [tab, setTab] = useState('summary');
   const [cancel, setCancel] = useState(false);
@@ -196,6 +197,9 @@ export function ContractorBillDetail() {
   if (q.error || !q.data) return <Page><ErrorState error={q.error} /></Page>;
   const b = q.data;
   const cur = project?.currency;
+  const unpaid = Number(b.netPayable) - Number(b.paidAmount);
+  const canPay = ['CERTIFIED', 'PARTIALLY_PAID'].includes(b.status) && unpaid > 0.004;
+  const payUrl = `/payables/payments/new?party=${b.contractor.id ?? ''}&doc=${b.id}`;
   return (
     <Page>
       <PageHeader
@@ -206,11 +210,22 @@ export function ContractorBillDetail() {
           <>
             <Button variant="outline" icon={<FileDown className="h-4 w-4" />} onClick={() => window.open(api.url(`/projects/${projectId}/billing/contractor-bills/${id}/pdf`), '_blank')}>PDF</Button>
             {b._permissions?.canSubmit && <Button icon={<Send className="h-4 w-4" />} loading={submit.isPending} onClick={() => submit.mutate()}>Submit for certification</Button>}
+            {canPay && can('payable.manage') && b.contractor.id && <Button variant="success" icon={<Wallet className="h-4 w-4" />} onClick={() => navigate(payUrl)}>Record payment</Button>}
             {b._permissions?.canCancel && <Button variant="ghost" icon={<Ban className="h-4 w-4" />} onClick={() => setCancel(true)}>Cancel</Button>}
           </>
         }
       />
+      <PendingApprovalBar docType="CONTRACTOR_BILL" entityId={b.id} onOpen={() => setTab('approvals')} />
       {['DRAFT', 'SUBMITTED', 'RETURNED'].includes(b.status) && <p className="mb-4 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900"><AlertTriangle className="h-4 w-4" />Not certified. No cost is recognised until the certification workflow completes.</p>}
+      {canPay && (
+        <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
+          <BadgeCheck className="h-4 w-4 shrink-0" />
+          <span>Certified. Next step: payment.</span>
+          <span>Still to pay:</span>
+          <b>{formatMoney(String(unpaid), cur)}</b>
+          <span>{can('payable.manage') ? 'Use Record payment.' : 'Finance records it in Payables → Payments.'}</span>
+        </p>
+      )}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         <KpiCard label="Current work value" value={formatMoneyCompact(b.currentWorkValue, cur)} />
         <KpiCard label="Net payable" value={formatMoneyCompact(b.netPayable, cur)} />
@@ -228,7 +243,12 @@ export function ContractorBillDetail() {
           <TabPanel value="payments" className="py-4">
             {b.payments?.length ? (
               <ul className="divide-y divide-line">{b.payments.map((p) => <li key={p.id} className="flex justify-between py-2 text-sm"><span>{p.payment.number} · {formatDate(p.payment.date)} {p.retentionRelease && <Badge>Retention release</Badge>}</span><span className="flex items-center gap-2">{formatMoney(p.amount, cur)} <StatusBadge status={p.payment.status} /></span></li>)}</ul>
-            ) : <p className="text-sm text-muted">No payments allocated.</p>}
+            ) : (
+              <p className="flex flex-wrap gap-x-1 text-sm text-muted">
+                <span>No payments allocated.</span>
+                {canPay && !can('payable.manage') && <span>Finance records it in Payables → Payments.</span>}
+              </p>
+            )}
           </TabPanel>
           <TabPanel value="attachments" className="py-4"><AttachmentsPanel entityType="contractorBill" entityId={b.id} /></TabPanel>
           <TabPanel value="comments" className="py-4"><CommentsPanel entityType="contractorBill" entityId={b.id} /></TabPanel>
@@ -452,6 +472,7 @@ export function ClientBillDetail() {
           </>
         }
       />
+      <PendingApprovalBar docType="CLIENT_BILL" entityId={b.id} onOpen={() => setTab('approvals')} />
       {b.disputeNotes && <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Notes: {b.disputeNotes}</p>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         <KpiCard label="Claimed (net)" value={formatMoneyCompact(b.netAmount, cur)} />

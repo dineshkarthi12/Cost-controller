@@ -41,6 +41,42 @@ const ACTION_ICON: Record<string, JSX.Element> = {
   CANCEL: <XCircle className="h-4 w-4 text-slate-500" />,
 };
 
+/**
+ * Shown under a document's header while it waits for approval, so approvers do not have to find the
+ * approvals tab: says whose step it is and, for the person who can act, opens the approve / return / reject panel.
+ */
+export function PendingApprovalBar({ docType, entityId, onOpen }: { docType: string; entityId: string; onOpen: () => void }) {
+  const hist = useQuery({ queryKey: ['p', 'approval-history', docType, entityId], queryFn: () => api.get<ApprovalHistory[]>('/approvals/history', { docType, entityId }) });
+  const pending = hist.data?.find((h) => h.status === 'PENDING');
+  const detail = useQuery({ queryKey: ['p', 'approval', pending?.id], queryFn: () => api.get<{ canAct: boolean; submittedById: string; id: string; match: MatchResult | null }>(`/approvals/${pending!.id}`), enabled: !!pending });
+  if (!pending) return null;
+  const step = pending.steps.find((s) => s.stepNo === pending.currentStepNo);
+  const canAct = !!detail.data?.canAct;
+  return (
+    <div className={cx('mb-4 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2.5 text-sm', canAct ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900')}>
+      <Clock className="h-4 w-4 shrink-0" />
+      <span className="min-w-0 flex-1">
+        {canAct ? 'Waiting for your approval' : 'Waiting for approval'}
+        {step && (
+          <>
+            {': '}
+            <b>{step.name}</b> ({pending.currentStepNo} / {pending.steps.length})
+          </>
+        )}
+      </span>
+      {canAct ? (
+        <Button size="sm" variant="success" icon={<CheckCircle2 className="h-4 w-4" />} onClick={onOpen}>
+          Approve / return / reject
+        </Button>
+      ) : (
+        <Button size="sm" variant="outline" onClick={onOpen}>
+          See approval steps
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** Workflow history with inline approve / return / reject for eligible approvers. */
 export function ApprovalTimeline({ docType, entityId, onChanged }: { docType: string; entityId: string; onChanged?: () => void }) {
   const qc = useQueryClient();
