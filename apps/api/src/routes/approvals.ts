@@ -118,6 +118,42 @@ approvalsRouter.get('/:id', async (req, res) => {
 
 const decisionSchema = z.object({ comment: z.string().max(2000).optional() });
 
+/**
+ * Approve, return or reject many requests in one go, each exactly as if done on its own: limits, separation
+ * of duties, delegation and match checks all apply. A document that needs its own reason is left for its page.
+ * Pass request ids (inbox) or documents { docType, entityId } (a register's selection).
+ */
+const bulkSchema = z.object({
+  action: z.enum(['approve', 'return', 'reject']),
+  comment: z.string().max(2000).optional(),
+  ids: z.array(z.string()).max(200).optional(),
+  entities: z.array(z.object({ docType: z.string(), entityId: z.string() })).max(200).optional(),
+});
+approvalsRouter.post('/bulk', async (req, res) => {
+  const ctx = ctxOf(req);
+  const b = parseBody(bulkSchema, req.body);
+  if (b.action !== 'approve' && !b.comment?.trim()) throw validationError('A comment is required when rejecting or returning');
+  const results: Array<{ id: string | null; title: string; ok: boolean; reason?: string }> = [];
+  const requests = b.ids?.length ? await prisma.approvalRequest.findMany({ where: { orgId: ctx.orgId, id: { in: b.ids } }, orderBy: { submittedAt: 'asc' } }) : [];
+  if (b.entities?.length) {
+    const found = await prisma.approvalRequest.findMany({ where: { orgId: ctx.orgId, status: 'PENDING', OR: b.entities.map((e) => ({ docType: e.docType, entityId: e.entityId })) }, orderBy: { submittedAt: 'asc' } });
+    requests.push(...found);
+    const pendingIds = new Set(found.map((r) => r.entityId));
+    const missing = b.entities.filter((e) => !pendingIds.has(e.entityId)).length;
+    if (missing) results.push({ id: null, title: `${missing} document(s)`, ok: false, reason: 'Not waiting for approval' });
+  }
+  const decision = b.action === 'approve' ? 'APPROVE' : b.action === 'return' ? 'RETURN' : 'REJECT';
+  for (const r of requests) {
+    try {
+      await decide(ctx, r.id, decision, b.comment?.trim() || undefined, { noOverride: true });
+      results.push({ id: r.id, title: r.title, ok: true });
+    } catch (e) {
+      results.push({ id: r.id, title: r.title, ok: false, reason: e instanceof Error ? e.message : 'Could not be done' });
+    }
+  }
+  res.json({ done: results.filter((r) => r.ok).length, skipped: results.filter((r) => !r.ok).length, results });
+});
+
 approvalsRouter.post('/:id/approve', async (req, res) => res.json(await decide(ctxOf(req), param(req, 'id'), 'APPROVE', parseBody(decisionSchema, req.body).comment)));
 approvalsRouter.post('/:id/reject', async (req, res) => res.json(await decide(ctxOf(req), param(req, 'id'), 'REJECT', parseBody(decisionSchema, req.body).comment)));
 approvalsRouter.post('/:id/return', async (req, res) => res.json(await decide(ctxOf(req), param(req, 'id'), 'RETURN', parseBody(decisionSchema, req.body).comment)));

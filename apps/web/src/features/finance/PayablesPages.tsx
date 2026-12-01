@@ -234,11 +234,12 @@ export function PaymentNewPage() {
   const [prefilled, setPrefilled] = useState(false);
   const [retention, setRetention] = useState<Record<string, boolean>>({});
   const docs = useQuery({ queryKey: ['p', 'outstanding', projectId, f.direction, f.partyId], queryFn: () => api.get<Outstanding[]>(`/projects/${projectId}/billing/outstanding`, { direction: f.direction, partyId: f.partyId ?? '' }), enabled: f.direction === 'IN' || !!f.partyId });
+  // Opened from one bill ("Record payment") or several ticked in a list ("Pay"): each comes filled with what is still due.
   useEffect(() => {
-    const doc = params.get('doc');
-    const row = doc && docs.data?.find((d) => d.id === doc);
-    if (prefilled || !row) return;
-    setAlloc({ [row.id]: row.outstanding });
+    const wanted = (params.get('doc') ?? '').split(',').filter(Boolean);
+    const rows = docs.data?.filter((d) => wanted.includes(d.id)) ?? [];
+    if (prefilled || !rows.length) return;
+    setAlloc(Object.fromEntries(rows.map((r) => [r.id, r.outstanding])));
     setPrefilled(true);
   }, [docs.data, params, prefilled]);
   const total = Object.values(alloc).reduce((a, v) => a + Number(v || 0), 0);

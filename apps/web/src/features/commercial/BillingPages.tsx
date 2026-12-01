@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertTriangle, BadgeCheck, Ban, FileDown, Plus, Send, Wallet } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Ban, FileDown, Plus, Send, Wallet, X } from 'lucide-react';
 import { api, type Paged } from '../../lib/api';
+import { tr } from '../../lib/i18n';
 import { useAuth, useProjectId } from '../../lib/auth';
 import { formatDate, formatMoney, formatMoneyCompact, formatQty, todayIso, formatMoneyShort } from '../../lib/format';
 import { Badge, Button, Card, ConfirmDialog, DescriptionList, Dialog, ErrorState, Field, Input, KpiCard, LoadingBlock, PermissionDenied, Select, StatusBadge, TabPanel, Tabs, Textarea, cx } from '../../components/ui';
 import { DataTable } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
 import { ApprovalTimeline, AttachmentsPanel, AuditTimeline, CommentsPanel, PendingApprovalBar } from '../../components/record/Panels';
+import { BulkDecisionDialog, type BulkAction } from '../../components/record/BulkDecision';
 import { Page, PageHeader } from '../../components/layout/AppShell';
 
 interface BillLine {
@@ -48,6 +50,7 @@ interface ContractorBill {
   contractorInvoiceNo: string | null;
   dueDate: string | null;
   certifiedAt: string | null;
+  contractorId?: string;
   contractor: { id?: string; name: string };
   subcontract: { id?: string; number: string; title: string; retentionPct?: string; advanceRecoveryPct?: string; taxRate?: string };
   lines?: BillLine[];
@@ -88,9 +91,17 @@ export function ContractorBillsPage() {
   const [page, setPage] = useState(1);
   const newFor = params.get('new');
   const [open, setOpen] = useState(!!newFor);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [decision, setDecision] = useState<BulkAction | null>(null);
   const q = useQuery({ queryKey: ['p', 'cbills', projectId, status, page], queryFn: () => api.get<Paged<ContractorBill>>(`/projects/${projectId}/billing/contractor-bills`, { status, page }) });
   if (!can('subbill.view')) return <PermissionDenied />;
   const cur = project?.currency;
+  const rows = (q.data?.items ?? []).filter((r) => picked.has(r.id));
+  const submitted = rows.filter((r) => r.status === 'SUBMITTED');
+  // Certified bills of one contractor are paid together in one voucher.
+  const payable = can('payable.manage') && rows.length > 0 && rows.every((r) => ['CERTIFIED', 'PARTIALLY_PAID'].includes(r.status));
+  const oneContractor = new Set(rows.map((r) => r.contractorId)).size === 1 && !!rows[0]?.contractorId;
+  const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5';
   return (
     <>
       <PageHeader title="Subcontractor billing" subtitle="Running account (RA) bills. Submission never certifies a bill — certification is a workflow approval, after which actual cost is recognised." actions={can('subbill.manage') && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Prepare RA bill</Button>} />
@@ -104,6 +115,7 @@ export function ContractorBillsPage() {
           error={q.error}
           rowKey={(r) => r.id}
           onRowClick={(r) => navigate(`/subcontractor-bills/${r.id}`)}
+          selection={{ selected: picked, onChange: setPicked }}
           empty={{ title: 'No RA bills', description: 'Certify measurements against an approved subcontract, then prepare a bill.' }}
           columns={[
             { key: 'n', header: 'Bill', cell: (r) => <span className="font-medium text-navy-800">{r.number}</span> },
@@ -117,6 +129,24 @@ export function ContractorBillsPage() {
           pagination={q.data ? { page, pageSize: q.data.pageSize, total: q.data.total, onPage: setPage } : undefined}
         />
       </Card>
+      {rows.length > 0 && (
+        <div className="fixed bottom-24 left-1/2 z-40 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-xl bg-[#0f172a] py-2 ps-3.5 pe-2 text-[12.5px] text-white shadow-[0_14px_30px_-10px_rgba(15,23,42,0.55)] lg:bottom-20" role="toolbar" aria-label="Bulk actions">
+          <span className="whitespace-nowrap">{rows.length} selected · <b className="tabular-nums">{formatMoneyShort(String(rows.reduce((a, r) => a + Number(r.netPayable), 0)), cur)}</b></span>
+          <span className="mx-1 h-5 w-px bg-white/20" aria-hidden />
+          {submitted.length > 0 && (
+            <>
+              <button className={cx(btn, 'bg-emerald-500 font-semibold hover:bg-emerald-600')} onClick={() => setDecision('approve')}><BadgeCheck className="h-3.5 w-3.5" /> Approve</button>
+              <button className={cx(btn, 'bg-white/10 hover:bg-white/20')} onClick={() => setDecision('return')}>Return</button>
+            </>
+          )}
+          {payable && (
+            <button className={cx(btn, 'bg-emerald-500 font-semibold hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50')} disabled={!oneContractor} title={oneContractor ? undefined : tr('Pick bills of one contractor to pay them together')} onClick={() => navigate(`/payables/payments/new?party=${rows[0].contractorId}&doc=${rows.map((r) => r.id).join(',')}`)}><Wallet className="h-3.5 w-3.5" /> Pay</button>
+          )}
+          <button className={cx(btn, 'bg-white/10 hover:bg-white/20')} onClick={() => window.open(api.url(`/projects/${projectId}/billing/contractor-bills/${rows[0].id}/pdf`), '_blank')} disabled={rows.length !== 1} title={rows.length === 1 ? undefined : 'Pick one bill for its PDF'}><FileDown className="h-3.5 w-3.5" /> PDF</button>
+          <button className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20" aria-label="Clear selection" onClick={() => setPicked(new Set())}><X className="h-3.5 w-3.5" /></button>
+        </div>
+      )}
+      <BulkDecisionDialog action={decision} count={submitted.length} payload={{ entities: submitted.map((r) => ({ docType: 'CONTRACTOR_BILL', entityId: r.id })) }} onClose={(changed) => { setDecision(null); if (changed) setPicked(new Set()); }} />
       {open && <NewBillDialog open={open} subcontractId={newFor} onOpenChange={(o) => { setOpen(o); if (!o && newFor) { params.delete('new'); setParams(params, { replace: true }); } }} />}
     </>
   );

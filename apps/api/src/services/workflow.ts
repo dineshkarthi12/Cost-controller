@@ -194,7 +194,11 @@ export async function submitDocument(ctx: AccessContext, docType: string, entity
 
 type Decision = 'APPROVE' | 'REJECT' | 'RETURN';
 
-export async function decide(ctx: AccessContext, requestId: string, decision: Decision, comment?: string) {
+/**
+ * opts.noOverride: approving many at once — a document that needs its own reason to be approved (match-check
+ * differences, PO lines beyond the approved MR / PR) is refused rather than approved with the shared comment.
+ */
+export async function decide(ctx: AccessContext, requestId: string, decision: Decision, comment?: string, opts: { noOverride?: boolean } = {}) {
   if ((decision === 'REJECT' || decision === 'RETURN') && !comment?.trim()) throw validationError('A comment is required when rejecting or returning');
   return transaction(async (tx) => {
     // Lock the request row so concurrent decisions serialise.
@@ -214,8 +218,8 @@ export async function decide(ctx: AccessContext, requestId: string, decision: De
     // MR / PR / PO: compare with the BOM, source document, quotation and budget before anyone approves.
     if (decision === 'APPROVE') {
       // QS validation step of a PO: lines beyond the approved MR / PR quantity need a reason.
-      if (isQsValidationStep(req.docType, step)) await assertQsValidatable(tx, e.id, comment);
-      const match = await assertMatchApprovable(tx, ctx.orgId, req.docType, e.id, comment);
+      if (isQsValidationStep(req.docType, step)) await assertQsValidatable(tx, e.id, opts.noOverride ? undefined : comment);
+      const match = await assertMatchApprovable(tx, ctx.orgId, req.docType, e.id, opts.noOverride ? undefined : comment);
       if (match && match.status !== 'MATCH')
         await audit(tx, ctx, { action: 'MATCH_CHECK_OVERRIDE', entityType: h.model, entityId: e.id, projectId: e.projectId, summary: `${req.title} approved at ${step.name} with differences: ${match.summary}`, reason: comment, after: { status: match.status, mode: match.mode, attachments: match.attachments, counts: match.counts } });
     }

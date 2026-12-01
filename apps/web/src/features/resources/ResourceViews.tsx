@@ -16,6 +16,7 @@ import { ApprovalTimeline, AttachmentsPanel, AuditTimeline, CommentsPanel, Linke
 import { Page, PageHeader } from '../../components/layout/AppShell';
 import { EXTENSIONS } from './extensions';
 import { RecordPeek } from './RecordPeek';
+import { BulkBar } from './BulkBar';
 import { enqueue, isOffline } from '../../lib/outbox';
 import { isoToDmy } from '../../components/ui';
 
@@ -136,7 +137,6 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
   const [views, setViews] = useState<Array<{ name: string; query: string }>>(() => readLs(`toprock:views:${resourceKey}`, []));
   const [viewName, setViewName] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
-  const qc = useQueryClient();
   const peekId = viewParams.get('peek');
   const params = { page: state.page, pageSize: state.pageSize, sort: state.sort, dir: state.dir, q: state.q, from: state.from, to: state.to, ...Object.fromEntries(Object.entries(state.filters).filter(([, v]) => v)), ...fixedFilters };
   const q = useQuery({ queryKey: ['p', 'list', resourceKey, projectId, params], queryFn: () => api.get<Paged<Rec>>(resourcePath(def, projectId), params), enabled: !def.projectScoped || !!projectId, placeholderData: (prev) => prev });
@@ -198,26 +198,6 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
   ];
   const canCreate = can(`${def.area}.manage`);
   const selectedRows = (items ?? []).filter((r) => selected.has(r.id));
-  const canSubmitAll = def.workflow && selectedRows.length > 0 && selectedRows.every((r) => ['DRAFT', 'RETURNED'].includes(String(r.status)));
-  const bulkSubmit = useMutation({
-    mutationFn: async () => {
-      let ok = 0;
-      for (const r of selectedRows) {
-        try {
-          await api.post(`${resourcePath(def, projectId, r.id)}/submit`, {});
-          ok += 1;
-        } catch (e) {
-          toast.error(`${String(r.number ?? r.id)}: ${(e as Error).message}`);
-        }
-      }
-      return ok;
-    },
-    onSuccess: (ok) => {
-      if (ok) toast.success(`${ok} submitted for approval`);
-      setSelected(new Set());
-      void qc.invalidateQueries({ queryKey: ['p'] });
-    },
-  });
   const exportRows = (rows: Rec[], name: string) => downloadCsv(name, allListFields.map((f) => ({ key: f.name, label: f.label })), rows.map((r) => Object.fromEntries(allListFields.map((f) => [f.name, f.type === 'ref' ? (r._labels?.[f.name] ?? '') : (r[f.name] as string)]))));
 
   const setPeek = (id: string | null) => {
@@ -488,25 +468,7 @@ export function ResourceList({ resourceKey, basePath, title, subtitle, actions, 
         />
       )}
 
-      {selectedRows.length > 0 && (
-        <div className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 lg:bottom-20 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0f172a] py-2 ps-3.5 pe-2 text-[12.5px] text-white shadow-[0_14px_30px_-10px_rgba(15,23,42,0.55)]" role="toolbar" aria-label="Bulk actions">
-          <span>
-            {selectedRows.length} selected{headMoney ? <> · <b className="tabular-nums">{formatMoneyShort(sumOf(selectedRows), project?.currency)}</b></> : null}
-          </span>
-          <span className="mx-1 h-5 w-px bg-white/20" aria-hidden />
-          {canSubmitAll && (
-            <button className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 font-semibold text-[#0f172a] hover:bg-slate-100" disabled={bulkSubmit.isPending} onClick={() => bulkSubmit.mutate()}>
-              <Send className="h-3.5 w-3.5" /> Submit for approval
-            </button>
-          )}
-          <button className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/20" onClick={() => exportRows(selectedRows, `${def.key}-selected.csv`)}>
-            <Download className="h-3.5 w-3.5" /> Export
-          </button>
-          <button className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20" aria-label="Clear selection" onClick={() => setSelected(new Set())}>
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+      {selectedRows.length > 0 && <BulkBar def={def} projectId={projectId} rows={selectedRows} headMoney={headMoney} currency={project?.currency} onClear={() => setSelected(new Set())} onCsv={() => exportRows(selectedRows, `${def.key}-selected.csv`)} />}
     </Card>
   );
 

@@ -113,11 +113,11 @@ export async function packDocs(orgId: string, date: string, projectIds: string[]
 
 /** Where a record opens in the web app (same paths as the navigation in apps/web/src/App.tsx). */
 const PATHS: Record<string, string> = { manpowerReports: '/manpower', workers: '/manpower/workers', labourNorms: '/manpower/norms', siteDiaries: '/site-diary', progressEntries: '/progress/entries', activities: '/schedule/activities', equipment: '/equipment', equipmentLogs: '/equipment/logs', equipmentMaintenance: '/equipment/maintenance', costCodes: '/cost-codes', wbsNodes: '/cost-codes/wbs', boqItems: '/boq', takeoffs: '/takeoff', measurements: '/measurements', materials: '/materials', uoms: '/materials/units', stores: '/materials/stores', parties: '/materials/parties', mrs: '/procurement/mr', prs: '/procurement/pr', purchaseOrders: '/procurement/po', grns: '/procurement/grn', mirs: '/procurement/mir', materialIssues: '/stock/issues', stockCounts: '/stock/counts', expenses: '/expenses', budgetRevisions: '/budget/revisions', cashFlowPlans: '/cash-flow/plan', supplierInvoices: '/payables/invoices', payments: '/payables/payments', subcontracts: '/subcontractors/contracts', billingMilestones: '/client-billing/milestones', creditNotes: '/client-billing/notes', contracts: '/contracts', variations: '/variations', risks: '/risks', claims: '/risks/claims', inspections: '/quality', ncrs: '/quality/ncrs', checklistTemplates: '/quality/templates', safetyIncidents: '/safety', toolboxTalks: '/safety/toolbox-talks', documents: '/documents', transmittals: '/transmittals', rfis: '/transmittals/rfis', tasks: '/tasks' };
-function moduleBase(def: ResourceDef): string {
+export function moduleBase(def: ResourceDef): string {
   return PATHS[def.key] ?? `/${def.key}`;
 }
 
-async function recordBlocks(orgId: string, doc: PackDoc): Promise<PackBlock[]> {
+export async function recordBlocks(orgId: string, doc: PackDoc): Promise<PackBlock[]> {
   const def = BY_MODEL.get(doc.entityType)!;
   const rec: any = await (prisma as any)[def.model].findFirst({ where: { id: doc.id }, include: hooksFor(def.key).include });
   if (!rec) return [];

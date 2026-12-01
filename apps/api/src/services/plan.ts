@@ -24,7 +24,8 @@ const READ_ONLY_MESSAGE: Record<string, string> = {
 };
 
 /** Paths that keep working on a read-only company: choosing a plan, and marking notifications read. */
-const ALWAYS_ALLOWED = [/^\/api\/subscription(\/|$)/, /^\/api\/platform(\/|$)/, /^\/api\/notifications(\/|$)/];
+// Sharing documents (a link or an email of their PDF) is looking and downloading, so a read-only company may still do it.
+const ALWAYS_ALLOWED = [/^\/api\/subscription(\/|$)/, /^\/api\/platform(\/|$)/, /^\/api\/notifications(\/|$)/, /^\/api\/projects\/[^/]+\/selection\/(share|email)$/];
 
 /** After sign-in: a read-only company may look and download, but nothing that changes records goes through. */
 export async function enforcePlan(req: Request, _res: Response, next: NextFunction) {

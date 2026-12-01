@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CheckCircle2, CornerUpLeft, Plus, XCircle } from 'lucide-react';
+import { CheckCircle2, CornerUpLeft, Plus, X, XCircle } from 'lucide-react';
 import { DEFAULT_DOC_TYPES } from '@toprock/shared';
 import { api, type Paged } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -11,6 +11,7 @@ import { Badge, Button, Card, Dialog, Field, Input, Select, StatusBadge, TabPane
 import { DataTable } from '../../components/data/DataTable';
 import { RefSelect } from '../../components/forms/RefSelect';
 import { Page, PageHeader } from '../../components/layout/AppShell';
+import { BulkDecisionDialog, type BulkAction } from '../../components/record/BulkDecision';
 import { approveBlockedReason, MATCH_DOC_TYPES, MatchBadge, MatchCheckView, type MatchResult, type MatchStatus } from '../../components/record/MatchCheck';
 
 interface ApprovalRow {
@@ -59,6 +60,8 @@ export function ApprovalsPage() {
   const [scope, setScope] = useState<'project' | 'all'>('all');
   const [decide, setDecide] = useState<{ row: ApprovalRow; action: 'approve' | 'return' | 'reject' } | null>(null);
   const [comment, setComment] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState<BulkAction | null>(null);
   const [delegate, setDelegate] = useState(false);
   const [dForm, setDForm] = useState<{ toUserId: string | null; startDate: string; endDate: string; reason: string }>({ toUserId: null, startDate: todayIso(), endDate: todayIso(), reason: '' });
   const inbox = useQuery({ queryKey: ['approvals', 'inbox', scope === 'project' ? projectId : 'all'], queryFn: () => api.get<ApprovalRow[]>('/approvals/inbox', scope === 'project' ? { projectId } : undefined) });
@@ -116,6 +119,7 @@ export function ApprovalsPage() {
               error={inbox.error}
               rowKey={(r) => r.id}
               onRowClick={open}
+              selection={{ selected: picked, onChange: setPicked }}
               empty={{ title: 'Nothing awaiting your approval', description: 'Requests routed to your role or delegated to you will appear here.' }}
               columns={[
                 ...cols,
@@ -151,6 +155,22 @@ export function ApprovalsPage() {
                 </div>
               )}
             />
+            {(() => {
+              const rows = (inbox.data ?? []).filter((r) => picked.has(r.id));
+              if (!rows.length) return null;
+              const total = rows.reduce((a, r) => a + Number(r.amount ?? 0), 0);
+              return (
+                <div className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-xl bg-[#0f172a] py-2 ps-3.5 pe-2 text-[12.5px] text-white shadow-[0_14px_30px_-10px_rgba(15,23,42,0.55)] lg:bottom-20" role="toolbar" aria-label="Bulk actions">
+                  <span>{rows.length} selected{total ? <> · <b className="tabular-nums">{formatMoneyCompact(String(total))}</b></> : null}</span>
+                  <span className="mx-1 h-5 w-px bg-white/20" aria-hidden />
+                  <button className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-white hover:bg-emerald-600" onClick={() => setBulk('approve')}><CheckCircle2 className="h-3.5 w-3.5" /> Approve all</button>
+                  <button className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/20" onClick={() => setBulk('return')}><CornerUpLeft className="h-3.5 w-3.5" /> Return all</button>
+                  <button className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/20" onClick={() => setBulk('reject')}><XCircle className="h-3.5 w-3.5" /> Reject all</button>
+                  <button className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20" aria-label="Clear selection" onClick={() => setPicked(new Set())}><X className="h-3.5 w-3.5" /></button>
+                </div>
+              );
+            })()}
+            <BulkDecisionDialog action={bulk} count={(inbox.data ?? []).filter((r) => picked.has(r.id)).length} payload={{ ids: (inbox.data ?? []).filter((r) => picked.has(r.id)).map((r) => r.id) }} onClose={(changed) => { setBulk(null); if (changed) setPicked(new Set()); }} />
           </TabPanel>
           <TabPanel value="mine" className="py-3">
             <DataTable rows={mine.data?.items} loading={mine.isLoading} rowKey={(r) => r.id} onRowClick={open} columns={[...cols, { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> }]} empty={{ title: 'You have not submitted anything yet' }} />

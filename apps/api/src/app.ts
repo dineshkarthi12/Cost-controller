@@ -48,6 +48,7 @@ import { qualityRouter } from './routes/quality.js';
 import { labourRouter, projectLabourRouter } from './routes/labourReports.js';
 import { dailyDigestRouter } from './routes/dailyDigest.js';
 import { dailyPackRouter, publicPackRouter } from './routes/dailyPack.js';
+import { publicSelectionRouter, selectionRouter } from './routes/selection.js';
 import { dailyPackJob } from './services/dailyPack.js';
 import { reportReminders } from './services/reportReminders.js';
 import { bomRouter } from './routes/bom.js';
@@ -108,6 +109,7 @@ export function createApp() {
   });
   // Signed links to the end-of-day pack open without a login (WhatsApp recipients).
   app.use('/api/public', publicPackRouter);
+  app.use('/api/public', publicSelectionRouter);
 
   app.use('/api', requireCsrfHeader);
   app.use('/api/auth', authRouter);
@@ -126,6 +128,7 @@ export function createApp() {
   api.use('/projects/:projectId/procurement', procurementRouter);
   api.use('/projects/:projectId/stock', stockRouter);
   api.use('/projects/:projectId/billing', billingRouter);
+  api.use('/projects/:projectId/selection', selectionRouter);
   api.use('/projects/:projectId/accounting', accountingRouter);
   api.use('/gst', gstRouter);
   api.use('/bank', bankRouter);
